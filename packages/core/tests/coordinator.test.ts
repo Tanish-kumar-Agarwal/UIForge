@@ -88,5 +88,42 @@ describe('@uiforge/core', () => {
     expect(brownfield.requirements.requirements.visualPreferences.preserveExistingIdentity).toBe(
       true,
     );
+
+    // Multi-turn clarification answer + decomposition through coordinator
+    const turn1 = await coordinator.executeRequirementIntelligence({
+      input: 'Build me a modern website for my clothing business.',
+    });
+    const clrCat = turn1.requirements.requirements.clarificationQuestions.find(
+      (q) => q.affectedRequirements[0] === 'productCategory',
+    )!;
+    const clrPages = turn1.requirements.requirements.clarificationQuestions.find(
+      (q) => q.affectedRequirements[0] === 'pages',
+    )!;
+    const turn2 = await coordinator.executeRequirementIntelligence({
+      input: 'Clarification responses.',
+      previousResult: turn1.requirements,
+      clarificationAnswers: [
+        {
+          questionId: clrCat.id,
+          answer: 'Catalog/showcase with inquiry CTA, no online checkout or payments.',
+        },
+        {
+          questionId: clrPages.id,
+          answer: 'Home, Lookbook, Contact',
+          affectedPages: ['Home', 'Lookbook', 'Contact'],
+        },
+      ],
+    });
+    expect(turn2.task.status).toBe('COMPLETED');
+    expect(turn2.requirements.requirements.decisions?.some((d) => d.status === 'CONFIRMED')).toBe(
+      true,
+    );
+    expect(turn2.requirements.requirements.decomposition?.pages.map((p) => p.name)).toEqual([
+      'Home',
+      'Lookbook',
+      'Contact',
+    ]);
+    expect(turn2.specification).toContain('## 17. Clarification Decisions & Missing Details');
+    expect(turn2.specification).toContain('## 18. Requirement Decomposition & Traceability');
   });
 });
