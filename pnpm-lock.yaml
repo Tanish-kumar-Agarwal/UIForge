@@ -104,7 +104,6 @@ importers:
       '@uiforge/contracts':
         specifier: workspace:*
         version: link:../contracts
-    devDependencies:
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
