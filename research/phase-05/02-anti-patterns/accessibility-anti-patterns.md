@@ -20,7 +20,7 @@
 ### `ANTI-A11Y-002`: Inaccessible Div Buttons Without ARIA & Keyboard Handling
 - **Description:** Using `<div onClick={...}>` or `<a href="#">` instead of native `<button>` elements.
 - **Symptom:** Component cannot be reached via Tab key; Space and Enter keys do not activate it; screen readers announce it as plain text.
-- **Root Defect:** Amateur HTML engineering ignoring native platform semantics (`EVID-DOM-003`).
+- **Root Defect:** Amateur HTML engineering ignoring native platform semantics (`EVID-A11Y-005`).
 - **Severity:** `CRITICAL`
 - **Remediation:** Use native `<button type="button">` elements.
 - **Positive Counterpart:** `PATT-ADM-001`.

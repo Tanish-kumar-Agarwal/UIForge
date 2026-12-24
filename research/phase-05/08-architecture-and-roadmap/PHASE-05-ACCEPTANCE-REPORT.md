@@ -95,7 +95,7 @@ Automated testing in `validate_phase05.js` validates that:
 | `ANTI-RSP-003` | Horizontal Scroll Spills & Viewport Blowouts | layout-engineering | HIGH | HIGH | `EVID-DOM-001` |
 | `ANTI-RSP-004` | Desktop-Only Hover Dependency / Touch Inaccessibility | interaction-and-motion | HIGH | HIGH | `EVID-DOM-003`, `EVID-A11Y-003` |
 | `ANTI-A11Y-001` | Color-Only Communication of Status or Priority | ux-information-architecture | CRITICAL | HIGH | `EVID-A11Y-001` |
-| `ANTI-A11Y-002` | Inaccessible Div Buttons Without ARIA & Keyboard Handling | ux-information-architecture | CRITICAL | HIGH | `EVID-DOM-003` |
+| `ANTI-A11Y-002` | Inaccessible Div Buttons Without ARIA & Keyboard Handling | ux-information-architecture | CRITICAL | HIGH | `EVID-A11Y-005` |
 | `ANTI-A11Y-003` | Missing Form Labels (Placeholder-Only Inputs) | ux-information-architecture | CRITICAL | HIGH | `EVID-SYS-004` |
 | `ANTI-A11Y-004` | Keyboard Traps in Custom Widgets | interaction-and-motion | CRITICAL | HIGH | `EVID-DOM-003` |
 
@@ -242,7 +242,7 @@ Phase 05 establishes design intelligence specifications, schemas, and research. 
 2. The anti-pattern count discrepancy has been resolved with mathematical and architectural closure ($8 \times 4 = 32$ entries, 1-to-1 parity).
 3. The 4-tier epistemic classification prevents conflation of normative standards with contextual conventions.
 4. WCAG 2.2 Level AA / Level AAA criteria and DTCG specification status are accurately represented.
-5. All 24 evidence entries trace to authoritative, non-fabricated primary sources.
+5. All 25 evidence entries trace to authoritative, non-fabricated primary sources.
 6. The entire implementation is confined to `research/phase-05/` without altering monorepo packages, configuration, or lockfiles.
 
 ### Protocol Status

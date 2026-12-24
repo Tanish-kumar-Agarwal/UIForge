@@ -33,7 +33,7 @@ In accordance with ADR-002 (Package Boundaries), ADR-005 (Canonical Formats), an
 │               ▼                                  ▼               │
 │  ┌─────────────────────────┐        ┌─────────────────────────┐  │
 │  │ 05-design-intelligence/ │        │ 06-research-and-evidence│  │
-│  │ Cognitive Reasoning     │◄──────►│ 24 Evidence Citations   │  │
+│  │ Cognitive Reasoning     │◄──────►│ 25 Evidence Citations   │  │
 │  │ Measurable Evaluation   │        │ 7 Authority Sources     │  │
 │  └─────────────────────────┘        └─────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────┘
