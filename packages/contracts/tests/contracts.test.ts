@@ -30,6 +30,9 @@ import {
   WorkflowSchema,
   ProjectAnalysisResultSchema,
   RequirementIntelligenceResultSchema,
+  ProductSpecificationSchema,
+  ProductSpecificationSnapshotSchema,
+  SpecificationValidationReportSchema,
   UIForgeError,
   ErrorCode,
   ErrorCategory,
@@ -826,6 +829,160 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
           ],
         },
       }),
+    ).toThrow();
+  });
+
+  it('31: validates ProductSpecification, ValidationReport, and Snapshot contracts (positive and negative)', () => {
+    const validSpec = {
+      specificationVersion: '1.0.0' as const,
+      revision: 1,
+      productContext: {
+        name: 'Sample Store',
+        summary: 'Modern clothing storefront',
+        originalUserIntent: 'Build a modern website for my clothing business.',
+        mode: 'GREENFIELD' as const,
+        engagementMode: 'NEW_PROJECT' as const,
+        inputFormat: 'ONE_LINE' as const,
+        primaryCategory: 'ecommerce' as const,
+        secondaryCategories: [],
+        websiteType: 'ecommerce-store' as const,
+        phase05Patterns: ['PATT-ECM-001'],
+        origin: 'INFERRED_REQUIREMENT' as const,
+        confidence: 'MEDIUM' as const,
+        provenanceTag: 'INFERRED' as const,
+      },
+      targetAudience: {
+        status: 'UNRESOLVED' as const,
+        segmentType: 'UNKNOWN' as const,
+        technicalFamiliarity: 'UNKNOWN' as const,
+        primaryUsers: [],
+        secondaryUsers: [],
+        accessibilityNeeds: [],
+        deviceContext: [],
+        geographicOrLanguage: [],
+        provenanceTag: 'UNRESOLVED' as const,
+      },
+      userPersonas: {
+        status: 'UNRESOLVED' as const,
+        items: [],
+        unresolvedReason: 'No stated roles.',
+        fabricationGuard: 'Never fabricates personas.',
+      },
+      businessGoals: {
+        status: 'UNRESOLVED' as const,
+        goals: [],
+        proposedMetrics: [],
+      },
+      requiredPages: {
+        status: 'UNRESOLVED' as const,
+        confirmed: [],
+        proposed: [],
+        outOfScope: [],
+        unresolved: [],
+      },
+      userJourneys: {
+        status: 'UNRESOLVED' as const,
+        items: [],
+      },
+      functionalRequirements: {
+        status: 'UNRESOLVED' as const,
+        items: [],
+      },
+      nonFunctionalRequirements: {
+        items: [],
+      },
+      visualConstraints: {
+        status: 'UNRESOLVED' as const,
+        themeMode: 'UNRESOLVED' as const,
+        preserveExistingIdentity: false,
+        brandPersonality: [],
+        items: [],
+        contentAssets: [],
+        provenanceTag: 'UNRESOLVED' as const,
+      },
+      technicalConstraints: {
+        status: 'UNKNOWN' as const,
+        technologies: [],
+        constraints: [],
+        dataIntegrations: [],
+        provenanceTag: 'UNRESOLVED' as const,
+      },
+      acceptanceCriteria: {
+        items: [],
+      },
+      openQuestions: {
+        questions: [],
+        missingDetails: [],
+        conflicts: [],
+        assumptions: [],
+        deferredDecisions: [],
+        rejectedDecisions: [],
+      },
+      readiness: {
+        status: 'CLARIFICATION_REQUIRED' as const,
+        reasons: ['Needs clarification.'],
+        blockingCount: 1,
+        openQuestionsCount: 1,
+        conflictCount: 0,
+      },
+      provenanceSummary: {
+        confirmedCount: 0,
+        inferredCount: 1,
+        proposedCount: 0,
+        unresolvedCount: 5,
+        confirmedDecisions: [],
+        supersededDecisions: [],
+        traceabilityChains: [],
+        securityFlags: [],
+        limitations: ['Deterministic local processing.'],
+      },
+    };
+    const parsedSpec = ProductSpecificationSchema.parse(validSpec);
+    expect(parsedSpec.specificationVersion).toBe('1.0.0');
+
+    const validReport = SpecificationValidationReportSchema.parse({
+      valid: true,
+      status: 'VALID_WITH_WARNINGS',
+      checkedAt: isoTime,
+      schemaVersion: '1.0.0',
+      summary: {
+        errorCount: 0,
+        warningCount: 1,
+        infoCount: 0,
+        confirmedItems: 0,
+        inferredItems: 1,
+        proposedItems: 0,
+        unresolvedItems: 5,
+      },
+      checks: {
+        schemaValid: true,
+        semanticsValid: true,
+        contradictionsDetected: false,
+        coverageGapsDetected: true,
+        provenanceVerified: true,
+        assumptionsSafe: true,
+        traceabilityComplete: true,
+        readinessConsistent: true,
+      },
+      issues: [],
+      limitations: ['Deterministic check.'],
+    });
+    const validSnap = ProductSpecificationSnapshotSchema.parse({
+      snapshotId: uuid,
+      revision: 1,
+      contentHash: sha256,
+      createdAt: isoTime,
+      sourceAnalysisId: uuid,
+      specification: parsedSpec,
+      validation: validReport,
+      changesFromPrevious: [],
+    });
+    expect(validSnap.contentHash).toBe(sha256);
+
+    // Negative: reject extra unknown field (.strict()) and invalid hash length
+    expect(() => ProductSpecificationSchema.parse({ ...validSpec, unknownKey: 123 })).toThrow();
+    expect(() =>
+      ProductSpecificationSnapshotSchema.parse({ ...validSnap, contentHash: 'not-a-sha256' }),
     ).toThrow();
   });
 
