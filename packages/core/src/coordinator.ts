@@ -1,7 +1,10 @@
 import {
   type AnalysisRun,
   type DesignBrief,
+  type ProductSpecification,
+  type ProductSpecificationSnapshot,
   type RequirementIntelligenceResult,
+  type SpecificationValidationReport,
   type Task,
   UIForgeError,
   ErrorCode,
@@ -44,6 +47,18 @@ export interface RequirementIntelligenceWorkflowResult {
   requirements: RequirementIntelligenceResult;
   specification: string;
   designBrief: DesignBrief;
+}
+
+export interface SpecificationWorkflowOptions extends RunRequirementIntelligenceOptions {
+  previousSnapshot?: ProductSpecificationSnapshot;
+  originalUserIntent?: string;
+}
+
+export interface SpecificationWorkflowResult extends RequirementIntelligenceWorkflowResult {
+  productSpecification: ProductSpecification;
+  validation: SpecificationValidationReport;
+  snapshot: ProductSpecificationSnapshot;
+  productSpecificationMarkdown: string;
 }
 
 export class UIForgeCoordinator {
@@ -138,6 +153,76 @@ export class UIForgeCoordinator {
         code: ErrorCode.ERR_ORCHESTRATION_TASK_FAILED,
         category: ErrorCategory.ORCHESTRATION,
         message: `Requirement intelligence workflow failed: ${(error as Error).message}`,
+        cause: error,
+      });
+    }
+  }
+
+  /**
+   * Coordinates end-to-end Phase 07.1–07.5 workflow: optional Phase 06 brownfield analysis,
+   * Requirement Intelligence, Clarification/Decomposition, Contract 31 ProductSpecification,
+   * Phase 07.5 validation, and immutable SHA-256 snapshot lineage.
+   */
+  public async executeSpecificationWorkflow(
+    options: SpecificationWorkflowOptions,
+  ): Promise<SpecificationWorkflowResult> {
+    const sm = new TaskStateMachine('DESIGN', options.sessionId);
+
+    try {
+      sm.transitionTo('INITIALIZING', 10);
+
+      let projectAnalysis;
+      if (options.rootPath) {
+        const analyzer = new ProjectAnalyzer({
+          rootPath: options.rootPath,
+          targetApplication: options.targetApplication,
+          signal: options.signal,
+        });
+        sm.transitionTo('EXECUTING', 30);
+        projectAnalysis = await analyzer.analyze();
+      } else {
+        sm.transitionTo('EXECUTING', 30);
+      }
+
+      const engine = new RequirementIntelligenceEngine();
+      const requirements = await engine.analyze({
+        input: options.input,
+        projectName: options.projectName,
+        projectAnalysis,
+        previousResult: options.previousResult,
+        clarificationAnswers: options.clarificationAnswers,
+        adapter: options.adapter,
+        signal: options.signal,
+      });
+
+      const specification = engine.generateSpecification(requirements);
+      const designBrief = engine.toDesignBrief(requirements);
+      const built = engine.buildProductSpecification(requirements, {
+        originalUserIntent: options.originalUserIntent,
+        previousSnapshot: options.previousSnapshot,
+      });
+
+      sm.transitionTo('COMPLETED', 100);
+
+      return {
+        task: sm.getSnapshot(),
+        requirements,
+        specification,
+        designBrief,
+        productSpecification: built.specification,
+        validation: built.validation,
+        snapshot: built.snapshot,
+        productSpecificationMarkdown: built.markdown,
+      };
+    } catch (error) {
+      sm.transitionTo('FAILED');
+      if (error instanceof UIForgeError) {
+        throw error;
+      }
+      throw new UIForgeError({
+        code: ErrorCode.ERR_ORCHESTRATION_TASK_FAILED,
+        category: ErrorCategory.ORCHESTRATION,
+        message: `Specification workflow failed: ${(error as Error).message}`,
         cause: error,
       });
     }
