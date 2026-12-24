@@ -118,7 +118,11 @@ export class TechnologyDetector {
     }
 
     // 4. Vue Detection (Explicit best-effort boundaries)
-    if (allDeps['vue'] || allDeps['nuxt'] || this.files.allSourceFiles.some((f) => f.endsWith('.vue'))) {
+    if (
+      allDeps['vue'] ||
+      allDeps['nuxt'] ||
+      this.files.allSourceFiles.some((f) => f.endsWith('.vue'))
+    ) {
       if (allDeps['vue']) evidence.push(`dependency:vue@${allDeps['vue']}`);
       if (allDeps['nuxt']) evidence.push(`dependency:nuxt@${allDeps['nuxt']}`);
 
@@ -138,9 +142,14 @@ export class TechnologyDetector {
     }
 
     // 5. Svelte Detection (Explicit best-effort boundaries)
-    if (allDeps['svelte'] || allDeps['@sveltejs/kit'] || this.files.allSourceFiles.some((f) => f.endsWith('.svelte'))) {
+    if (
+      allDeps['svelte'] ||
+      allDeps['@sveltejs/kit'] ||
+      this.files.allSourceFiles.some((f) => f.endsWith('.svelte'))
+    ) {
       if (allDeps['svelte']) evidence.push(`dependency:svelte@${allDeps['svelte']}`);
-      if (allDeps['@sveltejs/kit']) evidence.push(`dependency:@sveltejs/kit@${allDeps['@sveltejs/kit']}`);
+      if (allDeps['@sveltejs/kit'])
+        evidence.push(`dependency:@sveltejs/kit@${allDeps['@sveltejs/kit']}`);
 
       const hasSvelteFiles = this.files.allSourceFiles.some((f) => f.endsWith('.svelte'));
       if (hasSvelteFiles) evidence.push('component-files:detected');
@@ -224,8 +233,9 @@ export class TechnologyDetector {
       }
     }
 
-    const hasBunLock = fs.existsSync(path.join(this.rootPath, 'bun.lockb')) ||
-                       fs.existsSync(path.join(this.rootPath, 'bun.lock'));
+    const hasBunLock =
+      fs.existsSync(path.join(this.rootPath, 'bun.lockb')) ||
+      fs.existsSync(path.join(this.rootPath, 'bun.lock'));
     if (hasBunLock) {
       return {
         detected: 'bun',
@@ -233,8 +243,9 @@ export class TechnologyDetector {
       };
     }
 
-    const hasDeno = fs.existsSync(path.join(this.rootPath, 'deno.json')) ||
-                    fs.existsSync(path.join(this.rootPath, 'deno.jsonc'));
+    const hasDeno =
+      fs.existsSync(path.join(this.rootPath, 'deno.json')) ||
+      fs.existsSync(path.join(this.rootPath, 'deno.jsonc'));
     if (hasDeno) {
       return {
         detected: 'deno',
@@ -261,7 +272,7 @@ export class TechnologyDetector {
     const isTailwindV4Dep = Boolean(
       allDeps['@tailwindcss/vite'] ||
       allDeps['tailwindcss']?.startsWith('4') ||
-      allDeps['tailwindcss']?.startsWith('^4')
+      allDeps['tailwindcss']?.startsWith('^4'),
     );
 
     let hasTailwindV4Css = false;

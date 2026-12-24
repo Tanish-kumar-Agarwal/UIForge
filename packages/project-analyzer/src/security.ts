@@ -439,8 +439,7 @@ export class SecurityBoundaryManager {
    */
   public isWithinRoot(resolvedPath: string): boolean {
     return (
-      resolvedPath === this.canonicalRoot ||
-      resolvedPath.startsWith(this.canonicalRoot + path.sep)
+      resolvedPath === this.canonicalRoot || resolvedPath.startsWith(this.canonicalRoot + path.sep)
     );
   }
 

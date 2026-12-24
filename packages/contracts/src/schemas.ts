@@ -588,7 +588,16 @@ export const FrameworkConfidenceSchema = z.enum(['CONFIRMED', 'PROBABLE', 'UNKNO
 export type FrameworkConfidence = z.infer<typeof FrameworkConfidenceSchema>;
 
 export const FrameworkDetectionResultSchema = z.object({
-  name: z.enum(['next', 'react-vite', 'react', 'vue-vite', 'vue', 'sveltekit', 'svelte', 'unknown']),
+  name: z.enum([
+    'next',
+    'react-vite',
+    'react',
+    'vue-vite',
+    'vue',
+    'sveltekit',
+    'svelte',
+    'unknown',
+  ]),
   version: z.string(),
   router: z.enum(['app-router', 'pages-router', 'file-system', 'spa-hash', 'react-router', 'none']),
   confidence: FrameworkConfidenceSchema,
@@ -621,7 +630,14 @@ export type PackageManagerMetadata = z.infer<typeof PackageManagerMetadataSchema
 
 export const WorkspaceMetadataSchema = z.object({
   isMonorepo: z.boolean(),
-  type: z.enum(['pnpm-workspace', 'npm-workspaces', 'yarn-workspaces', 'turborepo', 'lerna', 'none']),
+  type: z.enum([
+    'pnpm-workspace',
+    'npm-workspaces',
+    'yarn-workspaces',
+    'turborepo',
+    'lerna',
+    'none',
+  ]),
   rootPath: z.string(),
   packagesCount: z.number().int().nonnegative(),
   applications: z.array(z.string()).optional(),
@@ -653,7 +669,14 @@ export const DiscoveredComponentSchema = z.object({
 export type DiscoveredComponent = z.infer<typeof DiscoveredComponentSchema>;
 
 export const StylingArchitectureSchema = z.object({
-  primaryEngine: z.enum(['tailwind', 'css-modules', 'sass', 'styled-components', 'vanilla-css', 'unknown']),
+  primaryEngine: z.enum([
+    'tailwind',
+    'css-modules',
+    'sass',
+    'styled-components',
+    'vanilla-css',
+    'unknown',
+  ]),
   tailwindVersion: z.enum(['v3', 'v4', 'none']).optional(),
   cssVariablesCount: z.number().int().nonnegative(),
   cssFiles: z.array(z.string()),
@@ -821,4 +844,3 @@ export const ProjectAnalysisResultSchema = z.object({
   analysis: ProjectAnalysisContentSchema,
 });
 export type ProjectAnalysisResult = z.infer<typeof ProjectAnalysisResultSchema>;
-
