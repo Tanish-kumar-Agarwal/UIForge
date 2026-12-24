@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   type AnalysisRun,
   type ProjectAnalysisResult,
+  type SkippedFile,
   AnalysisRunSchema,
   ProjectAnalysisResultSchema,
   UIForgeError,
@@ -12,6 +13,7 @@ import {
 
 import { SecurityBoundaryManager, type SecurityOptions } from './security.js';
 import { WorkspaceManager } from './workspace.js';
+import { StyleAnalyzer } from './style-analyzer.js';
 import { TechnologyDetector } from './detector.js';
 import { AstSourceAnalyzer } from './ast-analyzer.js';
 import { QualityEvaluator } from './quality.js';
@@ -23,13 +25,18 @@ export interface ProjectAnalysisOptions extends SecurityOptions {
   targetApplication?: string;
 }
 
+const DEFAULT_LIMITATIONS = [
+  'Static analysis cannot fully resolve dynamic imports, runtime-generated routes, dynamically constructed styles, or runtime event behavior.',
+  'Accessibility signals are static observations, not WCAG compliance claims or automated conformance proofs.',
+  'Font entries represent static declarations, imports, or asset filenames rather than confirmed runtime font rendering.',
+  'Residual TOCTOU risk: descriptor identity checks reduce race windows, but Node.js on Windows lacks openat/O_RESOLVE_BENEATH guarantees against concurrent local writers.',
+];
+
 export class ProjectAnalyzer {
   private readonly rawRootPath: string;
   private readonly projectId: string;
   private readonly targetApplication?: string;
   private readonly options: ProjectAnalysisOptions;
-  private securityInstance?: SecurityBoundaryManager;
-  private workspaceInstance?: WorkspaceManager;
 
   constructor(options: ProjectAnalysisOptions) {
     if (!options.rootPath) {
@@ -46,64 +53,83 @@ export class ProjectAnalyzer {
     this.options = options;
   }
 
-  private getSecurity(): SecurityBoundaryManager {
-    if (!this.securityInstance) {
-      this.securityInstance = new SecurityBoundaryManager(this.rawRootPath, this.options);
-    }
-    return this.securityInstance;
-  }
-
-  private getWorkspace(): WorkspaceManager {
-    if (!this.workspaceInstance) {
-      const sec = this.getSecurity();
-      this.workspaceInstance = new WorkspaceManager(sec.canonicalRoot, sec);
-    }
-    return this.workspaceInstance;
-  }
-
   /**
    * Primary comprehensive analysis engine.
-   * Produces a deterministic, validated ProjectAnalysisResult conforming to Contract 29.
+   * Each invocation constructs a fresh SecurityBoundaryManager so repeat runs
+   * have isolated byte budgets, timeouts, and deterministic state.
    */
   public async analyze(): Promise<ProjectAnalysisResult> {
     const startTime = performance.now();
     const warnings: string[] = [];
-    const security = this.getSecurity();
-    const workspace = this.getWorkspace();
 
-    // 1. Filesystem Crawl & Discovery
-    const discoveredFiles = workspace.crawlFiles(this.targetApplication);
+    const security = new SecurityBoundaryManager(this.rawRootPath, this.options);
+    const workspace = new WorkspaceManager(security.canonicalRoot, security);
 
-    // 2. Package Manager & Lockfile Detection
-    const packageManager = workspace.detectPackageManager();
+    // Validate monorepo targetApplication upfront before crawling or reading metadata
+    const { appRoot, normalizedApp } = workspace.resolveAppRoot(this.targetApplication);
 
-    // 3. Workspace / Monorepo Detection
-    const workspaceMeta = workspace.detectWorkspace(this.targetApplication);
+    // 1. Filesystem Crawl & Discovery (scoped to appRoot when isolated)
+    const discoveredFiles = workspace.crawlFiles(normalizedApp);
 
-    // 4. Dependencies & Tooling
-    const dependencyAnalysis = workspace.analyzeDependencies();
+    // 2. Package Manager & Lockfile Detection (app root first, workspace root fallback)
+    const packageManager = workspace.detectPackageManager(appRoot);
+
+    // 3. Workspace / Monorepo Detection (workspace root metadata retained separately)
+    const workspaceMeta = workspace.detectWorkspace(normalizedApp);
+
+    // 4. Dependencies & Tooling (strictly from appRoot/package.json)
+    const dependencyAnalysis = workspace.analyzeDependencies(appRoot);
     warnings.push(...dependencyAnalysis.warnings);
 
-    // 5. Framework & Technology Detection
-    const detector = new TechnologyDetector(
-      security.canonicalRoot,
-      discoveredFiles,
-      dependencyAnalysis,
-    );
-    const framework = detector.detectFramework();
-    const language = detector.detectLanguage();
-    const runtime = detector.detectRuntime();
-    const styling = detector.detectStyling();
+    // 5. Safe Stylesheet, Token, Font & Tailwind Config Analysis
+    const styleAnalyzer = new StyleAnalyzer(security.canonicalRoot, security);
+    const styleResult = styleAnalyzer.analyze(discoveredFiles, dependencyAnalysis, appRoot);
+    warnings.push(...styleResult.warnings);
 
-    // 6. TypeScript Compiler API AST Source Analysis
-    const astAnalyzer = new AstSourceAnalyzer(security.canonicalRoot, security);
-    const astResult = astAnalyzer.analyzeSources(
-      discoveredFiles.allSourceFiles,
-      this.targetApplication,
+    // 6. AST Source Analysis (routes, component-scoped deps, next/font, duplicates, signals)
+    const hasNextIndicator = Boolean(
+      dependencyAnalysis.direct['next'] ||
+      dependencyAnalysis.devDependencies['next'] ||
+      security.safePathExists(path.join(appRoot, 'next.config.js'), 'file') ||
+      security.safePathExists(path.join(appRoot, 'next.config.mjs'), 'file') ||
+      security.safePathExists(path.join(appRoot, 'next.config.ts'), 'file') ||
+      security.safePathExists(path.join(appRoot, 'next.config.cjs'), 'file'),
     );
+    const astAnalyzer = new AstSourceAnalyzer(security.canonicalRoot, security);
+    const astResult = astAnalyzer.analyzeSources(discoveredFiles.allSourceFiles, normalizedApp, {
+      isNextProject: hasNextIndicator,
+    });
     warnings.push(...astResult.parseWarnings);
 
-    // 7. Quality Signals & Recommendations
+    // 7. Framework, Language, Runtime & Styling Detection (corroborated with AST signals)
+    const detector = new TechnologyDetector(
+      appRoot,
+      discoveredFiles,
+      dependencyAnalysis,
+      security,
+      normalizedApp,
+    );
+    const framework = detector.detectFramework({
+      hasHashRouter: astResult.hasHashRouter,
+      hasReactRouter: astResult.hasReactRouter,
+    });
+    const language = detector.detectLanguage();
+    const runtime = detector.detectRuntime();
+    const styling = detector.detectStyling(styleResult, astResult.cssImportsCount);
+
+    // Merge next/font declarations with StyleAnalyzer fonts deterministically
+    const mergedFonts = mergeFonts(styling.fonts ?? [], astResult.fonts);
+    styling.fonts = mergedFonts;
+
+    // Merge responsive CSS signals from StyleAnalyzer and AST
+    const responsiveSignals = {
+      hasViewportMeta: astResult.responsiveSignals.hasViewportMeta,
+      mediaQueriesCount: styleResult.mediaQueriesCount,
+      containerQueriesCount: styleResult.containerQueriesCount,
+      responsiveUtilityClassesCount: astResult.responsiveSignals.responsiveUtilityClassesCount,
+    };
+
+    // 8. Quality Signals & Recommendations
     const qualityEvaluator = new QualityEvaluator();
     const recommendations = qualityEvaluator.generateRecommendations(
       astResult.findings,
@@ -111,27 +137,38 @@ export class ProjectAnalyzer {
       astResult.accessibilitySignals,
       astResult.hardcodedValues,
       packageManager,
+      astResult.duplicatePatterns,
     );
 
-    // 8. Read-Only Git Intelligence
+    // 9. Read-Only Git Intelligence
     const git = workspace.inspectGit();
+
+    // 10. Consolidate skipped files, byte totals, and limit hits across all phases
+    const mergedSkipped = mergeSkippedFiles(
+      discoveredFiles.coverage.skippedFiles,
+      styleResult.skippedFiles,
+      astResult.skippedFiles,
+    );
+    const allLimits = Array.from(
+      new Set([...discoveredFiles.limitsHit, ...Array.from(security.limitsHit)]),
+    ).sort();
 
     const durationMs = Math.round(performance.now() - startTime);
 
-    // Derive project name from directory or package.json
-    let projectName = path.basename(security.canonicalRoot);
-    if (dependencyAnalysis.direct['name']) {
-      projectName = dependencyAnalysis.direct['name'];
-    }
+    // Derive project name from selected app's package.json name, falling back to directory basename
+    const projectName = dependencyAnalysis.packageName || path.basename(appRoot);
 
-    // Determine status
     let status: 'SUCCESS' | 'PARTIAL' | 'FAILED' = 'SUCCESS';
-    if (discoveredFiles.limitsHit.length > 0) {
+    if (allLimits.length > 0) {
       status = 'PARTIAL';
-      warnings.push(`Scan limits reached: ${discoveredFiles.limitsHit.join(', ')}`);
+      warnings.push(`Scan limits reached: ${allLimits.join(', ')}`);
     }
 
-    // Compile result conforming to Contract 29 (uiforge.contract.project-analysis.v1)
+    const limitations = [...DEFAULT_LIMITATIONS];
+    if (framework.limitations) {
+      limitations.push(framework.limitations);
+    }
+
     const result: ProjectAnalysisResult = {
       $schema: 'https://schemas.uiforge.dev/v1/project-analysis.json',
       execution: {
@@ -152,7 +189,7 @@ export class ProjectAnalyzer {
           runtime,
           packageManager,
           workspace: workspaceMeta,
-          monorepoApp: this.targetApplication,
+          monorepoApp: normalizedApp,
         },
         dependencies: {
           direct: dependencyAnalysis.direct,
@@ -166,15 +203,24 @@ export class ProjectAnalyzer {
           styling,
         },
         signals: {
-          responsive: astResult.responsiveSignals,
+          responsive: responsiveSignals,
           accessibility: astResult.accessibilitySignals,
           designTokens: astResult.hardcodedValues,
         },
         git,
-        coverage: discoveredFiles.coverage,
+        coverage: {
+          totalFilesFound: discoveredFiles.coverage.totalFilesFound,
+          totalFilesScanned: discoveredFiles.coverage.totalFilesScanned,
+          totalDirectoriesScanned: discoveredFiles.coverage.totalDirectoriesScanned,
+          totalBytesRead: security.getTotalBytesRead(),
+          skippedFiles: mergedSkipped,
+          limitsHit: allLimits,
+        },
+        duplicatePatterns: astResult.duplicatePatterns,
         findings: astResult.findings,
         recommendations,
         warnings: Array.from(new Set(warnings)).sort(),
+        limitations: Array.from(new Set(limitations)),
         status,
       },
     };
@@ -183,7 +229,7 @@ export class ProjectAnalyzer {
   }
 
   /**
-   * Generates a comprehensive human-readable Markdown analysis report.
+   * Generates a deterministic human-readable Markdown analysis report.
    */
   public async generateReport(): Promise<string> {
     const analysisResult = await this.analyze();
@@ -215,4 +261,40 @@ export class ProjectAnalyzer {
 
     return AnalysisRunSchema.parse(run);
   }
+}
+
+function mergeFonts(
+  styleFonts: NonNullable<ProjectAnalysisResult['analysis']['architecture']['styling']['fonts']>,
+  astFonts: NonNullable<ProjectAnalysisResult['analysis']['architecture']['styling']['fonts']>,
+) {
+  const seen = new Set<string>();
+  const merged = [...styleFonts, ...astFonts].filter((f) => {
+    const key = `${f.source}:${f.family.toLowerCase()}:${f.location.filePath}:${f.location.line ?? 0}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return merged.sort(
+    (a, b) =>
+      a.family.localeCompare(b.family) ||
+      a.source.localeCompare(b.source) ||
+      a.location.filePath.localeCompare(b.location.filePath) ||
+      (a.location.line ?? 0) - (b.location.line ?? 0),
+  );
+}
+
+function mergeSkippedFiles(...groups: SkippedFile[][]): SkippedFile[] {
+  const seen = new Set<string>();
+  const out: SkippedFile[] = [];
+  for (const group of groups) {
+    for (const item of group) {
+      const key = `${item.filePath}:${item.reason}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(item);
+    }
+  }
+  return out.sort(
+    (a, b) => a.filePath.localeCompare(b.filePath) || a.reason.localeCompare(b.reason),
+  );
 }
