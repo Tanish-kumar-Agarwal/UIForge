@@ -1238,6 +1238,8 @@ export const RequirementAssumptionSchema = z.object({
   reversible: z.boolean(),
   affectedRequirementIds: z.array(z.string()),
   confidence: RequirementConfidenceSchema,
+  riskLevel: z.enum(['LOW']).optional(),
+  implications: z.array(z.string()).optional(),
 });
 export type RequirementAssumption = z.infer<typeof RequirementAssumptionSchema>;
 
@@ -1259,8 +1261,18 @@ export const RequirementConflictSchema = z.object({
   impact: z.enum(['CRITICAL', 'HIGH', 'MEDIUM']),
   category: z.enum(['TECHNOLOGY', 'SCOPE', 'DESIGN', 'SECURITY', 'BROWNFIELD_CONSTRAINT']),
   resolutionGuidance: z.string().min(1),
+  consequences: z.string().optional(),
+  resolutionOptions: z.array(z.string()).optional(),
 });
 export type RequirementConflict = z.infer<typeof RequirementConflictSchema>;
+
+export const ClarificationClassificationSchema = z.enum([
+  'BLOCKING',
+  'IMPORTANT',
+  'OPTIONAL',
+  'SAFELY_INFERABLE',
+]);
+export type ClarificationClassification = z.infer<typeof ClarificationClassificationSchema>;
 
 export const ClarificationQuestionSchema = z.object({
   id: z.string().regex(/^CLR-[0-9]+$/),
@@ -1271,8 +1283,239 @@ export const ClarificationQuestionSchema = z.object({
   blocking: z.boolean(),
   severity: z.enum(['BLOCKING', 'IMPORTANT', 'OPTIONAL']),
   currentAssumption: z.string().optional(),
+  classification: ClarificationClassificationSchema.optional(),
+  status: z.enum(['OPEN', 'ANSWERED', 'DEFERRED', 'SUPERSEDED']).optional(),
+  answerSummary: z.string().optional(),
 });
 export type ClarificationQuestion = z.infer<typeof ClarificationQuestionSchema>;
+
+export const MissingDetailSchema = z.object({
+  id: z.string().regex(/^GAP-[0-9]+$/),
+  dimension: z.string().min(1),
+  category: z.enum([
+    'functionality',
+    'workflow',
+    'architecture',
+    'content',
+    'accessibility',
+    'security',
+    'implementation',
+  ]),
+  description: z.string().min(1),
+  impact: ClarificationClassificationSchema,
+  relatedQuestionId: z
+    .string()
+    .regex(/^CLR-[0-9]+$/)
+    .optional(),
+});
+export type MissingDetail = z.infer<typeof MissingDetailSchema>;
+
+export const ClarificationAnswerSchema = z
+  .object({
+    questionId: z.string().regex(/^CLR-[0-9]+$/),
+    answer: z.string().min(1).max(4_000),
+    selectedOption: z.string().min(1).max(500).optional(),
+    action: z
+      .enum(['ANSWER', 'CONFIRM_ASSUMPTION', 'REJECT_ASSUMPTION', 'DEFER', 'CORRECT'])
+      .default('ANSWER'),
+    supersedesRequirementId: z.string().min(1).max(120).optional(),
+    affectedPages: z.array(z.string().min(1).max(200)).max(50).optional(),
+    author: z.enum(['USER', 'STAKEHOLDER']).default('USER'),
+  })
+  .strict();
+export type ClarificationAnswer = z.infer<typeof ClarificationAnswerSchema>;
+
+export const ClarificationDecisionSchema = z.object({
+  id: z.string().regex(/^DEC-[0-9]+$/),
+  questionId: z
+    .string()
+    .regex(/^CLR-[0-9]+$/)
+    .optional(),
+  summary: z.string().min(1),
+  value: z.string().min(1),
+  status: z.enum(['CONFIRMED', 'SUPERSEDED', 'DEFERRED', 'REJECTED']),
+  revision: z.number().int().positive(),
+  origin: RequirementOriginSchema,
+  supersedesDecisionId: z
+    .string()
+    .regex(/^DEC-[0-9]+$/)
+    .optional(),
+  affectedRequirementIds: z.array(z.string()),
+  rationale: z.string().min(1),
+});
+export type ClarificationDecision = z.infer<typeof ClarificationDecisionSchema>;
+
+const DecompositionMetaBase = {
+  parentRequirementIds: z.array(z.string().min(1)),
+  priority: RequirementPrioritySchema,
+  origin: RequirementOriginSchema,
+  approvalStatus: RequirementApprovalStatusSchema,
+  dependencies: z.array(z.string()),
+  acceptanceCriteria: z.array(z.string()).min(1),
+};
+
+export const DecomposedPageSpecSchema = z.object({
+  id: z.string().regex(/^DPG-[0-9]+$/),
+  name: z.string().min(1),
+  route: z.string().min(1),
+  purpose: z.string().min(1),
+  contentSummary: z.array(z.string()),
+  userRoles: z.array(z.string()),
+  primaryActions: z.array(z.string()),
+  existingRouteMatch: z.string().optional(),
+  ...DecompositionMetaBase,
+});
+export type DecomposedPageSpec = z.infer<typeof DecomposedPageSpecSchema>;
+
+export const DecomposedSectionSpecSchema = z.object({
+  id: z.string().regex(/^DSEC-[0-9]+$/),
+  pageId: z.string().regex(/^DPG-[0-9]+$/),
+  name: z.string().min(1),
+  purpose: z.string().min(1),
+  hierarchyOrder: z.number().int().positive(),
+  contentItems: z.array(z.string()),
+  layoutIntention: z.string().min(1),
+  relationships: z.array(z.string()),
+  ...DecompositionMetaBase,
+});
+export type DecomposedSectionSpec = z.infer<typeof DecomposedSectionSpecSchema>;
+
+export const DecomposedComponentSpecSchema = z.object({
+  id: z.string().regex(/^DCMP-[0-9]+$/),
+  name: z.string().min(1),
+  sectionIds: z.array(z.string().regex(/^DSEC-[0-9]+$/)),
+  responsibility: z.string().min(1),
+  inputs: z.array(z.string()),
+  outputs: z.array(z.string()),
+  variants: z.array(z.string()),
+  states: z.array(z.string()),
+  reuseStatus: z.enum(['REUSE_EXISTING', 'EXTEND_EXISTING', 'NEW_PROPOSED']),
+  existingComponentPath: z.string().optional(),
+  ...DecompositionMetaBase,
+});
+export type DecomposedComponentSpec = z.infer<typeof DecomposedComponentSpecSchema>;
+
+export const DecomposedInteractionSpecSchema = z.object({
+  id: z.string().regex(/^DINT-[0-9]+$/),
+  componentIds: z.array(z.string().regex(/^DCMP-[0-9]+$/)),
+  userAction: z.string().min(1),
+  navigationTarget: z.string().optional(),
+  feedback: z.string().min(1),
+  validationRules: z.array(z.string()),
+  states: z.object({
+    loading: z.string().min(1),
+    empty: z.string().min(1),
+    success: z.string().min(1),
+    error: z.string().min(1),
+  }),
+  ...DecompositionMetaBase,
+});
+export type DecomposedInteractionSpec = z.infer<typeof DecomposedInteractionSpecSchema>;
+
+export const DecomposedDataSpecSchema = z.object({
+  id: z.string().regex(/^DDAT-[0-9]+$/),
+  entity: z.string().min(1),
+  fields: z.array(z.string()),
+  dataSourceStatus: z.enum([
+    'EXISTING_SOURCE',
+    'USER_SPECIFIED',
+    'CLIENT_ONLY_PROPOSED',
+    'UNRESOLVED_INTEGRATION',
+  ]),
+  validationRules: z.array(z.string()),
+  unresolvedIntegrationNote: z.string().optional(),
+  ...DecompositionMetaBase,
+});
+export type DecomposedDataSpec = z.infer<typeof DecomposedDataSpecSchema>;
+
+export const DecomposedAccessibilitySpecSchema = z.object({
+  id: z.string().regex(/^DA11Y-[0-9]+$/),
+  targetIds: z.array(z.string()),
+  semanticStructure: z.string().min(1),
+  accessibleNames: z.string().min(1),
+  keyboardBehavior: z.string().min(1),
+  focusManagement: z.string().min(1),
+  contrastRequirement: z.string().min(1),
+  wcagCriteria: z.array(z.string()).min(1),
+  ...DecompositionMetaBase,
+});
+export type DecomposedAccessibilitySpec = z.infer<typeof DecomposedAccessibilitySpecSchema>;
+
+export const DecomposedResponsiveSpecSchema = z.object({
+  id: z.string().regex(/^DRSP-[0-9]+$/),
+  targetIds: z.array(z.string()),
+  mobileBehavior: z.string().min(1),
+  tabletBehavior: z.string().min(1),
+  desktopBehavior: z.string().min(1),
+  layoutTransformations: z.array(z.string()),
+  contentPriorities: z.array(z.string()),
+  navigationChanges: z.string().min(1),
+  overflowHandling: z.string().min(1),
+  ...DecompositionMetaBase,
+});
+export type DecomposedResponsiveSpec = z.infer<typeof DecomposedResponsiveSpecSchema>;
+
+export const DecomposedTestSpecSchema = z.object({
+  id: z.string().regex(/^DTST-[0-9]+$/),
+  targetIds: z.array(z.string()),
+  category: z.enum([
+    'FUNCTIONAL',
+    'ACCESSIBILITY',
+    'RESPONSIVE',
+    'FAILURE_STATE',
+    'SECURITY',
+    'BROWNFIELD_REGRESSION',
+  ]),
+  criterion: z.string().min(1),
+  verificationMethod: z.enum(['UNIT', 'INTEGRATION', 'E2E_BROWSER', 'AXE_A11Y', 'MANUAL_REVIEW']),
+  failureStateCovered: z.string().optional(),
+  ...DecompositionMetaBase,
+});
+export type DecomposedTestSpec = z.infer<typeof DecomposedTestSpecSchema>;
+
+export const NonApplicableDimensionSchema = z.object({
+  level: z.enum([
+    'pages',
+    'sections',
+    'components',
+    'interactions',
+    'data',
+    'accessibility',
+    'responsive',
+    'testing',
+  ]),
+  reason: z.string().min(1),
+});
+export type NonApplicableDimension = z.infer<typeof NonApplicableDimensionSchema>;
+
+export const TraceabilityChainSchema = z.object({
+  chainId: z.string().regex(/^TRC-[0-9]+$/),
+  userRequirementId: z.string().min(1),
+  clarifiedDecisionIds: z.array(z.string().regex(/^DEC-[0-9]+$/)),
+  pageIds: z.array(z.string().regex(/^DPG-[0-9]+$/)),
+  sectionIds: z.array(z.string().regex(/^DSEC-[0-9]+$/)),
+  componentIds: z.array(z.string().regex(/^DCMP-[0-9]+$/)),
+  interactionIds: z.array(z.string().regex(/^DINT-[0-9]+$/)),
+  testIds: z.array(z.string().regex(/^DTST-[0-9]+$/)),
+});
+export type TraceabilityChain = z.infer<typeof TraceabilityChainSchema>;
+
+export const RequirementDecompositionSchema = z.object({
+  status: z.enum(['COMPLETE', 'PARTIAL_PENDING_CLARIFICATION', 'BLOCKED']),
+  statusReason: z.string().min(1),
+  pages: z.array(DecomposedPageSpecSchema),
+  sections: z.array(DecomposedSectionSpecSchema),
+  components: z.array(DecomposedComponentSpecSchema),
+  interactions: z.array(DecomposedInteractionSpecSchema),
+  dataRequirements: z.array(DecomposedDataSpecSchema),
+  accessibility: z.array(DecomposedAccessibilitySpecSchema),
+  responsive: z.array(DecomposedResponsiveSpecSchema),
+  tests: z.array(DecomposedTestSpecSchema),
+  nonApplicableDimensions: z.array(NonApplicableDimensionSchema),
+  traceabilityChains: z.array(TraceabilityChainSchema),
+  limitations: z.array(z.string()),
+});
+export type RequirementDecomposition = z.infer<typeof RequirementDecompositionSchema>;
 
 export const RequirementTraceEntrySchema = z.object({
   requirementId: z.string().min(1),
@@ -1394,6 +1637,9 @@ export const RequirementIntelligenceContentSchema = z.object({
   ambiguities: z.array(RequirementAmbiguitySchema),
   conflicts: z.array(RequirementConflictSchema),
   clarificationQuestions: z.array(ClarificationQuestionSchema),
+  missingDetails: z.array(MissingDetailSchema).optional(),
+  decisions: z.array(ClarificationDecisionSchema).optional(),
+  decomposition: RequirementDecompositionSchema.optional(),
   traceability: z.array(RequirementTraceEntrySchema),
   acceptanceCriteria: z.array(z.string()),
   readiness: z.object({
