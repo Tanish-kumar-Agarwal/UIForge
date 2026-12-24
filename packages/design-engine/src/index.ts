@@ -1,0 +1,12 @@
+/**
+ * @uiforge/design-engine
+ * Deterministic Requirement Intelligence Engine and Design Brief synthesis.
+ * Level 3 Engine conforming to ADR-002, ADR-003, and ADR-004.
+ */
+
+export * from './types.js';
+export * from './normalizer.js';
+export * from './extractor.js';
+export * from './reconciler.js';
+export * from './reporter.js';
+export * from './engine.js';
