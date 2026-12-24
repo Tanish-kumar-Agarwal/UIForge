@@ -7,6 +7,7 @@
 export * from './analyzer.js';
 export * from './security.js';
 export * from './workspace.js';
+export * from './style-analyzer.js';
 export * from './detector.js';
 export * from './ast-analyzer.js';
 export * from './quality.js';
