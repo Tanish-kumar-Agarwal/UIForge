@@ -948,3 +948,537 @@ export const ProjectAnalysisResultSchema = z.object({
   analysis: ProjectAnalysisContentSchema,
 });
 export type ProjectAnalysisResult = z.infer<typeof ProjectAnalysisResultSchema>;
+
+// ============================================================================
+// 30. REQUIREMENT INTELLIGENCE RESULT SCHEMA
+//     (uiforge.contract.requirement-intelligence.v1)
+// ============================================================================
+
+export const RequirementOriginSchema = z.enum([
+  'EXPLICIT_USER_REQUIREMENT',
+  'USER_PREFERENCE',
+  'EXISTING_PROJECT_FACT',
+  'INFERRED_REQUIREMENT',
+  'RECOMMENDATION',
+  'ASSUMPTION',
+  'UNRESOLVED',
+]);
+export type RequirementOrigin = z.infer<typeof RequirementOriginSchema>;
+
+export const RequirementPrioritySchema = z.enum([
+  'MANDATORY',
+  'PREFERRED',
+  'OPTIONAL',
+  'PROHIBITED',
+]);
+export type RequirementPriority = z.infer<typeof RequirementPrioritySchema>;
+
+export const RequirementApprovalStatusSchema = z.enum([
+  'USER_STATED',
+  'PROPOSED',
+  'PENDING_CLARIFICATION',
+  'CONFIRMED',
+  'REJECTED',
+  'CONFLICTED',
+]);
+export type RequirementApprovalStatus = z.infer<typeof RequirementApprovalStatusSchema>;
+
+export const RequirementConfidenceSchema = z.enum(['HIGH', 'MEDIUM', 'LOW', 'UNKNOWN']);
+export type RequirementConfidence = z.infer<typeof RequirementConfidenceSchema>;
+
+export const ProductCategoryEnumSchema = z.enum([
+  'ecommerce',
+  'enterprise-saas',
+  'fintech',
+  'healthcare',
+  'education',
+  'developer-tools',
+  'consumer-applications',
+  'administration',
+  'editorial',
+  'dashboards',
+  'business-website',
+  'portfolio',
+  'marketplace',
+  'community',
+  'other',
+  'unknown',
+]);
+export type ProductCategoryEnum = z.infer<typeof ProductCategoryEnumSchema>;
+
+export const WebsiteTypeEnumSchema = z.enum([
+  'landing-page',
+  'marketing-website',
+  'corporate-website',
+  'web-application',
+  'ecommerce-store',
+  'dashboard',
+  'admin-panel',
+  'documentation-website',
+  'portfolio',
+  'blog',
+  'marketplace',
+  'multi-purpose-application',
+  'unknown',
+]);
+export type WebsiteTypeEnum = z.infer<typeof WebsiteTypeEnumSchema>;
+
+export const EngagementModeSchema = z.enum([
+  'NEW_PROJECT',
+  'EXISTING_IMPROVEMENT',
+  'REDESIGN',
+  'FEATURE_ADDITION',
+  'TARGETED_MODIFICATION',
+  'UNKNOWN',
+]);
+export type EngagementMode = z.infer<typeof EngagementModeSchema>;
+
+export const PageClassificationSchema = z.enum([
+  'REQUIRED',
+  'RECOMMENDED',
+  'OPTIONAL',
+  'OUT_OF_SCOPE',
+  'UNRESOLVED',
+]);
+export type PageClassification = z.infer<typeof PageClassificationSchema>;
+
+export const ContentClassificationSchema = z.enum([
+  'PROVIDED',
+  'REQUIRED_BUT_MISSING',
+  'RECOMMENDED',
+  'OPTIONAL',
+  'PLACEHOLDER_ALLOWED',
+]);
+export type ContentClassification = z.infer<typeof ContentClassificationSchema>;
+
+export const TechRestrictionStatusSchema = z.enum([
+  'USER_REQUIRED',
+  'USER_PROHIBITED',
+  'PROJECT_EXISTING',
+  'PROJECT_COMPATIBLE',
+  'RECOMMENDED',
+  'UNKNOWN',
+]);
+export type TechRestrictionStatus = z.infer<typeof TechRestrictionStatusSchema>;
+
+export const ImplementationReadinessSchema = z.enum([
+  'READY',
+  'READY_WITH_ASSUMPTIONS',
+  'CLARIFICATION_REQUIRED',
+  'BLOCKED',
+]);
+export type ImplementationReadiness = z.infer<typeof ImplementationReadinessSchema>;
+
+export const RequirementProvenanceItemSchema = z.object({
+  id: z.string().min(1),
+  value: z.string().min(1),
+  origin: RequirementOriginSchema,
+  priority: RequirementPrioritySchema,
+  confidence: RequirementConfidenceSchema,
+  approvalStatus: RequirementApprovalStatusSchema,
+  sourceEvidence: z.string().min(1),
+});
+export type RequirementProvenanceItem = z.infer<typeof RequirementProvenanceItemSchema>;
+
+export const PlannedPageSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  routeHint: z.string().optional(),
+  purpose: z.string().min(1),
+  classification: PageClassificationSchema,
+  pageMode: z.enum(['static', 'dynamic', 'unknown']),
+  requiredContent: z.array(z.string()),
+  keyActions: z.array(z.string()),
+  dependencies: z.array(z.string()),
+  navigationPlacement: z.enum([
+    'primary',
+    'secondary',
+    'footer',
+    'authenticated',
+    'contextual',
+    'unknown',
+  ]),
+  roles: z.array(z.string()),
+  origin: RequirementOriginSchema,
+  confidence: RequirementConfidenceSchema,
+  approvalStatus: RequirementApprovalStatusSchema,
+  sourceEvidence: z.string().min(1),
+});
+export type PlannedPage = z.infer<typeof PlannedPageSchema>;
+
+export const FunctionalRequirementItemSchema = z.object({
+  id: z.string().regex(/^REQ-[A-Z0-9-]+$/),
+  title: z.string().min(1),
+  description: z.string().min(1),
+  actor: z.string().min(1),
+  expectedBehavior: z.string().min(1),
+  category: z.string().min(1),
+  priority: RequirementPrioritySchema,
+  dependencies: z.array(z.string()),
+  constraints: z.array(z.string()),
+  acceptanceCriteria: z.array(z.string()),
+  origin: RequirementOriginSchema,
+  confidence: RequirementConfidenceSchema,
+  approvalStatus: RequirementApprovalStatusSchema,
+  sourceEvidence: z.string().min(1),
+});
+export type FunctionalRequirementItem = z.infer<typeof FunctionalRequirementItemSchema>;
+
+export const BrandAttributeSchema = z.object({
+  attribute: z.string().min(1),
+  designIntentions: z.array(z.string()),
+  avoidStereotypes: z.array(z.string()),
+  origin: RequirementOriginSchema,
+  confidence: RequirementConfidenceSchema,
+  sourceEvidence: z.string().min(1),
+});
+export type BrandAttribute = z.infer<typeof BrandAttributeSchema>;
+
+export const ContentRequirementItemSchema = z.object({
+  id: z.string().min(1),
+  type: z.enum([
+    'headings-and-copy',
+    'product-information',
+    'calls-to-action',
+    'images-and-media',
+    'tables-and-charts',
+    'testimonials',
+    'legal-content',
+    'forms-and-labels',
+    'navigation-content',
+    'localization',
+    'user-generated-content',
+    'brand-assets',
+  ]),
+  description: z.string().min(1),
+  classification: ContentClassificationSchema,
+  origin: RequirementOriginSchema,
+  confidence: RequirementConfidenceSchema,
+  sourceEvidence: z.string().min(1),
+});
+export type ContentRequirementItem = z.infer<typeof ContentRequirementItemSchema>;
+
+export const VisualPreferenceItemSchema = z.object({
+  id: z.string().min(1),
+  dimension: z.enum([
+    'color',
+    'typography',
+    'layout',
+    'reference',
+    'theme',
+    'density',
+    'components',
+    'motion',
+    'style',
+    'responsiveness',
+  ]),
+  statement: z.string().min(1),
+  bindingLevel: z.enum(['MANDATORY', 'FLEXIBLE', 'SUGGESTED', 'CONFLICTING', 'UNRESOLVED']),
+  origin: RequirementOriginSchema,
+  confidence: RequirementConfidenceSchema,
+  sourceEvidence: z.string().min(1),
+});
+export type VisualPreferenceItem = z.infer<typeof VisualPreferenceItemSchema>;
+
+export const ConstraintItemSchema = z.object({
+  id: z.string().min(1),
+  category: z.enum([
+    'budget',
+    'timeline',
+    'existing-codebase',
+    'architecture',
+    'browser-compatibility',
+    'accessibility',
+    'performance',
+    'device',
+    'hosting',
+    'security',
+    'business-logic',
+    'assets',
+    'licensing',
+    'resources',
+    'other',
+  ]),
+  statement: z.string().min(1),
+  binding: z.boolean(),
+  origin: RequirementOriginSchema,
+  confidence: RequirementConfidenceSchema,
+  sourceEvidence: z.string().min(1),
+});
+export type ConstraintItem = z.infer<typeof ConstraintItemSchema>;
+
+export const TechnologyRestrictionItemSchema = z.object({
+  id: z.string().min(1),
+  area: z.enum([
+    'framework',
+    'language',
+    'styling',
+    'dependency',
+    'backend',
+    'database',
+    'hosting',
+    'package-installation',
+    'licensing',
+    'third-party-service',
+    'architecture-boundary',
+  ]),
+  technology: z.string().min(1),
+  status: TechRestrictionStatusSchema,
+  rationale: z.string().min(1),
+  origin: RequirementOriginSchema,
+  confidence: RequirementConfidenceSchema,
+  sourceEvidence: z.string().min(1),
+});
+export type TechnologyRestrictionItem = z.infer<typeof TechnologyRestrictionItemSchema>;
+
+export const RequirementAssumptionSchema = z.object({
+  id: z.string().regex(/^ASM-[0-9]+$/),
+  statement: z.string().min(1),
+  rationale: z.string().min(1),
+  reversible: z.boolean(),
+  affectedRequirementIds: z.array(z.string()),
+  confidence: RequirementConfidenceSchema,
+});
+export type RequirementAssumption = z.infer<typeof RequirementAssumptionSchema>;
+
+export const RequirementAmbiguitySchema = z.object({
+  id: z.string().regex(/^AMB-[0-9]+$/),
+  phrase: z.string().min(1),
+  dimension: z.string().min(1),
+  possibleInterpretation: z.string().min(1),
+  unresolvedAspect: z.string().min(1),
+  impact: z.enum(['BLOCKING', 'NON_BLOCKING', 'OPTIONAL']),
+});
+export type RequirementAmbiguity = z.infer<typeof RequirementAmbiguitySchema>;
+
+export const RequirementConflictSchema = z.object({
+  id: z.string().regex(/^CNF-[0-9]+$/),
+  summary: z.string().min(1),
+  leftRequirement: z.string().min(1),
+  rightRequirement: z.string().min(1),
+  impact: z.enum(['CRITICAL', 'HIGH', 'MEDIUM']),
+  category: z.enum(['TECHNOLOGY', 'SCOPE', 'DESIGN', 'SECURITY', 'BROWNFIELD_CONSTRAINT']),
+  resolutionGuidance: z.string().min(1),
+});
+export type RequirementConflict = z.infer<typeof RequirementConflictSchema>;
+
+export const ClarificationQuestionSchema = z.object({
+  id: z.string().regex(/^CLR-[0-9]+$/),
+  question: z.string().min(1),
+  reason: z.string().min(1),
+  affectedRequirements: z.array(z.string()),
+  suggestedOptions: z.array(z.string()),
+  blocking: z.boolean(),
+  severity: z.enum(['BLOCKING', 'IMPORTANT', 'OPTIONAL']),
+  currentAssumption: z.string().optional(),
+});
+export type ClarificationQuestion = z.infer<typeof ClarificationQuestionSchema>;
+
+export const RequirementTraceEntrySchema = z.object({
+  requirementId: z.string().min(1),
+  dimension: z.string().min(1),
+  origin: RequirementOriginSchema,
+  sourceExcerpt: z.string().min(1),
+  approvalStatus: RequirementApprovalStatusSchema,
+  linkedPhase05Patterns: z.array(z.string()).optional(),
+});
+export type RequirementTraceEntry = z.infer<typeof RequirementTraceEntrySchema>;
+
+export const SecurityFlagSchema = z.object({
+  code: z.enum([
+    'PROMPT_INJECTION_DETECTED',
+    'SECRET_REDACTED',
+    'UNTRUSTED_TOOL_INSTRUCTION',
+    'PATH_TRAVERSAL_ATTEMPT',
+    'INPUT_TRUNCATED_LIMIT',
+    'INVALID_EXTERNAL_OUTPUT_REJECTED',
+  ]),
+  severity: z.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'INFO']),
+  message: z.string().min(1),
+  source: z.enum(['USER_INPUT', 'PROJECT_CONTEXT', 'AGENT_OUTPUT']),
+});
+export type SecurityFlag = z.infer<typeof SecurityFlagSchema>;
+
+export const RequirementIntelligenceContentSchema = z.object({
+  productIdentity: z.object({
+    name: z.string(),
+    summary: z.string(),
+    mode: z.enum(['GREENFIELD', 'BROWNFIELD']),
+    inputFormat: z.enum([
+      'ONE_LINE',
+      'DETAILED_TEXT',
+      'BULLET_LIST',
+      'CONVERSATION',
+      'STRUCTURED_JSON',
+      'MIXED',
+    ]),
+    detectedLanguageHint: z.enum(['en', 'hinglish', 'unknown']),
+    revision: z.number().int().positive(),
+    hasUnresolvedIdentity: z.boolean(),
+  }),
+  productCategory: z.object({
+    primary: ProductCategoryEnumSchema,
+    secondary: z.array(ProductCategoryEnumSchema),
+    evidence: z.array(z.string()),
+    confidence: RequirementConfidenceSchema,
+    unresolvedAmbiguity: z.string().optional(),
+    origin: RequirementOriginSchema,
+    phase05Patterns: z.array(z.string()),
+  }),
+  targetAudience: z.object({
+    status: z.enum(['STATED', 'PARTIALLY_INFERRED', 'UNRESOLVED']),
+    segmentType: z.enum(['B2B', 'B2C', 'B2B_AND_B2C', 'INTERNAL', 'UNKNOWN']),
+    primaryUsers: z.array(RequirementProvenanceItemSchema),
+    secondaryUsers: z.array(RequirementProvenanceItemSchema),
+    goals: z.array(RequirementProvenanceItemSchema),
+    needs: z.array(RequirementProvenanceItemSchema),
+    technicalFamiliarity: z.enum(['BEGINNER', 'INTERMEDIATE', 'TECHNICAL', 'MIXED', 'UNKNOWN']),
+    experienceLevel: z.string(),
+    accessibilityNeeds: z.array(RequirementProvenanceItemSchema),
+    deviceContext: z.array(RequirementProvenanceItemSchema),
+    geographicOrLanguage: z.array(RequirementProvenanceItemSchema),
+  }),
+  businessGoals: z.object({
+    status: z.enum(['STATED', 'PARTIALLY_INFERRED', 'UNRESOLVED']),
+    goals: z.array(
+      RequirementProvenanceItemSchema.extend({
+        goalType: z.string(),
+        measurable: z.boolean(),
+      }),
+    ),
+    proposedMetrics: z.array(RequirementProvenanceItemSchema),
+  }),
+  websiteType: z.object({
+    primary: WebsiteTypeEnumSchema,
+    secondary: z.array(WebsiteTypeEnumSchema),
+    engagementMode: EngagementModeSchema,
+    evidence: z.array(z.string()),
+    confidence: RequirementConfidenceSchema,
+    origin: RequirementOriginSchema,
+  }),
+  pages: z.object({
+    status: z.enum(['STATED', 'PARTIALLY_PROPOSED', 'UNRESOLVED']),
+    items: z.array(PlannedPageSchema),
+  }),
+  functionalRequirements: z.array(FunctionalRequirementItemSchema),
+  brandPersonality: z.object({
+    status: z.enum(['STATED', 'UNRESOLVED']),
+    attributes: z.array(BrandAttributeSchema),
+    avoidPrescriptionsNote: z.string(),
+  }),
+  contentRequirements: z.object({
+    status: z.enum(['STATED', 'MISSING_CRITICAL_ASSETS', 'UNRESOLVED']),
+    items: z.array(ContentRequirementItemSchema),
+  }),
+  visualPreferences: z.object({
+    status: z.enum(['STATED', 'PARTIALLY_INFERRED', 'UNRESOLVED']),
+    themeMode: z.enum(['LIGHT', 'DARK', 'SYSTEM', 'DUAL', 'UNRESOLVED']),
+    preserveExistingIdentity: z.boolean(),
+    items: z.array(VisualPreferenceItemSchema),
+  }),
+  existingConstraints: z.object({
+    status: z.enum(['STATED', 'PROJECT_DERIVED', 'UNKNOWN']),
+    items: z.array(ConstraintItemSchema),
+  }),
+  technologyRestrictions: z.object({
+    status: z.enum(['STATED', 'PROJECT_DERIVED', 'CONFLICTED', 'UNKNOWN']),
+    items: z.array(TechnologyRestrictionItemSchema),
+  }),
+  priorities: z.object({
+    mandatory: z.array(z.string()),
+    preferred: z.array(z.string()),
+    optional: z.array(z.string()),
+    prohibited: z.array(z.string()),
+  }),
+  assumptions: z.array(RequirementAssumptionSchema),
+  ambiguities: z.array(RequirementAmbiguitySchema),
+  conflicts: z.array(RequirementConflictSchema),
+  clarificationQuestions: z.array(ClarificationQuestionSchema),
+  traceability: z.array(RequirementTraceEntrySchema),
+  acceptanceCriteria: z.array(z.string()),
+  readiness: z.object({
+    status: ImplementationReadinessSchema,
+    reasons: z.array(z.string()),
+    blockingCount: z.number().int().nonnegative(),
+    openQuestionsCount: z.number().int().nonnegative(),
+    conflictCount: z.number().int().nonnegative(),
+  }),
+  securityFlags: z.array(SecurityFlagSchema),
+  processingBoundaries: z.object({
+    deterministicStages: z.array(z.string()),
+    agentAssistedAdapterUsed: z.boolean(),
+    adapterName: z.string().optional(),
+    limitations: z.array(z.string()),
+  }),
+  brownfieldContext: z
+    .object({
+      projectName: z.string(),
+      framework: z.string(),
+      router: z.string(),
+      language: z.string(),
+      stylingEngine: z.string(),
+      tailwindVersion: z.string().optional(),
+      existingRoutesCount: z.number().int().nonnegative(),
+      existingComponentsCount: z.number().int().nonnegative(),
+      analysisStatus: z.enum(['SUCCESS', 'PARTIAL', 'FAILED']),
+      monorepoApp: z.string().optional(),
+      incompleteEvidenceWarning: z.string().optional(),
+    })
+    .optional(),
+});
+export type RequirementIntelligenceContent = z.infer<typeof RequirementIntelligenceContentSchema>;
+
+export const RequirementIntelligenceResultSchema = z.object({
+  $schema: z
+    .literal('https://schemas.uiforge.dev/v1/requirement-intelligence.json')
+    .default('https://schemas.uiforge.dev/v1/requirement-intelligence.json'),
+  execution: z.object({
+    analysisId: z.string().uuid(),
+    timestamp: z.string().datetime(),
+    durationMs: z.number().nonnegative(),
+    engineVersion: z.string(),
+  }),
+  requirements: RequirementIntelligenceContentSchema,
+});
+export type RequirementIntelligenceResult = z.infer<typeof RequirementIntelligenceResultSchema>;
+
+export const StructuredRequirementInputSchema = z
+  .object({
+    projectName: z.string().min(1).max(160).optional(),
+    summary: z.string().min(1).max(20_000).optional(),
+    productCategory: z
+      .union([ProductCategoryEnumSchema, z.array(ProductCategoryEnumSchema)])
+      .optional(),
+    websiteType: z.union([WebsiteTypeEnumSchema, z.array(WebsiteTypeEnumSchema)]).optional(),
+    engagementMode: EngagementModeSchema.optional(),
+    targetAudience: z.array(z.string().min(1).max(500)).max(50).optional(),
+    businessGoals: z.array(z.string().min(1).max(500)).max(50).optional(),
+    requiredPages: z.array(z.string().min(1).max(200)).max(100).optional(),
+    excludedPages: z.array(z.string().min(1).max(200)).max(100).optional(),
+    functionalRequirements: z
+      .array(
+        z.union([
+          z.string().min(1).max(1000),
+          z.object({
+            title: z.string().min(1).max(300),
+            description: z.string().min(1).max(1000).optional(),
+            actor: z.string().min(1).max(120).optional(),
+            priority: RequirementPrioritySchema.optional(),
+            acceptanceCriteria: z.array(z.string().min(1).max(500)).max(20).optional(),
+          }),
+        ]),
+      )
+      .max(100)
+      .optional(),
+    brandPersonality: z.array(z.string().min(1).max(120)).max(30).optional(),
+    contentRequirements: z.array(z.string().min(1).max(500)).max(100).optional(),
+    providedAssets: z.array(z.string().min(1).max(500)).max(100).optional(),
+    visualPreferences: z.array(z.string().min(1).max(500)).max(100).optional(),
+    dislikedStyles: z.array(z.string().min(1).max(500)).max(50).optional(),
+    constraints: z.array(z.string().min(1).max(500)).max(100).optional(),
+    requiredTechnologies: z.array(z.string().min(1).max(200)).max(50).optional(),
+    prohibitedTechnologies: z.array(z.string().min(1).max(200)).max(50).optional(),
+    rawText: z.string().max(100_000).optional(),
+  })
+  .strict();
+export type StructuredRequirementInput = z.infer<typeof StructuredRequirementInputSchema>;
