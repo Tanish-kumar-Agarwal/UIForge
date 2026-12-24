@@ -1,33 +1,70 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 
 const ROOT = process.cwd();
 console.log('=== UIFORGE ARCHITECTURAL BOUNDARY & IMPORT CHECKER ===\n');
 
-// 1. Run Madge Circularity Check
+// 1. Run Madge Circularity Check per package with explicit TS extensions & file-count guard
 console.log('[1/2] Checking for circular dependencies via Madge...');
 try {
   const packagesDir = path.join(ROOT, 'packages');
-  const packages = fs.readdirSync(packagesDir, { withFileTypes: true })
+  const packages = fs
+    .readdirSync(packagesDir, { withFileTypes: true })
     .filter((d) => d.isDirectory())
-    .map((d) => d.name);
+    .map((d) => d.name)
+    .sort();
 
-  const srcDirs = packages
-    .map((p) => path.join('packages', p, 'src'))
-    .filter((d) => fs.existsSync(path.join(ROOT, d)));
-
-  const madgeOutput = execSync(`npx madge --circular ${srcDirs.join(' ')}`, {
-    cwd: ROOT,
-    encoding: 'utf8',
-  });
-  console.log(madgeOutput);
-  if (madgeOutput.includes('Found 0 circular dependencies') || !madgeOutput.includes('circular')) {
-    console.log('✓ Madge circularity check: PASSED (0 cycles detected)');
+  const madgeCli = path.join(ROOT, 'node_modules', 'madge', 'bin', 'cli.js');
+  if (!fs.existsSync(madgeCli)) {
+    throw new Error(`Madge CLI not found at ${madgeCli}`);
   }
+
+  let totalProcessed = 0;
+
+  for (const pkg of packages) {
+    const srcDir = path.join('packages', pkg, 'src');
+    const fullSrcDir = path.join(ROOT, srcDir);
+    if (!fs.existsSync(fullSrcDir)) continue;
+
+    const sourceFiles = getAllSourceFiles(fullSrcDir);
+    if (sourceFiles.length === 0) continue;
+
+    const args = [madgeCli, '--circular', '--extensions', 'ts,tsx,js,mjs'];
+    const tsConfig = path.join('packages', pkg, 'tsconfig.json');
+    if (fs.existsSync(path.join(ROOT, tsConfig))) {
+      args.push('--ts-config', tsConfig);
+    }
+    args.push(srcDir);
+
+    const madgeOutput = execFileSync(process.execPath, args, {
+      cwd: ROOT,
+      encoding: 'utf8',
+    });
+    const cleanOutput = madgeOutput.replace(/\x1b\[[0-9;]*m/g, '').trim();
+    const match = cleanOutput.match(/Processed\s+(\d+)\s+files?/i);
+    const processedCount = match ? Number.parseInt(match[1], 10) : 0;
+
+    if (!Number.isFinite(processedCount) || processedCount <= 0) {
+      throw new Error(
+        `Madge processed 0 files for '@uiforge/${pkg}' (${srcDir}). Output:\n${cleanOutput}`,
+      );
+    }
+
+    totalProcessed += processedCount;
+    console.log(`  ✓ @uiforge/${pkg}: ${processedCount} file(s) analyzed (0 cycles)`);
+  }
+
+  if (totalProcessed === 0) {
+    throw new Error('Madge processed 0 total files across all packages.');
+  }
+
+  console.log(
+    `✓ Madge circularity check: PASSED (${totalProcessed} total file graph entries analyzed, 0 cycles detected)`,
+  );
 } catch (err) {
   // If madge finds circular dependencies it exits with non-zero
-  console.error('✗ Madge detected circular dependencies:\n', err.stdout || err.message);
+  console.error('✗ Madge circularity check FAILED:\n', err.stdout || err.message);
   process.exit(1);
 }
 
