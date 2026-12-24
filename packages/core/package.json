@@ -20,7 +20,8 @@
   "dependencies": {
     "@uiforge/contracts": "workspace:*",
     "@uiforge/config": "workspace:*",
-    "@uiforge/project-analyzer": "workspace:*"
+    "@uiforge/project-analyzer": "workspace:*",
+    "@uiforge/design-engine": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.7.3"

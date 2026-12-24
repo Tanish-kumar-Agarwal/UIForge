@@ -63,9 +63,25 @@ importers:
       '@uiforge/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@uiforge/design-engine':
+        specifier: workspace:*
+        version: link:../design-engine
       '@uiforge/project-analyzer':
         specifier: workspace:*
         version: link:../project-analyzer
+    devDependencies:
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
+  packages/design-engine:
+    dependencies:
+      '@uiforge/config':
+        specifier: workspace:*
+        version: link:../config
+      '@uiforge/contracts':
+        specifier: workspace:*
+        version: link:../contracts
     devDependencies:
       typescript:
         specifier: ^5.7.3
