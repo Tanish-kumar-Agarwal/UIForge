@@ -33,12 +33,7 @@ export class AstSourceAnalyzer {
   /**
    * Generates a stable deterministic finding ID based on content coordinates.
    */
-  private generateFindingId(
-    detector: string,
-    relPath: string,
-    line: number,
-    code: string,
-  ): string {
+  private generateFindingId(detector: string, relPath: string, line: number, code: string): string {
     const hash = createHash('sha256')
       .update(`${detector}:${relPath}:${line}:${code}`)
       .digest('hex');
@@ -202,7 +197,12 @@ export class AstSourceAnalyzer {
 
             let propsInterface: string | undefined;
             const firstParam = node.parameters[0];
-            if (firstParam && firstParam.type && ts.isTypeReferenceNode(firstParam.type) && ts.isIdentifier(firstParam.type.typeName)) {
+            if (
+              firstParam &&
+              firstParam.type &&
+              ts.isTypeReferenceNode(firstParam.type) &&
+              ts.isIdentifier(firstParam.type.typeName)
+            ) {
               propsInterface = firstParam.type.typeName.text;
             }
 
@@ -218,14 +218,22 @@ export class AstSourceAnalyzer {
         if (ts.isVariableStatement(node)) {
           for (const decl of node.declarationList.declarations) {
             if (ts.isIdentifier(decl.name) && /^[A-Z]/.test(decl.name.text)) {
-              if (decl.initializer && (ts.isArrowFunction(decl.initializer) || ts.isFunctionExpression(decl.initializer))) {
+              if (
+                decl.initializer &&
+                (ts.isArrowFunction(decl.initializer) || ts.isFunctionExpression(decl.initializer))
+              ) {
                 const isNamedExport = Boolean(
                   node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword),
                 );
 
                 let propsInterface: string | undefined;
                 const firstParam = decl.initializer.parameters[0];
-                if (firstParam && firstParam.type && ts.isTypeReferenceNode(firstParam.type) && ts.isIdentifier(firstParam.type.typeName)) {
+                if (
+                  firstParam &&
+                  firstParam.type &&
+                  ts.isTypeReferenceNode(firstParam.type) &&
+                  ts.isIdentifier(firstParam.type.typeName)
+                ) {
                   propsInterface = firstParam.type.typeName.text;
                 }
 
@@ -329,7 +337,9 @@ export class AstSourceAnalyzer {
                   if (ts.isObjectLiteralExpression(prop.initializer.expression)) {
                     for (const propElement of prop.initializer.expression.properties) {
                       if (ts.isPropertyAssignment(propElement) && propElement.initializer) {
-                        const valText = propElement.initializer.getText(sourceFile).replace(/['"]/g, '');
+                        const valText = propElement.initializer
+                          .getText(sourceFile)
+                          .replace(/['"]/g, '');
                         this.inspectLiteralValue(
                           valText,
                           sourceFile,
@@ -347,7 +357,9 @@ export class AstSourceAnalyzer {
             }
           }
 
-          const { line, character } = sourceFile.getLineAndCharacterOfPosition(opening.getStart(sourceFile));
+          const { line, character } = sourceFile.getLineAndCharacterOfPosition(
+            opening.getStart(sourceFile),
+          );
 
           // A11Y Finding: Button without explicit type
           if (tagName === 'button' && !hasTypeAttribute) {
@@ -362,7 +374,6 @@ export class AstSourceAnalyzer {
               description:
                 'HTML buttons default to type="submit" inside form contexts. Specify type="button" for action triggers to prevent unintended form submission.',
               location: { filePath: relPath, line: line + 1, column: character + 1 },
-              antiPatternId: 'ANTI-A11Y-002',
               evidence: [`node:<button>`, `missingAttribute:type`],
               confidence: 'CONFIRMED',
             });
@@ -378,11 +389,10 @@ export class AstSourceAnalyzer {
               category: 'ACCESSIBILITY',
               severity: 'CRITICAL',
               title: 'Inaccessible interactive non-semantic element',
-              description:
-                `A <${tagName}> element has an onClick handler without an explicit ARIA role or keyboard handling, rendering it invisible to screen readers and keyboard navigators.`,
+              description: `A <${tagName}> element has an onClick handler without an explicit ARIA role or keyboard handling, rendering it invisible to screen readers and keyboard navigators.`,
               location: { filePath: relPath, line: line + 1, column: character + 1 },
               antiPatternId: 'ANTI-A11Y-002',
-              evidence: [`node:<${tagName}>`, `attribute:onClick`, `missingAttribute:role`, 'EVID-DOM-003'],
+              evidence: [`node:<${tagName}>`, `attribute:onClick`, `missingAttribute:role`],
               confidence: 'CONFIRMED',
             });
           }
@@ -400,7 +410,6 @@ export class AstSourceAnalyzer {
               description:
                 'Every <img> element must provide an alt attribute describing the image or alt="" for decorative images (WCAG 2.2 SC 1.1.1).',
               location: { filePath: relPath, line: line + 1, column: character + 1 },
-              antiPatternId: 'ANTI-A11Y-001',
               evidence: [`node:<img>`, `missingAttribute:alt`],
               confidence: 'CONFIRMED',
             });
@@ -452,7 +461,9 @@ export class AstSourceAnalyzer {
     // Sort outputs deterministically
     return {
       routes: routes.sort((a, b) => a.routePath.localeCompare(b.routePath)),
-      components: components.sort((a, b) => a.name.localeCompare(b.name) || a.filePath.localeCompare(b.filePath)),
+      components: components.sort(
+        (a, b) => a.name.localeCompare(b.name) || a.filePath.localeCompare(b.filePath),
+      ),
       responsiveSignals: {
         hasViewportMeta,
         mediaQueriesCount,
@@ -486,9 +497,8 @@ export class AstSourceAnalyzer {
     // 1. Next.js App Router: app/**/page.tsx or app/**/layout.tsx
     if (normalized.includes('/app/') || normalized.startsWith('app/')) {
       const parts = normalized.split('/app/');
-      const routeSubPath = (parts.length > 1 && parts[1] !== undefined)
-        ? parts[1]
-        : normalized.replace(/^app\//, '');
+      const routeSubPath =
+        parts.length > 1 && parts[1] !== undefined ? parts[1] : normalized.replace(/^app\//, '');
       const basename = path.basename(routeSubPath);
 
       if (basename.startsWith('page.')) {
@@ -535,9 +545,8 @@ export class AstSourceAnalyzer {
     // 2. Next.js Pages Router: pages/**/*.tsx
     else if (normalized.includes('/pages/') || normalized.startsWith('pages/')) {
       const parts = normalized.split('/pages/');
-      const routeSubPath = (parts.length > 1 && parts[1] !== undefined)
-        ? parts[1]
-        : normalized.replace(/^pages\//, '');
+      const routeSubPath =
+        parts.length > 1 && parts[1] !== undefined ? parts[1] : normalized.replace(/^pages\//, '');
       const ext = path.extname(routeSubPath);
       const withoutExt = routeSubPath.slice(0, -ext.length);
 

@@ -30,7 +30,7 @@ export class QualityEvaluator {
         id: 'REC-A11Y-01',
         title: 'Refactor non-semantic div/span click handlers to native <button> elements',
         description:
-          'Detected interactive <div> or <span> elements with click handlers lacking keyboard activation and screen reader semantics (ANTI-A11Y-002, EVID-DOM-003).',
+          'Detected interactive <div> or <span> elements with click handlers lacking keyboard activation and screen reader semantics (ANTI-A11Y-002).',
         suggestedAction:
           'Replace <div> elements with <button type="button"> or attach explicit role="button", tabIndex={0}, and onKeyDown handlers.',
         relatedFindingIds: divButtonFindings.map((f) => f.id).sort(),
@@ -50,7 +50,6 @@ export class QualityEvaluator {
           'In standard HTML forms, buttons default to type="submit". Non-submit buttons can cause unintended form triggers.',
         suggestedAction: 'Add type="button" to action buttons to ensure predictable behavior.',
         relatedFindingIds: buttonTypeFindings.map((f) => f.id).sort(),
-        antiPatternId: 'ANTI-A11Y-002',
       });
     }
 
@@ -62,7 +61,8 @@ export class QualityEvaluator {
         title: 'Provide meaningful alt attributes on <img> elements',
         description:
           'Images missing alt attributes present critical barriers to screen reader users (WCAG 2.2 SC 1.1.1).',
-        suggestedAction: 'Add informative alt="description" or alt="" for purely decorative images.',
+        suggestedAction:
+          'Add informative alt="description" or alt="" for purely decorative images.',
         relatedFindingIds: imgFindings.map((f) => f.id).sort(),
       });
     }
@@ -72,12 +72,10 @@ export class QualityEvaluator {
       recs.push({
         id: 'REC-TOK-01',
         title: 'Extract hardcoded color literals into semantic design tokens',
-        description:
-          `Found ${tokens.colorLiteralsCount} hardcoded color literals in source code. Centralizing them into DTCG-compliant tokens improves themeability and contrast auditing (EVID-TOK-001).`,
+        description: `Found ${tokens.colorLiteralsCount} hardcoded color literals in source code. Centralizing raw values into primitive and semantic design token tiers (EVID-TOK-001, DTCG Community Group Draft Report 2025.10) improves themeability and maintainability.`,
         suggestedAction:
           'Extract repeated colors into CSS variables or a centralized tokens.json file using @uiforge/tokens.',
         relatedFindingIds: [],
-        antiPatternId: 'ANTI-COL-001',
       });
     }
 
@@ -101,7 +99,8 @@ export class QualityEvaluator {
         title: 'Generate and commit a package manager lockfile',
         description:
           'No lockfile (pnpm-lock.yaml, package-lock.json, etc.) was detected. Lockfiles ensure reproducible builds across development and CI environments.',
-        suggestedAction: 'Run your package manager install command and commit the resulting lockfile.',
+        suggestedAction:
+          'Run your package manager install command and commit the resulting lockfile.',
         relatedFindingIds: [],
       });
     }
