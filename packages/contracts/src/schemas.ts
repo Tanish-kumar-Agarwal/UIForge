@@ -1728,3 +1728,405 @@ export const StructuredRequirementInputSchema = z
   })
   .strict();
 export type StructuredRequirementInput = z.infer<typeof StructuredRequirementInputSchema>;
+
+// ============================================================================
+// 31. PRODUCT SPECIFICATION & VALIDATION SCHEMAS
+//     (uiforge.contract.product-specification.v1)
+// ============================================================================
+
+export const SpecProvenanceTagSchema = z.enum(['CONFIRMED', 'INFERRED', 'PROPOSED', 'UNRESOLVED']);
+export type SpecProvenanceTag = z.infer<typeof SpecProvenanceTagSchema>;
+
+export const SpecPageItemSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    route: z.string().regex(/^\//, 'Route must start with "/"'),
+    purpose: z.string().min(1),
+    classification: PageClassificationSchema,
+    origin: RequirementOriginSchema,
+    confidence: RequirementConfidenceSchema,
+    approvalStatus: RequirementApprovalStatusSchema,
+    provenanceTag: SpecProvenanceTagSchema,
+    dependencies: z.array(z.string()),
+    existingRouteMatch: z.string().optional(),
+    sourceEvidence: z.string().min(1),
+  })
+  .strict();
+export type SpecPageItem = z.infer<typeof SpecPageItemSchema>;
+
+export const SpecPersonaItemSchema = z
+  .object({
+    id: z.string().regex(/^PER-[0-9]+$/),
+    roleLabel: z.string().min(1),
+    goals: z.array(z.string()),
+    needs: z.array(z.string()),
+    technicalFamiliarity: z.enum(['BEGINNER', 'INTERMEDIATE', 'TECHNICAL', 'MIXED', 'UNKNOWN']),
+    origin: RequirementOriginSchema,
+    confidence: RequirementConfidenceSchema,
+    approvalStatus: RequirementApprovalStatusSchema,
+    provenanceTag: SpecProvenanceTagSchema,
+    sourceEvidence: z.string().min(1),
+  })
+  .strict();
+export type SpecPersonaItem = z.infer<typeof SpecPersonaItemSchema>;
+
+export const SpecUserJourneySchema = z
+  .object({
+    id: z.string().regex(/^JRN-[0-9]+$/),
+    title: z.string().min(1),
+    actor: z.string().min(1),
+    goal: z.string().min(1),
+    entryPageId: z.string().min(1),
+    steps: z
+      .array(
+        z
+          .object({
+            order: z.number().int().positive(),
+            action: z.string().min(1),
+            pageId: z.string().optional(),
+            requirementId: z.string().optional(),
+            expectedFeedback: z.string().min(1),
+          })
+          .strict(),
+      )
+      .min(1),
+    successOutcome: z.string().min(1),
+    failureStates: z.array(z.string()),
+    origin: RequirementOriginSchema,
+    approvalStatus: RequirementApprovalStatusSchema,
+    provenanceTag: SpecProvenanceTagSchema,
+  })
+  .strict();
+export type SpecUserJourney = z.infer<typeof SpecUserJourneySchema>;
+
+export const SpecFunctionalReqSchema = z
+  .object({
+    id: z.string().regex(/^REQ-[A-Z0-9-]+$/),
+    title: z.string().min(1),
+    description: z.string().min(1),
+    actor: z.string().min(1),
+    expectedBehavior: z.string().min(1),
+    category: z.string().min(1),
+    priority: RequirementPrioritySchema,
+    dependencies: z.array(z.string()),
+    constraints: z.array(z.string()),
+    acceptanceCriteria: z.array(z.string()),
+    origin: RequirementOriginSchema,
+    confidence: RequirementConfidenceSchema,
+    approvalStatus: RequirementApprovalStatusSchema,
+    provenanceTag: SpecProvenanceTagSchema,
+    sourceEvidence: z.string().min(1),
+    decomposedComponentIds: z.array(z.string()),
+    decomposedInteractionIds: z.array(z.string()),
+    testIds: z.array(z.string()),
+  })
+  .strict();
+export type SpecFunctionalReq = z.infer<typeof SpecFunctionalReqSchema>;
+
+export const SpecNonFunctionalReqSchema = z
+  .object({
+    id: z.string().regex(/^NFR-[0-9]+$/),
+    category: z.enum([
+      'accessibility',
+      'responsive',
+      'performance',
+      'security',
+      'privacy',
+      'browser-compatibility',
+      'reliability',
+      'other',
+    ]),
+    statement: z.string().min(1),
+    measurableTarget: z.string().optional(),
+    priority: RequirementPrioritySchema,
+    origin: RequirementOriginSchema,
+    confidence: RequirementConfidenceSchema,
+    approvalStatus: RequirementApprovalStatusSchema,
+    provenanceTag: SpecProvenanceTagSchema,
+    sourceEvidence: z.string().min(1),
+  })
+  .strict();
+export type SpecNonFunctionalReq = z.infer<typeof SpecNonFunctionalReqSchema>;
+
+export const SpecAcceptanceCriterionSchema = z
+  .object({
+    id: z.string().regex(/^AC-[0-9]+$/),
+    category: z.enum([
+      'FUNCTIONAL',
+      'ACCESSIBILITY',
+      'RESPONSIVE',
+      'FAILURE_STATE',
+      'SECURITY',
+      'BROWNFIELD_REGRESSION',
+      'GOVERNANCE',
+    ]),
+    statement: z.string().min(1),
+    verificationMethod: z.enum(['UNIT', 'INTEGRATION', 'E2E_BROWSER', 'AXE_A11Y', 'MANUAL_REVIEW']),
+    linkedRequirementIds: z.array(z.string()),
+    linkedTestIds: z.array(z.string()),
+    origin: RequirementOriginSchema,
+    approvalStatus: RequirementApprovalStatusSchema,
+    provenanceTag: SpecProvenanceTagSchema,
+  })
+  .strict();
+export type SpecAcceptanceCriterion = z.infer<typeof SpecAcceptanceCriterionSchema>;
+
+export const ProductSpecificationSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/product-specification.json')
+      .default('https://schemas.uiforge.dev/v1/product-specification.json'),
+    specificationVersion: z.literal('1.0.0').default('1.0.0'),
+    revision: z.number().int().positive(),
+    productContext: z
+      .object({
+        name: z.string().min(1),
+        summary: z.string().min(1),
+        originalUserIntent: z.string().min(1),
+        mode: z.enum(['GREENFIELD', 'BROWNFIELD']),
+        engagementMode: EngagementModeSchema,
+        inputFormat: z.enum([
+          'ONE_LINE',
+          'DETAILED_TEXT',
+          'BULLET_LIST',
+          'CONVERSATION',
+          'STRUCTURED_JSON',
+          'MIXED',
+        ]),
+        primaryCategory: ProductCategoryEnumSchema,
+        secondaryCategories: z.array(ProductCategoryEnumSchema),
+        websiteType: WebsiteTypeEnumSchema,
+        phase05Patterns: z.array(z.string()),
+        brownfieldProject: z
+          .object({
+            projectName: z.string().min(1),
+            framework: z.string().min(1),
+            router: z.string().min(1),
+            language: z.string().min(1),
+            stylingEngine: z.string().min(1),
+            existingRoutesCount: z.number().int().nonnegative(),
+            existingComponentsCount: z.number().int().nonnegative(),
+            analysisStatus: z.enum(['SUCCESS', 'PARTIAL', 'FAILED']),
+          })
+          .strict()
+          .optional(),
+        origin: RequirementOriginSchema,
+        confidence: RequirementConfidenceSchema,
+        provenanceTag: SpecProvenanceTagSchema,
+      })
+      .strict(),
+    targetAudience: z
+      .object({
+        status: z.enum(['STATED', 'PARTIALLY_INFERRED', 'UNRESOLVED']),
+        segmentType: z.enum(['B2B', 'B2C', 'B2B_AND_B2C', 'INTERNAL', 'UNKNOWN']),
+        technicalFamiliarity: z.enum(['BEGINNER', 'INTERMEDIATE', 'TECHNICAL', 'MIXED', 'UNKNOWN']),
+        primaryUsers: z.array(RequirementProvenanceItemSchema),
+        secondaryUsers: z.array(RequirementProvenanceItemSchema),
+        accessibilityNeeds: z.array(RequirementProvenanceItemSchema),
+        deviceContext: z.array(RequirementProvenanceItemSchema),
+        geographicOrLanguage: z.array(RequirementProvenanceItemSchema),
+        provenanceTag: SpecProvenanceTagSchema,
+      })
+      .strict(),
+    userPersonas: z
+      .object({
+        status: z.enum(['DERIVED_FROM_STATED_ROLES', 'UNRESOLVED']),
+        items: z.array(SpecPersonaItemSchema),
+        unresolvedReason: z.string().optional(),
+        fabricationGuard: z.string().min(1),
+      })
+      .strict(),
+    businessGoals: z
+      .object({
+        status: z.enum(['STATED', 'PARTIALLY_INFERRED', 'UNRESOLVED']),
+        goals: z.array(
+          RequirementProvenanceItemSchema.extend({
+            goalType: z.string(),
+            measurable: z.boolean(),
+            provenanceTag: SpecProvenanceTagSchema,
+          }),
+        ),
+        proposedMetrics: z.array(RequirementProvenanceItemSchema),
+        unresolvedReason: z.string().optional(),
+      })
+      .strict(),
+    requiredPages: z
+      .object({
+        status: z.enum(['STATED', 'PARTIALLY_PROPOSED', 'UNRESOLVED']),
+        confirmed: z.array(SpecPageItemSchema),
+        proposed: z.array(SpecPageItemSchema),
+        outOfScope: z.array(SpecPageItemSchema),
+        unresolved: z.array(SpecPageItemSchema),
+      })
+      .strict(),
+    userJourneys: z
+      .object({
+        status: z.enum(['DERIVED', 'PARTIAL', 'UNRESOLVED']),
+        items: z.array(SpecUserJourneySchema),
+        unresolvedReason: z.string().optional(),
+      })
+      .strict(),
+    functionalRequirements: z
+      .object({
+        status: z.enum(['STATED', 'PARTIALLY_INFERRED', 'UNRESOLVED']),
+        items: z.array(SpecFunctionalReqSchema),
+      })
+      .strict(),
+    nonFunctionalRequirements: z
+      .object({
+        items: z.array(SpecNonFunctionalReqSchema),
+      })
+      .strict(),
+    visualConstraints: z
+      .object({
+        status: z.enum(['STATED', 'PARTIALLY_INFERRED', 'UNRESOLVED']),
+        themeMode: z.enum(['LIGHT', 'DARK', 'SYSTEM', 'DUAL', 'UNRESOLVED']),
+        preserveExistingIdentity: z.boolean(),
+        brandPersonality: z.array(BrandAttributeSchema),
+        items: z.array(VisualPreferenceItemSchema),
+        contentAssets: z.array(ContentRequirementItemSchema),
+        provenanceTag: SpecProvenanceTagSchema,
+      })
+      .strict(),
+    technicalConstraints: z
+      .object({
+        status: z.enum(['STATED', 'PROJECT_DERIVED', 'CONFLICTED', 'UNKNOWN']),
+        technologies: z.array(TechnologyRestrictionItemSchema),
+        constraints: z.array(ConstraintItemSchema),
+        dataIntegrations: z.array(DecomposedDataSpecSchema),
+        provenanceTag: SpecProvenanceTagSchema,
+      })
+      .strict(),
+    acceptanceCriteria: z
+      .object({
+        items: z.array(SpecAcceptanceCriterionSchema),
+      })
+      .strict(),
+    openQuestions: z
+      .object({
+        questions: z.array(ClarificationQuestionSchema),
+        missingDetails: z.array(MissingDetailSchema),
+        conflicts: z.array(RequirementConflictSchema),
+        assumptions: z.array(RequirementAssumptionSchema),
+        deferredDecisions: z.array(ClarificationDecisionSchema),
+        rejectedDecisions: z.array(ClarificationDecisionSchema),
+      })
+      .strict(),
+    readiness: z
+      .object({
+        status: ImplementationReadinessSchema,
+        reasons: z.array(z.string()),
+        blockingCount: z.number().int().nonnegative(),
+        openQuestionsCount: z.number().int().nonnegative(),
+        conflictCount: z.number().int().nonnegative(),
+      })
+      .strict(),
+    provenanceSummary: z
+      .object({
+        confirmedCount: z.number().int().nonnegative(),
+        inferredCount: z.number().int().nonnegative(),
+        proposedCount: z.number().int().nonnegative(),
+        unresolvedCount: z.number().int().nonnegative(),
+        confirmedDecisions: z.array(ClarificationDecisionSchema),
+        supersededDecisions: z.array(ClarificationDecisionSchema),
+        traceabilityChains: z.array(TraceabilityChainSchema),
+        securityFlags: z.array(SecurityFlagSchema),
+        limitations: z.array(z.string()),
+      })
+      .strict(),
+  })
+  .strict();
+export type ProductSpecification = z.infer<typeof ProductSpecificationSchema>;
+
+export const ValidationIssueSchema = z
+  .object({
+    id: z.string().regex(/^VAL-[0-9]+$/),
+    check: z.enum([
+      'SCHEMA',
+      'REQUIRED_SEMANTIC',
+      'CONTRADICTION',
+      'COVERAGE',
+      'PROVENANCE_ASSUMPTION',
+      'TRACEABILITY',
+      'READINESS',
+      'SNAPSHOT_INTEGRITY',
+    ]),
+    severity: z.enum(['ERROR', 'WARNING', 'INFO']),
+    path: z.string().min(1),
+    message: z.string().min(1),
+    relatedIds: z.array(z.string()),
+    remediation: z.string().min(1),
+  })
+  .strict();
+export type ValidationIssue = z.infer<typeof ValidationIssueSchema>;
+
+export const SpecificationValidationReportSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/specification-validation.json')
+      .default('https://schemas.uiforge.dev/v1/specification-validation.json'),
+    valid: z.boolean(),
+    status: z.enum(['VALID', 'VALID_WITH_WARNINGS', 'INVALID']),
+    checkedAt: z.string().datetime(),
+    schemaVersion: z.literal('1.0.0'),
+    summary: z
+      .object({
+        errorCount: z.number().int().nonnegative(),
+        warningCount: z.number().int().nonnegative(),
+        infoCount: z.number().int().nonnegative(),
+        confirmedItems: z.number().int().nonnegative(),
+        inferredItems: z.number().int().nonnegative(),
+        proposedItems: z.number().int().nonnegative(),
+        unresolvedItems: z.number().int().nonnegative(),
+      })
+      .strict(),
+    checks: z
+      .object({
+        schemaValid: z.boolean(),
+        semanticsValid: z.boolean(),
+        contradictionsDetected: z.boolean(),
+        coverageGapsDetected: z.boolean(),
+        provenanceVerified: z.boolean(),
+        assumptionsSafe: z.boolean(),
+        traceabilityComplete: z.boolean(),
+        readinessConsistent: z.boolean(),
+        snapshotIntegrityValid: z.boolean().optional(),
+      })
+      .strict(),
+    issues: z.array(ValidationIssueSchema),
+    limitations: z.array(z.string()),
+  })
+  .strict();
+export type SpecificationValidationReport = z.infer<typeof SpecificationValidationReportSchema>;
+
+export const SpecificationChangeEntrySchema = z
+  .object({
+    kind: z.enum(['ADDED', 'REMOVED', 'MODIFIED']),
+    section: z.string().min(1),
+    itemId: z.string().min(1),
+    summary: z.string().min(1),
+  })
+  .strict();
+export type SpecificationChangeEntry = z.infer<typeof SpecificationChangeEntrySchema>;
+
+export const ProductSpecificationSnapshotSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/product-specification-snapshot.json')
+      .default('https://schemas.uiforge.dev/v1/product-specification-snapshot.json'),
+    snapshotId: z.string().uuid(),
+    revision: z.number().int().positive(),
+    contentHash: z.string().regex(/^[a-f0-9]{64}$/),
+    parentSnapshotHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    createdAt: z.string().datetime(),
+    sourceAnalysisId: z.string().uuid(),
+    specification: ProductSpecificationSchema,
+    validation: SpecificationValidationReportSchema,
+    changesFromPrevious: z.array(SpecificationChangeEntrySchema),
+  })
+  .strict();
+export type ProductSpecificationSnapshot = z.infer<typeof ProductSpecificationSnapshotSchema>;
