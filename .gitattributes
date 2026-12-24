@@ -1,0 +1,22 @@
+# Normalize text files to LF in repository and working trees (matches .prettierrc and .editorconfig)
+* text=auto eol=lf
+
+# Windows batch and PowerShell scripts keep CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files must never be line-ending normalized
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+*.pdf binary
+*.zip binary
