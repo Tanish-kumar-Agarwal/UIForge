@@ -266,5 +266,91 @@ export function renderRequirementSpecification(result: RequirementIntelligenceRe
   }
   lines.push('');
 
+  lines.push('## 17. Clarification Decisions & Missing Details');
+  lines.push('');
+  const decisions = r.decisions ?? [];
+  lines.push(`### Recorded Decisions (${decisions.length})`);
+  if (decisions.length === 0) {
+    lines.push('*No clarification answers or decisions recorded yet.*');
+  } else {
+    for (const dec of decisions) {
+      const sup = dec.supersedesDecisionId ? `, supersedes: \`${dec.supersedesDecisionId}\`` : '';
+      lines.push(
+        `- **${dec.id}** [\`${dec.status}\`, rev ${dec.revision}${sup}]: ${dec.summary} — ${dec.value}`,
+      );
+    }
+  }
+  lines.push('');
+  const gaps = r.missingDetails ?? [];
+  lines.push(`### Missing Details Classification (${gaps.length})`);
+  if (gaps.length === 0) {
+    lines.push('*No critical missing details classified.*');
+  } else {
+    for (const gap of gaps) {
+      const qRef = gap.relatedQuestionId ? ` → \`${gap.relatedQuestionId}\`` : '';
+      lines.push(
+        `- **${gap.id}** [\`${gap.impact}\` | \`${gap.category}\`]: ${gap.description}${qRef}`,
+      );
+    }
+  }
+  lines.push('');
+
+  lines.push('## 18. Requirement Decomposition & Traceability');
+  lines.push('');
+  if (!r.decomposition) {
+    lines.push('*No decomposition generated.*');
+  } else {
+    const d = r.decomposition;
+    lines.push(`- **Status:** \`${d.status}\` — ${d.statusReason}`);
+    lines.push(
+      `- **Counts:** Pages: ${d.pages.length}, Sections: ${d.sections.length}, Components: ${d.components.length}, Interactions: ${d.interactions.length}, Data: ${d.dataRequirements.length}, Accessibility: ${d.accessibility.length}, Responsive: ${d.responsive.length}, Tests: ${d.tests.length}`,
+    );
+    lines.push('');
+
+    if (d.pages.length > 0) {
+      lines.push('### Pages');
+      for (const p of d.pages) {
+        const match = p.existingRouteMatch ? ` (matches \`${p.existingRouteMatch}\`)` : '';
+        lines.push(`- **${p.id}** \`${p.route}\` — ${p.name} [\`${p.approvalStatus}\`]${match}`);
+      }
+      lines.push('');
+    }
+    if (d.components.length > 0) {
+      lines.push('### Components');
+      for (const c of d.components) {
+        const reuse = c.existingComponentPath
+          ? ` (\`${c.reuseStatus}\`: \`${c.existingComponentPath}\`)`
+          : ` (\`${c.reuseStatus}\`)`;
+        lines.push(`- **${c.id}** ${c.name}${reuse}: ${c.responsibility}`);
+      }
+      lines.push('');
+    }
+    if (d.dataRequirements.length > 0) {
+      lines.push('### Data Requirements');
+      for (const dr of d.dataRequirements) {
+        lines.push(
+          `- **${dr.id}** ${dr.entity} [\`${dr.dataSourceStatus}\`]: ${dr.fields.join(', ')}`,
+        );
+      }
+      lines.push('');
+    }
+    if (d.nonApplicableDimensions.length > 0) {
+      lines.push('### Non-Applicable Dimensions');
+      for (const na of d.nonApplicableDimensions) {
+        lines.push(`- **\`${na.level}\`:** ${na.reason}`);
+      }
+      lines.push('');
+    }
+    if (d.traceabilityChains.length > 0) {
+      lines.push('### End-to-End Traceability Chains');
+      for (const tc of d.traceabilityChains) {
+        lines.push(
+          `- **${tc.chainId}:** \`${tc.userRequirementId}\` → DEC[${tc.clarifiedDecisionIds.join(', ') || '-'}] → DPG[${tc.pageIds.join(', ') || '-'}] → DSEC[${tc.sectionIds.join(', ') || '-'}] → DCMP[${tc.componentIds.join(', ') || '-'}] → DINT[${tc.interactionIds.join(', ') || '-'}] → DTST[${tc.testIds.join(', ') || '-'}]`,
+        );
+      }
+      lines.push('');
+    }
+  }
+
   return lines.join('\n');
 }
