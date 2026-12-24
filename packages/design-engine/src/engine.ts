@@ -7,9 +7,13 @@ import {
   UIForgeError,
   type DesignBrief,
   type ProjectAnalysisResult,
+  type RequirementDecomposition,
+  type RequirementIntelligenceContent,
   type RequirementIntelligenceResult,
   type SecurityFlag,
 } from '@uiforge/contracts';
+import { sanitizeClarificationAnswers } from './clarifier.js';
+import { decomposeRequirements } from './decomposer.js';
 import { buildPriorityBuckets, extractAllDimensions } from './extractor.js';
 import {
   DEFAULT_MAX_INPUT_CHARS,
@@ -33,9 +37,12 @@ const DETERMINISTIC_STAGES = [
   '11-dimension-extraction',
   'ambiguity-detection',
   'conflict-detection',
+  'clarification-answer-processing',
   'clarification-generation',
+  'missing-detail-classification',
   'brownfield-reconciliation',
   'readiness-evaluation',
+  '8-level-requirement-decomposition',
   'contract-30-validation',
   'markdown-specification-generation',
 ];
@@ -62,9 +69,25 @@ export class RequirementIntelligenceEngine {
     const maxChars = options.maxInputChars ?? DEFAULT_MAX_INPUT_CHARS;
     const deadlineMs = options.timeoutMs ? Date.now() + options.timeoutMs : undefined;
 
-    // 1. Validate, sanitize, and normalize untrusted input
+    // 1. Validate, sanitize, and normalize untrusted input, previousResult & clarification answers
     let ctx = normalizeRequirementInput(options.input, maxChars);
     const securityFlags: SecurityFlag[] = [...ctx.securityFlags];
+    if (options.previousResult !== undefined) {
+      const prevValidation = RequirementIntelligenceResultSchema.safeParse(options.previousResult);
+      if (!prevValidation.success) {
+        throw new UIForgeError({
+          code: ErrorCode.ERR_VALIDATION_SCHEMA_MISMATCH,
+          category: ErrorCategory.VALIDATION,
+          message: 'Supplied previousResult failed Contract 30 schema validation.',
+          fieldErrors: prevValidation.error.issues.map((issue) => ({
+            path: issue.path.join('.') || 'previousResult',
+            issue: issue.message,
+          })),
+        });
+      }
+    }
+    const sanitizedAnswers = sanitizeClarificationAnswers(options.clarificationAnswers);
+    securityFlags.push(...sanitizedAnswers.securityFlags);
 
     // 2. Inspect untrusted brownfield Phase 06 context for prompt injection / secrets
     if (options.projectAnalysis) {
@@ -122,12 +145,18 @@ export class RequirementIntelligenceEngine {
     // 4. Deterministic 11-dimension extraction
     const dims = extractAllDimensions(ctx, options.projectAnalysis);
 
-    // 5. Ambiguity, conflicts, incremental refinement, clarifications & readiness
+    const revision = options.previousResult
+      ? options.previousResult.requirements.productIdentity.revision + 1
+      : 1;
+
+    // 5. Ambiguity, conflicts, clarification answers/decisions, incremental refinement & readiness
     const reconciled = reconcileRequirements(
       ctx,
       dims,
       options.projectAnalysis,
       options.previousResult,
+      sanitizedAnswers.answers,
+      revision,
     );
 
     const priorities = buildPriorityBuckets(dims);
@@ -139,10 +168,6 @@ export class RequirementIntelligenceEngine {
       ctx.structured?.projectName ||
       brownfield?.projectIdentity.name ||
       deriveFallbackName(dims.productCategory.primary, dims.websiteType.primary);
-
-    const revision = options.previousResult
-      ? options.previousResult.requirements.productIdentity.revision + 1
-      : 1;
 
     const limitations = [
       'Deterministic local analysis uses structured rules and domain lexicons; subtle nuance in open-ended prose may require human clarification or an optional provider-neutral adapter.',
@@ -157,6 +182,45 @@ export class RequirementIntelligenceEngine {
 
     const durationMs = Math.round(performance.now() - startTime);
 
+    const baseRequirements: RequirementIntelligenceContent = {
+      productIdentity: {
+        name: derivedName,
+        summary:
+          ctx.sanitizedText.slice(0, 400) || 'Empty after neutralizing untrusted directives.',
+        mode,
+        inputFormat: ctx.inputFormat,
+        detectedLanguageHint: ctx.detectedLanguageHint,
+        revision,
+        hasUnresolvedIdentity:
+          !options.projectName && !ctx.structured?.projectName && !brownfield?.projectIdentity.name,
+      },
+      ...dims,
+      priorities,
+      assumptions: reconciled.assumptions,
+      ambiguities: reconciled.ambiguities,
+      conflicts: reconciled.conflicts,
+      clarificationQuestions: reconciled.clarificationQuestions,
+      missingDetails: reconciled.missingDetails,
+      decisions: reconciled.decisions,
+      traceability: reconciled.traceability,
+      acceptanceCriteria: reconciled.acceptanceCriteria,
+      readiness: reconciled.readiness,
+      securityFlags,
+      processingBoundaries: {
+        deterministicStages: DETERMINISTIC_STAGES,
+        agentAssistedAdapterUsed: adapterUsed,
+        adapterName,
+        limitations,
+      },
+      brownfieldContext: brownfield ? buildBrownfieldSummary(options.projectAnalysis!) : undefined,
+    };
+
+    // 6. Phase 07.3 8-level requirement decomposition & traceability chains
+    baseRequirements.decomposition = decomposeRequirements(
+      baseRequirements,
+      options.projectAnalysis,
+    );
+
     const result: RequirementIntelligenceResult = {
       $schema: 'https://schemas.uiforge.dev/v1/requirement-intelligence.json',
       execution: {
@@ -165,43 +229,20 @@ export class RequirementIntelligenceEngine {
         durationMs,
         engineVersion: '0.1.0',
       },
-      requirements: {
-        productIdentity: {
-          name: derivedName,
-          summary:
-            ctx.sanitizedText.slice(0, 400) || 'Empty after neutralizing untrusted directives.',
-          mode,
-          inputFormat: ctx.inputFormat,
-          detectedLanguageHint: ctx.detectedLanguageHint,
-          revision,
-          hasUnresolvedIdentity:
-            !options.projectName &&
-            !ctx.structured?.projectName &&
-            !brownfield?.projectIdentity.name,
-        },
-        ...dims,
-        priorities,
-        assumptions: reconciled.assumptions,
-        ambiguities: reconciled.ambiguities,
-        conflicts: reconciled.conflicts,
-        clarificationQuestions: reconciled.clarificationQuestions,
-        traceability: reconciled.traceability,
-        acceptanceCriteria: reconciled.acceptanceCriteria,
-        readiness: reconciled.readiness,
-        securityFlags,
-        processingBoundaries: {
-          deterministicStages: DETERMINISTIC_STAGES,
-          agentAssistedAdapterUsed: adapterUsed,
-          adapterName,
-          limitations,
-        },
-        brownfieldContext: brownfield
-          ? buildBrownfieldSummary(options.projectAnalysis!)
-          : undefined,
-      },
+      requirements: baseRequirements,
     };
 
     return RequirementIntelligenceResultSchema.parse(result);
+  }
+
+  /**
+   * Generates a Phase 07.3 8-level requirement decomposition for an existing Contract 30 result.
+   */
+  public decompose(
+    result: RequirementIntelligenceResult,
+    projectAnalysis?: ProjectAnalysisResult,
+  ): RequirementDecomposition {
+    return decomposeRequirements(result.requirements, projectAnalysis);
   }
 
   /**
