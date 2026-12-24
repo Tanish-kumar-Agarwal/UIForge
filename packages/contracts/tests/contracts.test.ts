@@ -29,6 +29,7 @@ import {
   ExportArtifactSchema,
   WorkflowSchema,
   ProjectAnalysisResultSchema,
+  RequirementIntelligenceResultSchema,
   UIForgeError,
   ErrorCode,
   ErrorCategory,
@@ -679,6 +680,153 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
       },
     };
     expect(ProjectAnalysisResultSchema.parse(extended)).toMatchObject(extended);
+  });
+
+  it('30: validates RequirementIntelligenceResult contract (positive and negative)', () => {
+    const valid = {
+      execution: {
+        analysisId: uuid,
+        timestamp: isoTime,
+        durationMs: 12,
+        engineVersion: '0.1.0',
+      },
+      requirements: {
+        productIdentity: {
+          name: 'Sample Clothing Store',
+          summary: 'Modern website for clothing business',
+          mode: 'GREENFIELD' as const,
+          inputFormat: 'ONE_LINE' as const,
+          detectedLanguageHint: 'en' as const,
+          revision: 1,
+          hasUnresolvedIdentity: false,
+        },
+        productCategory: {
+          primary: 'ecommerce' as const,
+          secondary: [],
+          evidence: ['cue:clothing'],
+          confidence: 'MEDIUM' as const,
+          origin: 'INFERRED_REQUIREMENT' as const,
+          phase05Patterns: ['PATT-ECM-001'],
+        },
+        targetAudience: {
+          status: 'UNRESOLVED' as const,
+          segmentType: 'UNKNOWN' as const,
+          primaryUsers: [],
+          secondaryUsers: [],
+          goals: [],
+          needs: [],
+          technicalFamiliarity: 'UNKNOWN' as const,
+          experienceLevel: 'UNRESOLVED',
+          accessibilityNeeds: [],
+          deviceContext: [],
+          geographicOrLanguage: [],
+        },
+        businessGoals: {
+          status: 'UNRESOLVED' as const,
+          goals: [],
+          proposedMetrics: [],
+        },
+        websiteType: {
+          primary: 'ecommerce-store' as const,
+          secondary: [],
+          engagementMode: 'NEW_PROJECT' as const,
+          evidence: ['cue:clothing'],
+          confidence: 'MEDIUM' as const,
+          origin: 'INFERRED_REQUIREMENT' as const,
+        },
+        pages: {
+          status: 'PARTIALLY_PROPOSED' as const,
+          items: [],
+        },
+        functionalRequirements: [],
+        brandPersonality: {
+          status: 'STATED' as const,
+          attributes: [],
+          avoidPrescriptionsNote: 'Contextual intentions only.',
+        },
+        contentRequirements: {
+          status: 'UNRESOLVED' as const,
+          items: [],
+        },
+        visualPreferences: {
+          status: 'UNRESOLVED' as const,
+          themeMode: 'UNRESOLVED' as const,
+          preserveExistingIdentity: false,
+          items: [],
+        },
+        existingConstraints: {
+          status: 'UNKNOWN' as const,
+          items: [],
+        },
+        technologyRestrictions: {
+          status: 'UNKNOWN' as const,
+          items: [],
+        },
+        priorities: {
+          mandatory: [],
+          preferred: [],
+          optional: [],
+          prohibited: [],
+        },
+        assumptions: [],
+        ambiguities: [],
+        conflicts: [],
+        clarificationQuestions: [],
+        traceability: [],
+        acceptanceCriteria: [],
+        readiness: {
+          status: 'CLARIFICATION_REQUIRED' as const,
+          reasons: ['Blocking clarification needed.'],
+          blockingCount: 1,
+          openQuestionsCount: 1,
+          conflictCount: 0,
+        },
+        securityFlags: [],
+        processingBoundaries: {
+          deterministicStages: ['input-normalization'],
+          agentAssistedAdapterUsed: false,
+          limitations: ['Deterministic local processing.'],
+        },
+      },
+    };
+    expect(RequirementIntelligenceResultSchema.parse(valid)).toMatchObject(valid);
+
+    // Negative check: reject invalid readiness status and missing REQ- prefix
+    expect(() =>
+      RequirementIntelligenceResultSchema.parse({
+        ...valid,
+        requirements: {
+          ...valid.requirements,
+          readiness: { ...valid.requirements.readiness, status: 'PERFECT_100' },
+        },
+      }),
+    ).toThrow();
+    expect(() =>
+      RequirementIntelligenceResultSchema.parse({
+        ...valid,
+        requirements: {
+          ...valid.requirements,
+          functionalRequirements: [
+            {
+              id: 'BAD-ID',
+              title: 'Invalid',
+              description: 'Invalid',
+              actor: 'User',
+              expectedBehavior: 'Invalid',
+              category: 'misc',
+              priority: 'MANDATORY',
+              dependencies: [],
+              constraints: [],
+              acceptanceCriteria: [],
+              origin: 'EXPLICIT_USER_REQUIREMENT',
+              confidence: 'HIGH',
+              approvalStatus: 'USER_STATED',
+              sourceEvidence: 'test',
+            },
+          ],
+        },
+      }),
+    ).toThrow();
   });
 
   it('instantiates and serializes UIForgeError with correct taxonomy', () => {
