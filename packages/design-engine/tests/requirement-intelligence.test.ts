@@ -573,9 +573,11 @@ describe('Phase 07 — Requirement Intelligence Engine (25-Scenario Matrix)', ()
     expect(spec).toContain('## 11. Technology Restrictions');
     expect(spec).toContain('## 12. Brownfield Project Context');
     expect(spec).toContain('## 15. Security Flags');
+    expect(spec).toContain('## 17. Clarification Decisions & Missing Details');
+    expect(spec).toContain('## 18. Requirement Decomposition & Traceability');
     expect(spec).toContain('PROMPT_INJECTION_DETECTED');
     const h2Numbers = [...spec.matchAll(/^## (\d+)\./gm)].map((m) => Number(m[1]));
-    expect(h2Numbers).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+    expect(h2Numbers).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
   });
 
   // 25. Contract backward compatibility + supported Hinglish subset
