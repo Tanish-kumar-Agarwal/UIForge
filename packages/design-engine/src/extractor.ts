@@ -1156,9 +1156,21 @@ export function extractAllDimensions(
   // ------------------------------------------------------------------
   // 7.1.5 REQUIRED PAGES (Explicit vs Recommended — never auto-approved!)
   // ------------------------------------------------------------------
+  const slugifyRoute = (name: string): string => {
+    const slug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    return !slug || slug === 'home' || slug === 'landing' ? '/' : `/${slug}`;
+  };
   const pageItems: PlannedPage[] = [];
   const addPage = (item: PlannedPage): void => {
-    if (!pageItems.some((p) => p.name.toLowerCase() === item.name.toLowerCase())) {
+    const dupByName = pageItems.some((p) => p.name.toLowerCase() === item.name.toLowerCase());
+    const dupByRoute =
+      item.routeHint !== undefined &&
+      item.classification !== 'OUT_OF_SCOPE' &&
+      pageItems.some((p) => p.classification !== 'OUT_OF_SCOPE' && p.routeHint === item.routeHint);
+    if (!dupByName && !dupByRoute) {
       pageItems.push(item);
     }
   };
@@ -1168,6 +1180,7 @@ export function extractAllDimensions(
       addPage({
         id: `PAGE-${i + 1}`,
         name: pName,
+        routeHint: slugifyRoute(pName),
         purpose: `Explicitly requested page: ${pName}`,
         classification: 'REQUIRED',
         pageMode: 'unknown',
@@ -1205,25 +1218,27 @@ export function extractAllDimensions(
     });
   }
 
-  for (const pd of PAGE_DICTIONARY) {
-    if (pd.regex.test(text)) {
-      addPage({
-        id: `PAGE-${pageItems.length + 1}`,
-        name: pd.name,
-        routeHint: pd.routeHint,
-        purpose: pd.purpose,
-        classification: 'REQUIRED',
-        pageMode: pd.pageMode,
-        requiredContent: [],
-        keyActions: pd.actions,
-        dependencies: [],
-        navigationPlacement: pd.nav,
-        roles: pd.nav === 'authenticated' ? ['authenticated-user'] : ['visitor'],
-        origin: 'EXPLICIT_USER_REQUIREMENT',
-        confidence: 'HIGH',
-        approvalStatus: 'USER_STATED',
-        sourceEvidence: findEvidence(ctx, pd.regex, pd.name),
-      });
+  if (!s?.requiredPages?.length) {
+    for (const pd of PAGE_DICTIONARY) {
+      if (pd.regex.test(text)) {
+        addPage({
+          id: `PAGE-${pageItems.length + 1}`,
+          name: pd.name,
+          routeHint: pd.routeHint,
+          purpose: pd.purpose,
+          classification: 'REQUIRED',
+          pageMode: pd.pageMode,
+          requiredContent: [],
+          keyActions: pd.actions,
+          dependencies: [],
+          navigationPlacement: pd.nav,
+          roles: pd.nav === 'authenticated' ? ['authenticated-user'] : ['visitor'],
+          origin: 'EXPLICIT_USER_REQUIREMENT',
+          confidence: 'HIGH',
+          approvalStatus: 'USER_STATED',
+          sourceEvidence: findEvidence(ctx, pd.regex, pd.name),
+        });
+      }
     }
   }
 

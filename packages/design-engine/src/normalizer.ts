@@ -144,7 +144,9 @@ export function sanitizeUntrustedText(
   source: SecurityFlag['source'],
 ): { sanitized: string; flags: SecurityFlag[]; redactedCount: number } {
   const flags: SecurityFlag[] = [];
-  const { text: afterSecrets, redactedCount } = redactSecrets(rawText);
+  // Strip non-printable ASCII control characters (preserving \t, \n, \r)
+  const strippedControls = rawText.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+  const { text: afterSecrets, redactedCount } = redactSecrets(strippedControls);
 
   if (redactedCount > 0) {
     flags.push({
