@@ -1,0 +1,44 @@
+---
+name: uiforge-mode
+description: "Entry point for any work in the UIForge repo. Use at the start of a task that reads, writes, reviews, or plans UIForge code. Sets the non-negotiables and routes to the uiforge-* skill that owns the change."
+---
+
+# UIForge mode
+
+UIForge tells coding agents the truth about a frontend codebase. It reads, measures, and gates writes. The agent on the other end does the reasoning.
+
+## Non-negotiables
+
+- First message → restate the goal and the smallest change that meets it, then proceed.
+- A task prompt authorizes code and local checks. It never authorizes a commit or a push. See **uiforge-ship**.
+- Run `git status` before the first edit. Uncommitted work you did not write belongs to the user. Never reset, stash, or overwrite it.
+- Read the code before you trust a doc. Six packages exist today (`config`, `contracts`, `project-analyzer`, `design-engine`, `core`, `mcp-server`); most remaining ADR packages do not. `ls packages` is the truth.
+- Never report a check you did not run. Paste the failing output when one fails.
+- Build a package only when the task is that package. No stubs, empty directories, or `tsconfig` references for later.
+
+## Route
+
+Open the skill at `../<name>/SKILL.md` before you write the code it covers. Open every row that matches.
+
+| You are about to | Skill |
+| --- | --- |
+| Add an import between packages, move code, or create a package | **uiforge-package-boundaries** |
+| Add or change a Zod schema, a contract, or a shared type | **uiforge-contracts** |
+| Throw, catch, or return an error | **uiforge-errors** |
+| Add or change an MCP tool, or its transport | **uiforge-mcp-tools** |
+| Read, scan, or write files in a user's project | **uiforge-project-safety** |
+| Build storage, tokens, the component registry, or browser evaluation | **uiforge-planned-packages** |
+| Add or upgrade a dependency, including an LLM SDK | **uiforge-dependencies** |
+| Review a diff or a PR, or audit the code | **uiforge-review** |
+| Call the work done | **uiforge-verify** |
+| Commit, push, open a PR, or cut a release | **uiforge-ship** |
+
+## When sources disagree
+
+Trust them in this order: code and its tests, `docs/engineering/`, `docs/architecture/`, then `research/`. Each skill lists the conflicts already found, and the rules it adds that no doc states. An added rule is advice. A user or a doc overrides it. When you find a new one, follow the higher source, say so in your reply, and add it to that skill.
+
+An accepted ADR is a decision. To go against one, say which ADR and why, and wait for the user.
+
+## Reply
+
+Lead with what changed. Name each check you ran and its result. State that the changes are uncommitted.
