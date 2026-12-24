@@ -541,23 +541,25 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
           {
             id: 'FND-8f3b1a20',
             detector: 'ast:jsx-accessibility',
-            nature: 'INFERRED_SIGNAL',
+            nature: 'DETECTED_FACT',
             category: 'ACCESSIBILITY',
-            severity: 'MODERATE',
-            title: 'Button element without explicit type attribute',
-            description: 'Button defaults to type="submit" inside forms, which can trigger unintended form submissions.',
+            severity: 'CRITICAL',
+            title: 'Inaccessible interactive non-semantic element',
+            description:
+              'A <div> element has an onClick handler without an explicit ARIA role or keyboard handling.',
             location: { filePath: 'src/components/Button.tsx', line: 12, column: 5 },
             antiPatternId: 'ANTI-A11Y-002',
-            evidence: ['JSXElement:<button>', 'attribute:missing-type'],
+            evidence: ['node:<div>', 'attribute:onClick', 'missingAttribute:role'],
             confidence: 'CONFIRMED',
           },
         ],
         recommendations: [
           {
             id: 'REC-01',
-            title: 'Add explicit type="button" to non-submitting buttons',
-            description: 'Explicitly define button types to prevent accidental form submission.',
-            suggestedAction: 'Specify type="button" on line 12 in Button.tsx',
+            title: 'Refactor non-semantic div/span click handlers to native <button> elements',
+            description:
+              'Use native <button> elements or attach explicit role, tabIndex, and keyboard handlers.',
+            suggestedAction: 'Replace <div> on line 12 in Button.tsx with <button type="button">',
             relatedFindingIds: ['FND-8f3b1a20'],
             antiPatternId: 'ANTI-A11Y-002',
           },
