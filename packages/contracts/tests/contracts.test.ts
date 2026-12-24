@@ -569,6 +569,116 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
       },
     };
     expect(ProjectAnalysisResultSchema.parse(valid)).toMatchObject(valid);
+
+    // Extended additive Phase 06 v1 fields remain valid and backwards-compatible
+    const extended = {
+      ...valid,
+      analysis: {
+        ...valid.analysis,
+        projectIdentity: {
+          ...valid.analysis.projectIdentity,
+          framework: {
+            ...valid.analysis.projectIdentity.framework,
+            versionSource: 'dependency-range' as const,
+            ambiguousFrameworks: ['vue'],
+          },
+        },
+        architecture: {
+          ...valid.analysis.architecture,
+          routes: [
+            {
+              routePath: '/docs/[...slug]',
+              filePath: 'src/app/docs/[...slug]/page.tsx',
+              type: 'page' as const,
+              routerType: 'app-router' as const,
+              hasDynamicSegments: true,
+              isCatchAll: true,
+              classification: 'confirmed-route' as const,
+            },
+          ],
+          components: [
+            {
+              name: 'Card',
+              filePath: 'src/Card.tsx',
+              exportType: 'named' as const,
+              componentKind: 'memo' as const,
+              propsShape: ['title'],
+              renderedComponents: ['Badge'],
+              importedModules: ['./Badge'],
+              fileImports: ['./Badge', './unused'],
+              localDependencies: ['Badge'],
+              unresolvedDependencies: [],
+              hasInlineStyles: false,
+              usesCssClasses: true,
+            },
+          ],
+          styling: {
+            ...valid.analysis.architecture.styling,
+            cssImportsCount: 1,
+            fonts: [
+              {
+                family: 'Inter',
+                source: 'next-font' as const,
+                location: { filePath: 'src/app/layout.tsx', line: 2 },
+                confidence: 'CONFIRMED' as const,
+                usageStatus: 'imported' as const,
+              },
+            ],
+            tokenDetails: {
+              cssVariables: 4,
+              tailwindThemeTokens: 2,
+              totalTokensDetected: 6,
+              byCategory: {
+                color: 3,
+                typography: 1,
+                spacing: 1,
+                sizing: 0,
+                radius: 1,
+                shadow: 0,
+                other: 0,
+              },
+              files: [],
+            },
+          },
+        },
+        signals: {
+          ...valid.analysis.signals,
+          responsive: {
+            ...valid.analysis.signals.responsive,
+            containerQueriesCount: 2,
+          },
+          accessibility: {
+            ...valid.analysis.signals.accessibility,
+            keyboardHandlersCount: 1,
+            inputsWithoutLabelCount: 0,
+          },
+          designTokens: {
+            ...valid.analysis.signals.designTokens,
+            typographyLiteralsCount: 1,
+          },
+        },
+        coverage: {
+          ...valid.analysis.coverage,
+          totalBytesRead: 1024,
+        },
+        duplicatePatterns: [
+          {
+            id: 'DUP-12345678',
+            kind: 'jsx-subtree' as const,
+            matchType: 'EXACT' as const,
+            fingerprint: '123456789abc',
+            summary: 'div > [span, button]',
+            occurrenceCount: 2,
+            locations: [
+              { filePath: 'src/A.tsx', line: 4, column: 3 },
+              { filePath: 'src/B.tsx', line: 7, column: 3 },
+            ],
+          },
+        ],
+        limitations: ['Static analysis observation only.'],
+      },
+    };
+    expect(ProjectAnalysisResultSchema.parse(extended)).toMatchObject(extended);
   });
 
   it('instantiates and serializes UIForgeError with correct taxonomy', () => {
