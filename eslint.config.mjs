@@ -25,6 +25,7 @@ export default tseslint.config(
             'packages/mcp-server/tests/*.ts',
             'packages/project-analyzer/tests/*.ts',
           ],
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 20,
         },
         tsconfigRootDir: import.meta.dirname,
       },
