@@ -56,7 +56,10 @@ describe('Phase 06 — Mandatory 12 Fixtures & Verification Matrix', () => {
     );
     fs.writeFileSync(path.join(fixDir, 'pnpm-lock.yaml'), '# pnpm lockfile');
     fs.writeFileSync(path.join(fixDir, 'vite.config.ts'), 'export default {};');
-    fs.writeFileSync(path.join(fixDir, 'index.html'), '<html><body><script type="module" src="/src/main.tsx"></script></body></html>');
+    fs.writeFileSync(
+      path.join(fixDir, 'index.html'),
+      '<html><body><script type="module" src="/src/main.tsx"></script></body></html>',
+    );
 
     const srcDir = path.join(fixDir, 'src');
     fs.mkdirSync(srcDir, { recursive: true });
@@ -139,7 +142,9 @@ export function App() {
     expect(routePaths).toContain('/');
     expect(routePaths).toContain('/dashboard/[id]');
 
-    const dynamicRoute = result.analysis.architecture.routes.find((r) => r.routePath === '/dashboard/[id]');
+    const dynamicRoute = result.analysis.architecture.routes.find(
+      (r) => r.routePath === '/dashboard/[id]',
+    );
     expect(dynamicRoute?.hasDynamicSegments).toBe(true);
     expect(dynamicRoute?.routerType).toBe('app-router');
   });
@@ -165,9 +170,18 @@ export function App() {
     const usersDir = path.join(pagesDir, 'users');
     fs.mkdirSync(usersDir, { recursive: true });
 
-    fs.writeFileSync(path.join(pagesDir, '_app.tsx'), 'export default function App({ Component, pageProps }: any) { return <Component {...pageProps} />; }');
-    fs.writeFileSync(path.join(pagesDir, 'index.tsx'), 'export default function Home() { return <h1>Home</h1>; }');
-    fs.writeFileSync(path.join(usersDir, '[id].tsx'), 'export default function User() { return <div>User</div>; }');
+    fs.writeFileSync(
+      path.join(pagesDir, '_app.tsx'),
+      'export default function App({ Component, pageProps }: any) { return <Component {...pageProps} />; }',
+    );
+    fs.writeFileSync(
+      path.join(pagesDir, 'index.tsx'),
+      'export default function Home() { return <h1>Home</h1>; }',
+    );
+    fs.writeFileSync(
+      path.join(usersDir, '[id].tsx'),
+      'export default function User() { return <div>User</div>; }',
+    );
 
     const analyzer = new ProjectAnalyzer({ rootPath: fixDir });
     const result = await analyzer.analyze();
@@ -233,7 +247,9 @@ export const Button = ({ label }: ButtonProps) => {
     expect(btn?.propsInterface).toBe('ButtonProps');
     expect(btn?.usesCssClasses).toBe(true);
 
-    expect(result.analysis.signals.responsive.responsiveUtilityClassesCount).toBeGreaterThanOrEqual(2);
+    expect(result.analysis.signals.responsive.responsiveUtilityClassesCount).toBeGreaterThanOrEqual(
+      2,
+    );
   });
 
   // --------------------------------------------------------------------------
@@ -278,7 +294,10 @@ export const Button = ({ label }: ButtonProps) => {
     fs.mkdirSync(monoDir, { recursive: true });
 
     fs.writeFileSync(path.join(monoDir, 'pnpm-workspace.yaml'), "packages:\n  - 'apps/*'\n");
-    fs.writeFileSync(path.join(monoDir, 'package.json'), JSON.stringify({ name: 'root-monorepo', private: true }));
+    fs.writeFileSync(
+      path.join(monoDir, 'package.json'),
+      JSON.stringify({ name: 'root-monorepo', private: true }),
+    );
 
     // App 1: apps/web (Next.js)
     const webAppDir = path.join(monoDir, 'apps', 'web', 'src', 'app');
@@ -287,16 +306,26 @@ export const Button = ({ label }: ButtonProps) => {
       path.join(monoDir, 'apps', 'web', 'package.json'),
       JSON.stringify({ name: '@mono/web', dependencies: { next: '14.0.0', react: '18.2.0' } }),
     );
-    fs.writeFileSync(path.join(webAppDir, 'page.tsx'), 'export default function WebHome() { return <h1>Web</h1>; }');
+    fs.writeFileSync(
+      path.join(webAppDir, 'page.tsx'),
+      'export default function WebHome() { return <h1>Web</h1>; }',
+    );
 
     // App 2: apps/docs (Vite)
     const docsAppDir = path.join(monoDir, 'apps', 'docs', 'src');
     fs.mkdirSync(docsAppDir, { recursive: true });
     fs.writeFileSync(
       path.join(monoDir, 'apps', 'docs', 'package.json'),
-      JSON.stringify({ name: '@mono/docs', dependencies: { react: '18.2.0' }, devDependencies: { vite: '5.0.0' } }),
+      JSON.stringify({
+        name: '@mono/docs',
+        dependencies: { react: '18.2.0' },
+        devDependencies: { vite: '5.0.0' },
+      }),
     );
-    fs.writeFileSync(path.join(docsAppDir, 'DocsHeader.tsx'), 'export const DocsHeader = () => <header>Docs</header>;');
+    fs.writeFileSync(
+      path.join(docsAppDir, 'DocsHeader.tsx'),
+      'export const DocsHeader = () => <header>Docs</header>;',
+    );
 
     // 1. Analyze root (detects monorepo)
     const rootAnalyzer = new ProjectAnalyzer({ rootPath: monoDir });
@@ -334,10 +363,19 @@ export const Button = ({ label }: ButtonProps) => {
     // Initialize real git repo
     try {
       execFileSync('git', ['init'], { cwd: gitFixtureDir, stdio: 'ignore' });
-      execFileSync('git', ['config', 'user.name', 'UIForge Tester'], { cwd: gitFixtureDir, stdio: 'ignore' });
-      execFileSync('git', ['config', 'user.email', 'test@uiforge.dev'], { cwd: gitFixtureDir, stdio: 'ignore' });
+      execFileSync('git', ['config', 'user.name', 'UIForge Tester'], {
+        cwd: gitFixtureDir,
+        stdio: 'ignore',
+      });
+      execFileSync('git', ['config', 'user.email', 'test@uiforge.dev'], {
+        cwd: gitFixtureDir,
+        stdio: 'ignore',
+      });
       execFileSync('git', ['add', 'package.json'], { cwd: gitFixtureDir, stdio: 'ignore' });
-      execFileSync('git', ['commit', '-m', 'Initial commit'], { cwd: gitFixtureDir, stdio: 'ignore' });
+      execFileSync('git', ['commit', '-m', 'Initial commit'], {
+        cwd: gitFixtureDir,
+        stdio: 'ignore',
+      });
 
       // Create an uncommitted modified file (dirty worktree)
       fs.writeFileSync(path.join(gitFixtureDir, 'dirty.txt'), 'uncommitted work');
@@ -457,7 +495,9 @@ export const Button = ({ label }: ButtonProps) => {
 
       // Must complete without infinite recursion
       expect(result.analysis.status).toBe('SUCCESS');
-      const loopSkipped = result.analysis.coverage.skippedFiles.find((s) => s.reason === 'SYMLINK_LOOP');
+      const loopSkipped = result.analysis.coverage.skippedFiles.find(
+        (s) => s.reason === 'SYMLINK_LOOP',
+      );
       expect(loopSkipped).toBeDefined();
     } catch {
       // Symlinks may require elevated privileges on older Windows configurations
@@ -482,7 +522,9 @@ export const Button = ({ label }: ButtonProps) => {
       const analyzer = new ProjectAnalyzer({ rootPath: targetDir });
       const result = await analyzer.analyze();
 
-      const escapeSkipped = result.analysis.coverage.skippedFiles.find((s) => s.reason === 'SYMLINK_OUTSIDE_ROOT');
+      const escapeSkipped = result.analysis.coverage.skippedFiles.find(
+        (s) => s.reason === 'SYMLINK_OUTSIDE_ROOT',
+      );
       expect(escapeSkipped).toBeDefined();
     } catch {
       // Skip on systems where unprivileged symlinks are prohibited
@@ -543,7 +585,10 @@ export const Button = ({ label }: ButtonProps) => {
 
     const srcDir = path.join(fixDir, 'src');
     fs.mkdirSync(srcDir, { recursive: true });
-    fs.writeFileSync(path.join(srcDir, 'Widget.tsx'), 'export const Widget = () => <span>Widget</span>;');
+    fs.writeFileSync(
+      path.join(srcDir, 'Widget.tsx'),
+      'export const Widget = () => <span>Widget</span>;',
+    );
 
     // Absolute scan
     const absAnalyzer = new ProjectAnalyzer({ rootPath: fixDir });
@@ -555,15 +600,50 @@ export const Button = ({ label }: ButtonProps) => {
     const relResult = await relAnalyzer.analyze();
 
     // Analysis content must be identical regardless of invocation path format
-    expect(absResult.analysis.architecture.components).toEqual(relResult.analysis.architecture.components);
+    expect(absResult.analysis.architecture.components).toEqual(
+      relResult.analysis.architecture.components,
+    );
     expect(absResult.analysis.projectIdentity.name).toBe(relResult.analysis.projectIdentity.name);
-    expect(absResult.analysis.coverage.totalFilesScanned).toBe(relResult.analysis.coverage.totalFilesScanned);
+    expect(absResult.analysis.coverage.totalFilesScanned).toBe(
+      relResult.analysis.coverage.totalFilesScanned,
+    );
   });
 
   // --------------------------------------------------------------------------
-  // PHASE 05 INTEGRATION & PROVENANCE TEST (Additional Requirements 2 & 4)
+  // PHASE 05 INTEGRATION & SEMANTIC PROVENANCE TEST (Additional Requirements 2 & 4)
   // --------------------------------------------------------------------------
-  it('Phase 05 Integration: Findings reference authentic anti-pattern IDs with provenance', async () => {
+  it('Phase 05 Integration: Mappings match canonical definitions without unsupported IDs', async () => {
+    const repoRoot = path.resolve(import.meta.dirname, '../../..');
+    const catalogueRaw = JSON.parse(
+      fs.readFileSync(
+        path.join(repoRoot, 'research/phase-05/02-anti-patterns/anti-pattern-catalogue.json'),
+        'utf8',
+      ),
+    ) as {
+      antiPatterns: Array<{
+        id: string;
+        name: string;
+        description: string;
+        detectionStrategy: string;
+        evidence: string[];
+      }>;
+    };
+    const evidenceRaw = JSON.parse(
+      fs.readFileSync(
+        path.join(repoRoot, 'research/phase-05/06-research-and-evidence/EVIDENCE-REGISTER.json'),
+        'utf8',
+      ),
+    ) as {
+      evidence: Array<{
+        id: string;
+        citation: string;
+        claim: string;
+      }>;
+    };
+
+    const antiPatternsById = new Map(catalogueRaw.antiPatterns.map((entry) => [entry.id, entry]));
+    const evidenceById = new Map(evidenceRaw.evidence.map((entry) => [entry.id, entry]));
+
     const fixDir = path.join(tmpRoot, 'anti-pattern-test');
     fs.mkdirSync(fixDir, { recursive: true });
 
@@ -577,7 +657,7 @@ export const Button = ({ label }: ButtonProps) => {
     fs.writeFileSync(
       path.join(srcDir, 'Controls.tsx'),
       `export const Controls = () => (
-  <div>
+  <div style={{ color: '#111111', background: '#222222', borderColor: '#333333', outlineColor: '#444444', fill: '#555555' }}>
     <button>Submit Default</button>
     <div onClick={() => {}}>Inaccessible Button</div>
     <img src="avatar.jpg" />
@@ -588,12 +668,97 @@ export const Button = ({ label }: ButtonProps) => {
     const analyzer = new ProjectAnalyzer({ rootPath: fixDir });
     const result = await analyzer.analyze();
 
-    const finding = result.analysis.findings.find((f) => f.antiPatternId === 'ANTI-A11Y-002');
-    expect(finding).toBeDefined();
-    expect(finding?.detector).toBe('ast:jsx-accessibility');
-    expect(finding?.evidence).toContain('EVID-DOM-003');
-    expect(finding?.confidence).toBe('CONFIRMED');
-    expect(finding?.location.filePath).toBe('src/Controls.tsx');
+    // 1. Non-semantic interactive <div> maps to ANTI-A11Y-002 (div/span click semantics), NOT EVID-DOM-003 (modal dialog focus)
+    const divButtonFinding = result.analysis.findings.find(
+      (f) => f.title === 'Inaccessible interactive non-semantic element',
+    );
+    expect(divButtonFinding).toBeDefined();
+    expect(divButtonFinding?.detector).toBe('ast:jsx-accessibility');
+    expect(divButtonFinding?.nature).toBe('DETECTED_FACT');
+    expect(divButtonFinding?.antiPatternId).toBe('ANTI-A11Y-002');
+    expect(divButtonFinding?.evidence).not.toContain('EVID-DOM-003');
+    expect(divButtonFinding?.confidence).toBe('CONFIRMED');
+    expect(divButtonFinding?.location.filePath).toBe('src/Controls.tsx');
+
+    const antiA11y002 = antiPatternsById.get('ANTI-A11Y-002');
+    expect(antiA11y002?.description).toMatch(/div onClick/i);
+    expect(antiA11y002?.detectionStrategy).toMatch(/div, span/i);
+    expect(antiA11y002?.evidence).toContain('EVID-A11Y-005');
+    expect(antiA11y002?.evidence).not.toContain('EVID-DOM-003');
+
+    const keyboardRoleEvidence = evidenceById.get('EVID-A11Y-005');
+    expect(keyboardRoleEvidence?.claim).toMatch(/keyboard interface.*name, role/i);
+
+    const modalEvidence = evidenceById.get('EVID-DOM-003');
+    expect(modalEvidence?.citation).toMatch(/Modal Dialog/i);
+
+    const divButtonRec = result.analysis.recommendations.find((r) => r.id === 'REC-A11Y-01');
+    expect(divButtonRec).toBeDefined();
+    expect(divButtonRec?.antiPatternId).toBe('ANTI-A11Y-002');
+    expect(divButtonRec?.description).not.toContain('EVID-DOM-003');
+    expect(divButtonRec?.relatedFindingIds).toEqual([divButtonFinding?.id]);
+
+    // 2. <button> missing explicit type is NOT mapped to ANTI-A11Y-002 (div buttons)
+    const buttonTypeFinding = result.analysis.findings.find(
+      (f) => f.title === '<button> element missing explicit type attribute',
+    );
+    expect(buttonTypeFinding).toBeDefined();
+    expect(buttonTypeFinding?.nature).toBe('INFERRED_SIGNAL');
+    expect(buttonTypeFinding?.antiPatternId).toBeUndefined();
+
+    const buttonTypeRec = result.analysis.recommendations.find((r) => r.id === 'REC-A11Y-02');
+    expect(buttonTypeRec).toBeDefined();
+    expect(buttonTypeRec?.antiPatternId).toBeUndefined();
+
+    // 3. <img> missing alt is NOT mapped to ANTI-A11Y-001 (color-only status communication)
+    const imgAltFinding = result.analysis.findings.find(
+      (f) => f.title === 'Image element missing alt attribute',
+    );
+    expect(imgAltFinding).toBeDefined();
+    expect(imgAltFinding?.nature).toBe('DETECTED_FACT');
+    expect(imgAltFinding?.antiPatternId).toBeUndefined();
+
+    const antiA11y001 = antiPatternsById.get('ANTI-A11Y-001');
+    expect(antiA11y001?.name).toMatch(/Color-Only/i);
+
+    const imgAltRec = result.analysis.recommendations.find((r) => r.id === 'REC-A11Y-03');
+    expect(imgAltRec).toBeDefined();
+    expect(imgAltRec?.antiPatternId).toBeUndefined();
+
+    // 4. Hardcoded color literals rec maps to EVID-TOK-001 (token tiers), NOT ANTI-COL-001 (low-contrast text)
+    const tokenRec = result.analysis.recommendations.find((r) => r.id === 'REC-TOK-01');
+    expect(tokenRec).toBeDefined();
+    expect(tokenRec?.antiPatternId).toBeUndefined();
+    expect(tokenRec?.description).toContain('EVID-TOK-001');
+    expect(tokenRec?.description).toMatch(/Draft Report/i);
+
+    const antiCol001 = antiPatternsById.get('ANTI-COL-001');
+    expect(antiCol001?.name).toMatch(/Low-Contrast/i);
+
+    const tokenEvidence = evidenceById.get('EVID-TOK-001');
+    expect(tokenEvidence?.claim).toMatch(/primitive tokens.*semantic tokens/i);
+
+    // 5. All emitted anti-pattern and evidence IDs resolve cleanly in Phase 05 registries
+    for (const finding of result.analysis.findings) {
+      if (finding.antiPatternId) {
+        expect(antiPatternsById.has(finding.antiPatternId)).toBe(true);
+      }
+      for (const item of finding.evidence) {
+        if (item.startsWith('EVID-')) {
+          expect(evidenceById.has(item)).toBe(true);
+          expect(item).not.toBe('EVID-DOM-003');
+        }
+      }
+    }
+    for (const rec of result.analysis.recommendations) {
+      if (rec.antiPatternId) {
+        expect(antiPatternsById.has(rec.antiPatternId)).toBe(true);
+      }
+      for (const match of rec.description.matchAll(/EVID-[A-Z0-9-]+/g)) {
+        expect(evidenceById.has(match[0])).toBe(true);
+        expect(match[0]).not.toBe('EVID-DOM-003');
+      }
+    }
   });
 
   // --------------------------------------------------------------------------
@@ -622,6 +787,8 @@ export const Button = ({ label }: ButtonProps) => {
     const svelteAnalyzer = new ProjectAnalyzer({ rootPath: svelteDir });
     const svelteResult = await svelteAnalyzer.analyze();
     expect(svelteResult.analysis.projectIdentity.framework.name).toBe('svelte');
-    expect(svelteResult.analysis.projectIdentity.framework.limitations).toContain('best-effort basis');
+    expect(svelteResult.analysis.projectIdentity.framework.limitations).toContain(
+      'best-effort basis',
+    );
   });
 });
