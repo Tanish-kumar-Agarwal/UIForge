@@ -10,5 +10,7 @@ export * from './extractor.js';
 export * from './clarifier.js';
 export * from './reconciler.js';
 export * from './decomposer.js';
+export * from './spec-builder.js';
+export * from './spec-validator.js';
 export * from './reporter.js';
 export * from './engine.js';

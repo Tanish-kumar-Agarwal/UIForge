@@ -6,11 +6,14 @@ import {
   RequirementIntelligenceResultSchema,
   UIForgeError,
   type DesignBrief,
+  type ProductSpecification,
+  type ProductSpecificationSnapshot,
   type ProjectAnalysisResult,
   type RequirementDecomposition,
   type RequirementIntelligenceContent,
   type RequirementIntelligenceResult,
   type SecurityFlag,
+  type SpecificationValidationReport,
 } from '@uiforge/contracts';
 import { sanitizeClarificationAnswers } from './clarifier.js';
 import { decomposeRequirements } from './decomposer.js';
@@ -23,6 +26,16 @@ import {
 } from './normalizer.js';
 import { reconcileRequirements } from './reconciler.js';
 import { renderRequirementSpecification } from './reporter.js';
+import {
+  buildProductSpecification,
+  createSpecificationSnapshot,
+  renderProductSpecificationMarkdown,
+  verifySnapshotIntegrity,
+} from './spec-builder.js';
+import {
+  validateProductSpecification,
+  type ValidateSpecificationOptions,
+} from './spec-validator.js';
 import {
   StructuredRequirementInputSchema,
   type AnalyzeRequirementsOptions,
@@ -250,6 +263,53 @@ export class RequirementIntelligenceEngine {
    */
   public generateSpecification(result: RequirementIntelligenceResult): string {
     return renderRequirementSpecification(result);
+  }
+
+  /**
+   * Builds, validates, and snapshots a canonical Contract 31 ProductSpecification
+   * (Phase 07.4 Structured Output & Phase 07.5 Specification Validation).
+   */
+  public buildProductSpecification(
+    result: RequirementIntelligenceResult,
+    options?: {
+      originalUserIntent?: string;
+      previousSnapshot?: ProductSpecificationSnapshot;
+    },
+  ): {
+    specification: ProductSpecification;
+    validation: SpecificationValidationReport;
+    snapshot: ProductSpecificationSnapshot;
+    markdown: string;
+  } {
+    const specification = buildProductSpecification(result, {
+      originalUserIntent: options?.originalUserIntent,
+    });
+    const validation = validateProductSpecification(specification);
+    const snapshot = createSpecificationSnapshot(
+      specification,
+      validation,
+      result.execution.analysisId,
+      options?.previousSnapshot,
+    );
+    const markdown = renderProductSpecificationMarkdown(specification, validation, snapshot);
+    return { specification, validation, snapshot, markdown };
+  }
+
+  /**
+   * Validates any candidate ProductSpecification payload across all six Phase 07.5 checks.
+   */
+  public validateProductSpecification(
+    rawSpec: unknown,
+    options?: ValidateSpecificationOptions,
+  ): SpecificationValidationReport {
+    return validateProductSpecification(rawSpec, options);
+  }
+
+  /**
+   * Verifies SHA-256 content hash and schema integrity of an immutable snapshot.
+   */
+  public verifySpecificationSnapshot(snapshot: unknown): { valid: boolean; reason?: string } {
+    return verifySnapshotIntegrity(snapshot);
   }
 
   /**
