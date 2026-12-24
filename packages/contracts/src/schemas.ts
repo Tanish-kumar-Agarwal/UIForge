@@ -599,9 +599,11 @@ export const FrameworkDetectionResultSchema = z.object({
     'unknown',
   ]),
   version: z.string(),
+  versionSource: z.enum(['exact-dependency', 'dependency-range', 'unknown']).optional(),
   router: z.enum(['app-router', 'pages-router', 'file-system', 'spa-hash', 'react-router', 'none']),
   confidence: FrameworkConfidenceSchema,
   evidence: z.array(z.string()),
+  ambiguousFrameworks: z.array(z.string()).optional(),
   limitations: z.string().optional(),
 });
 export type FrameworkDetectionResult = z.infer<typeof FrameworkDetectionResultSchema>;
@@ -649,8 +651,12 @@ export const DiscoveredRouteSchema = z.object({
   routePath: z.string(),
   filePath: z.string(),
   type: z.enum(['page', 'layout', 'api', 'route-handler', 'static']),
-  routerType: z.enum(['app-router', 'pages-router', 'react-router', 'custom']),
+  routerType: z.enum(['app-router', 'pages-router', 'react-router', 'file-system', 'custom']),
   hasDynamicSegments: z.boolean(),
+  isCatchAll: z.boolean().optional(),
+  isOptionalCatchAll: z.boolean().optional(),
+  routeGroup: z.string().optional(),
+  classification: z.enum(['confirmed-route', 'inferred-candidate']).optional(),
   application: z.string().optional(),
 });
 export type DiscoveredRoute = z.infer<typeof DiscoveredRouteSchema>;
@@ -659,14 +665,76 @@ export const DiscoveredComponentSchema = z.object({
   name: z.string(),
   filePath: z.string(),
   exportType: z.enum(['default', 'named', 'internal']),
+  componentKind: z.enum(['function', 'arrow', 'class', 'memo', 'forwardRef']).optional(),
   propsInterface: z.string().optional(),
+  propsShape: z.array(z.string()).optional(),
   renderedComponents: z.array(z.string()),
   importedModules: z.array(z.string()),
+  fileImports: z.array(z.string()).optional(),
+  localDependencies: z.array(z.string()).optional(),
+  unresolvedDependencies: z.array(z.string()).optional(),
   hasInlineStyles: z.boolean(),
   usesCssClasses: z.boolean(),
   application: z.string().optional(),
 });
 export type DiscoveredComponent = z.infer<typeof DiscoveredComponentSchema>;
+
+export const FontSourceSchema = z.enum([
+  'css-font-family',
+  'font-face',
+  'css-variable',
+  'tailwind-config',
+  'tailwind-theme',
+  'next-font',
+  'package-dependency',
+  'font-asset',
+  'html-link',
+  'css-import',
+]);
+export type FontSource = z.infer<typeof FontSourceSchema>;
+
+export const FontDeclarationSchema = z.object({
+  family: z.string(),
+  source: FontSourceSchema,
+  location: z.object({
+    filePath: z.string(),
+    line: z.number().int().positive().optional(),
+  }),
+  confidence: FrameworkConfidenceSchema,
+  usageStatus: z.enum(['declared', 'imported', 'asset-only', 'referenced']),
+  detail: z.string().optional(),
+});
+export type FontDeclaration = z.infer<typeof FontDeclarationSchema>;
+
+export const TokenCategoryCountsSchema = z.object({
+  color: z.number().int().nonnegative(),
+  typography: z.number().int().nonnegative(),
+  spacing: z.number().int().nonnegative(),
+  sizing: z.number().int().nonnegative(),
+  radius: z.number().int().nonnegative(),
+  shadow: z.number().int().nonnegative(),
+  other: z.number().int().nonnegative(),
+});
+export type TokenCategoryCounts = z.infer<typeof TokenCategoryCountsSchema>;
+
+export const DesignTokenFileSchema = z.object({
+  filePath: z.string(),
+  format: z.enum(['dtcg-json', 'json-tokens', 'tailwind-config', 'css-theme', 'unknown']),
+  status: z.enum(['dtcg-compatible', 'parsed', 'candidate', 'invalid']),
+  tokenCount: z.number().int().nonnegative(),
+  categories: TokenCategoryCountsSchema,
+  error: z.string().optional(),
+});
+export type DesignTokenFile = z.infer<typeof DesignTokenFileSchema>;
+
+export const TokenSummarySchema = z.object({
+  cssVariables: z.number().int().nonnegative(),
+  tailwindThemeTokens: z.number().int().nonnegative(),
+  totalTokensDetected: z.number().int().nonnegative(),
+  byCategory: TokenCategoryCountsSchema,
+  files: z.array(DesignTokenFileSchema),
+});
+export type TokenSummary = z.infer<typeof TokenSummarySchema>;
 
 export const StylingArchitectureSchema = z.object({
   primaryEngine: z.enum([
@@ -680,8 +748,11 @@ export const StylingArchitectureSchema = z.object({
   tailwindVersion: z.enum(['v3', 'v4', 'none']).optional(),
   cssVariablesCount: z.number().int().nonnegative(),
   cssFiles: z.array(z.string()),
+  cssImportsCount: z.number().int().nonnegative().optional(),
   hasDesignTokens: z.boolean(),
   tokenFiles: z.array(z.string()),
+  tokenDetails: TokenSummarySchema.optional(),
+  fonts: z.array(FontDeclarationSchema).optional(),
   iconLibraries: z.array(z.string()),
   detectedDesignSystems: z.array(z.string()),
 });
@@ -690,6 +761,7 @@ export type StylingArchitecture = z.infer<typeof StylingArchitectureSchema>;
 export const ResponsiveSignalsSchema = z.object({
   hasViewportMeta: z.boolean(),
   mediaQueriesCount: z.number().int().nonnegative(),
+  containerQueriesCount: z.number().int().nonnegative().optional(),
   responsiveUtilityClassesCount: z.number().int().nonnegative(),
 });
 export type ResponsiveSignals = z.infer<typeof ResponsiveSignalsSchema>;
@@ -698,24 +770,53 @@ export const AccessibilitySignalsSchema = z.object({
   ariaAttributesCount: z.number().int().nonnegative(),
   explicitRolesCount: z.number().int().nonnegative(),
   semanticElementsCount: z.number().int().nonnegative(),
+  keyboardHandlersCount: z.number().int().nonnegative().optional(),
   buttonsWithoutTypeCount: z.number().int().nonnegative(),
   imagesWithoutAltCount: z.number().int().nonnegative(),
   divButtonsCount: z.number().int().nonnegative(),
+  inputsWithoutLabelCount: z.number().int().nonnegative().optional(),
 });
 export type AccessibilitySignals = z.infer<typeof AccessibilitySignalsSchema>;
 
 export const HardcodedDesignValuesSchema = z.object({
   colorLiteralsCount: z.number().int().nonnegative(),
   spacingLiteralsCount: z.number().int().nonnegative(),
+  typographyLiteralsCount: z.number().int().nonnegative().optional(),
   samples: z.array(z.string()),
 });
 export type HardcodedDesignValues = z.infer<typeof HardcodedDesignValuesSchema>;
+
+export const DuplicatePatternSchema = z.object({
+  id: z.string(),
+  kind: z.enum([
+    'jsx-subtree',
+    'component-composition',
+    'inline-style',
+    'design-value-combination',
+  ]),
+  matchType: z.enum(['EXACT', 'APPROXIMATE']),
+  fingerprint: z.string(),
+  summary: z.string(),
+  occurrenceCount: z.number().int().min(2),
+  locations: z.array(
+    z.object({
+      filePath: z.string(),
+      line: z.number().int().positive(),
+      column: z.number().int().positive().optional(),
+    }),
+  ),
+});
+export type DuplicatePattern = z.infer<typeof DuplicatePatternSchema>;
 
 export const SkippedFileReasonSchema = z.enum([
   'GITIGNORE',
   'SENSITIVE_SECRET',
   'BINARY_FILE',
   'EXCEEDS_FILE_SIZE',
+  'MAX_TOTAL_BYTES_EXCEEDED',
+  'SCAN_TIMEOUT_EXCEEDED',
+  'CANCELLED',
+  'SYMLINK_SKIPPED',
   'SYMLINK_OUTSIDE_ROOT',
   'SYMLINK_LOOP',
   'PERMISSION_DENIED',
@@ -735,6 +836,7 @@ export const ScanCoverageSchema = z.object({
   totalFilesFound: z.number().int().nonnegative(),
   totalFilesScanned: z.number().int().nonnegative(),
   totalDirectoriesScanned: z.number().int().nonnegative(),
+  totalBytesRead: z.number().int().nonnegative().optional(),
   skippedFiles: z.array(SkippedFileSchema),
   limitsHit: z.array(z.string()),
 });
@@ -829,9 +931,11 @@ export const ProjectAnalysisContentSchema = z.object({
   }),
   git: GitIntelligenceSchema,
   coverage: ScanCoverageSchema,
+  duplicatePatterns: z.array(DuplicatePatternSchema).optional(),
   findings: z.array(AnalysisFindingSchema),
   recommendations: z.array(AnalysisRecommendationSchema),
   warnings: z.array(z.string()),
+  limitations: z.array(z.string()).optional(),
   status: z.enum(['SUCCESS', 'PARTIAL', 'FAILED']),
 });
 export type ProjectAnalysisContent = z.infer<typeof ProjectAnalysisContentSchema>;
