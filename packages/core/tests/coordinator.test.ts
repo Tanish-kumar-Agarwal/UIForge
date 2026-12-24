@@ -51,4 +51,42 @@ describe('@uiforge/core', () => {
     expect(result.analysis.detectedRouter).toBe('app-router');
     expect(result.analysis.routeCount).toBe(1);
   });
+
+  it('executes greenfield and brownfield requirement intelligence workflows', async () => {
+    const coordinator = new UIForgeCoordinator();
+
+    // Greenfield
+    const greenfield = await coordinator.executeRequirementIntelligence({
+      input: 'Build me a modern website for my clothing business.',
+    });
+    expect(greenfield.task.status).toBe('COMPLETED');
+    expect(greenfield.requirements.requirements.productIdentity.mode).toBe('GREENFIELD');
+    expect(greenfield.requirements.requirements.productCategory.primary).toBe('ecommerce');
+    expect(greenfield.specification).toContain('# UIForge Requirement Intelligence Specification');
+    expect(greenfield.designBrief.colorPreferences.contrastTarget).toBe('WCAG_AA');
+
+    // Brownfield
+    fs.writeFileSync(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'brownfield-next',
+        dependencies: { next: '15.0.0', react: '19.0.0' },
+      }),
+    );
+    fs.mkdirSync(path.join(tmpDir, 'app'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmpDir, 'app', 'page.tsx'),
+      'export default () => <main>Home</main>;',
+    );
+    const brownfield = await coordinator.executeRequirementIntelligence({
+      rootPath: tmpDir,
+      input: 'Add a pricing page while preserving the existing layout.',
+    });
+    expect(brownfield.task.status).toBe('COMPLETED');
+    expect(brownfield.requirements.requirements.productIdentity.mode).toBe('BROWNFIELD');
+    expect(brownfield.requirements.requirements.brownfieldContext?.framework).toBe('next');
+    expect(brownfield.requirements.requirements.visualPreferences.preserveExistingIdentity).toBe(
+      true,
+    );
+  });
 });
