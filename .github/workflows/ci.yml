@@ -60,6 +60,9 @@ jobs:
       - name: Verify open-core license compliance
         run: pnpm test:licenses
 
+      - name: Verify agent skills & docs citations
+        run: pnpm test:skills
+
       - name: Build all packages
         run: pnpm build
 
