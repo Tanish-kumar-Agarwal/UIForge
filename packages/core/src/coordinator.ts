@@ -9,6 +9,7 @@ import {
 } from '@uiforge/contracts';
 import {
   RequirementIntelligenceEngine,
+  type ClarificationAnswer,
   type RequirementInput,
   type RequirementInterpreterAdapter,
 } from '@uiforge/design-engine';
@@ -32,6 +33,7 @@ export interface RunRequirementIntelligenceOptions {
   projectName?: string;
   targetApplication?: string;
   previousResult?: RequirementIntelligenceResult;
+  clarificationAnswers?: ClarificationAnswer[];
   adapter?: RequirementInterpreterAdapter;
   sessionId?: string;
   signal?: AbortSignal;
@@ -111,6 +113,7 @@ export class UIForgeCoordinator {
         projectName: options.projectName,
         projectAnalysis,
         previousResult: options.previousResult,
+        clarificationAnswers: options.clarificationAnswers,
         adapter: options.adapter,
         signal: options.signal,
       });
