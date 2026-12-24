@@ -1,11 +1,18 @@
 import {
+  ClarificationAnswerSchema,
   StructuredRequirementInputSchema,
+  type ClarificationAnswer,
   type ProjectAnalysisResult,
   type RequirementIntelligenceResult,
   type StructuredRequirementInput,
 } from '@uiforge/contracts';
 
-export { StructuredRequirementInputSchema, type StructuredRequirementInput };
+export {
+  ClarificationAnswerSchema,
+  StructuredRequirementInputSchema,
+  type ClarificationAnswer,
+  type StructuredRequirementInput,
+};
 
 export interface ConversationMessage {
   role: 'user' | 'assistant' | 'system';
@@ -28,6 +35,7 @@ export interface AnalyzeRequirementsOptions {
   projectName?: string;
   projectAnalysis?: ProjectAnalysisResult;
   previousResult?: RequirementIntelligenceResult;
+  clarificationAnswers?: ClarificationAnswer[];
   adapter?: RequirementInterpreterAdapter;
   maxInputChars?: number;
   timeoutMs?: number;
