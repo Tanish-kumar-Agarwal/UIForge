@@ -1,5 +1,8 @@
 import type {
+  ClarificationAnswer,
+  ClarificationDecision,
   ClarificationQuestion,
+  MissingDetail,
   ProjectAnalysisResult,
   RequirementAmbiguity,
   RequirementAssumption,
@@ -8,6 +11,13 @@ import type {
   RequirementIntelligenceResult,
   RequirementTraceEntry,
 } from '@uiforge/contracts';
+import {
+  applyClarificationAnswers,
+  classifyMissingDetails,
+  enrichConflict,
+  isHighRiskAssumptionTopic,
+  normalizeQuestionKey,
+} from './clarifier.js';
 import type { ExtractedDimensions } from './extractor.js';
 import type { NormalizedRequirementContext } from './types.js';
 
@@ -103,29 +113,73 @@ export interface ReconciliationResult {
   conflicts: RequirementConflict[];
   assumptions: RequirementAssumption[];
   clarificationQuestions: ClarificationQuestion[];
+  missingDetails: MissingDetail[];
+  decisions: ClarificationDecision[];
   readiness: RequirementIntelligenceContent['readiness'];
   traceability: RequirementTraceEntry[];
   acceptanceCriteria: string[];
 }
 
 /**
- * Detects ambiguities, contradictions, and brownfield conflicts; synthesizes reversible
- * assumptions and high-value clarification questions; evaluates deterministic readiness.
+ * Detects ambiguities, contradictions, and brownfield conflicts; applies multi-turn
+ * clarification answers and explicit corrections; synthesizes low-risk reversible
+ * assumptions, missing-detail classifications, and high-value clarification questions;
+ * evaluates deterministic readiness.
  */
 export function reconcileRequirements(
   ctx: NormalizedRequirementContext,
   dims: ExtractedDimensions,
   projectAnalysis?: ProjectAnalysisResult,
   previousResult?: RequirementIntelligenceResult,
+  clarificationAnswers: ClarificationAnswer[] = [],
+  revision: number = 1,
 ): ReconciliationResult {
   const text = ctx.lowerText;
   const brownfield = projectAnalysis?.analysis;
 
   // ------------------------------------------------------------------
-  // 1. INCREMENTAL REFINEMENT: preserve confirmed decisions from previousResult
+  // 1. INCREMENTAL REFINEMENT & PHASE 07.2 CLARIFICATION ANSWERS
   // ------------------------------------------------------------------
   if (previousResult) {
     mergePreviousConfirmedDecisions(dims, previousResult.requirements);
+  }
+
+  const clarificationState = applyClarificationAnswers(
+    dims,
+    clarificationAnswers,
+    revision,
+    previousResult?.requirements,
+    projectAnalysis,
+  );
+
+  // Drop explicitly superseded tech entries so resolved conflicts do not re-trigger
+  if (
+    clarificationState.suppressedTechProhibitions.size > 0 ||
+    clarificationState.suppressedTechRequirements.size > 0
+  ) {
+    dims.technologyRestrictions.items = dims.technologyRestrictions.items.filter((t) => {
+      const lower = t.technology.toLowerCase();
+      if (
+        t.status === 'USER_PROHIBITED' &&
+        Array.from(clarificationState.suppressedTechProhibitions).some((s) => lower.includes(s))
+      ) {
+        return false;
+      }
+      if (
+        t.status === 'USER_REQUIRED' &&
+        Array.from(clarificationState.suppressedTechRequirements).some((s) => lower.includes(s))
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }
+
+  // Drop explicitly superseded functional requirements (e.g., checkout -> showcase correction)
+  if (clarificationState.suppressedFunctionalReqIds.size > 0) {
+    dims.functionalRequirements = dims.functionalRequirements.filter(
+      (r) => !clarificationState.suppressedFunctionalReqIds.has(r.id),
+    );
   }
 
   // ------------------------------------------------------------------
@@ -133,7 +187,7 @@ export function reconcileRequirements(
   // ------------------------------------------------------------------
   const ambiguities: RequirementAmbiguity[] = [];
   for (const rule of AMBIGUOUS_PHRASES) {
-    if (rule.regex.test(text)) {
+    if (rule.regex.test(text) && !clarificationState.resolvedAmbiguousPhrases.has(rule.phrase)) {
       ambiguities.push({
         id: `AMB-${String(ambiguities.length + 1).padStart(2, '0')}`,
         phrase: rule.phrase,
@@ -160,10 +214,14 @@ export function reconcileRequirements(
   // ------------------------------------------------------------------
   const conflicts: RequirementConflict[] = [];
   const addConflict = (c: Omit<RequirementConflict, 'id'>): void => {
-    if (conflicts.some((existing) => existing.summary === c.summary)) return;
+    const cNorm = normalizeQuestionKey(c.summary);
+    if (clarificationState.resolvedConflictSummaries.has(cNorm)) return;
+    if (clarificationState.resolvedConflictCategories.has(c.category)) return;
+    if (conflicts.some((existing) => normalizeQuestionKey(existing.summary) === cNorm)) return;
+    const enriched = enrichConflict(c);
     conflicts.push({
       id: `CNF-${String(conflicts.length + 1).padStart(2, '0')}`,
-      ...c,
+      ...enriched,
     });
   };
 
@@ -380,26 +438,59 @@ export function reconcileRequirements(
   const clarificationQuestions: ClarificationQuestion[] = [];
 
   const addAssumption = (a: Omit<RequirementAssumption, 'id'>): string => {
+    // Safety guardrail: never assume security permissions, auth, payments, sensitive data, or major architecture
+    if (isHighRiskAssumptionTopic(a.statement)) {
+      return '';
+    }
     const id = `ASM-${String(assumptions.length + 1).padStart(2, '0')}`;
-    assumptions.push({ id, ...a });
+    assumptions.push({
+      id,
+      ...a,
+      riskLevel: 'LOW',
+      implications: a.implications ?? [
+        'Remains explicitly labeled as a reversible low-risk assumption until user confirmation.',
+        'Must not be treated as an approved requirement or backend security commitment.',
+      ],
+    });
     return id;
   };
-  const normalizeKey = (value: string): string => value.trim().toLowerCase().replace(/\s+/g, ' ');
+  const usedQuestionIds = new Set<string>(clarificationState.questionHistoryByKey.values());
+  const allocateQuestionId = (qNorm: string): string => {
+    const priorId = clarificationState.questionHistoryByKey.get(qNorm);
+    if (priorId) return priorId;
+    let num = 1;
+    while (usedQuestionIds.has(`CLR-${String(num).padStart(2, '0')}`)) {
+      num += 1;
+    }
+    const id = `CLR-${String(num).padStart(2, '0')}`;
+    usedQuestionIds.add(id);
+    return id;
+  };
   const addQuestion = (q: Omit<ClarificationQuestion, 'id'>): void => {
-    const qNorm = normalizeKey(q.question);
-    const rNorm = normalizeKey(q.reason);
+    const qNorm = normalizeQuestionKey(q.question);
+    const rNorm = normalizeQuestionKey(q.reason);
+    // Never re-ask a question already answered by the user in a prior turn
+    if (clarificationState.answeredQuestionKeys.has(qNorm)) return;
     const primaryAffected = q.affectedRequirements[0];
     const isDuplicate = clarificationQuestions.some(
       (existing) =>
-        normalizeKey(existing.question) === qNorm ||
+        normalizeQuestionKey(existing.question) === qNorm ||
         (primaryAffected !== undefined &&
           existing.affectedRequirements.includes(primaryAffected) &&
-          normalizeKey(existing.reason) === rNorm),
+          normalizeQuestionKey(existing.reason) === rNorm),
     );
     if (isDuplicate) return;
+    const isDeferred = clarificationState.deferredQuestionKeys.has(qNorm);
+    const classification: ClarificationQuestion['classification'] = q.blocking
+      ? 'BLOCKING'
+      : q.severity === 'IMPORTANT'
+        ? 'IMPORTANT'
+        : 'OPTIONAL';
     clarificationQuestions.push({
-      id: `CLR-${String(clarificationQuestions.length + 1).padStart(2, '0')}`,
+      id: allocateQuestionId(qNorm),
       ...q,
+      classification,
+      status: isDeferred ? 'DEFERRED' : 'OPEN',
     });
   };
 
@@ -544,10 +635,10 @@ export function reconcileRequirements(
   }
 
   for (const amb of ambiguities.filter((a) => a.impact === 'BLOCKING')) {
-    const ambNorm = normalizeKey(amb.unresolvedAspect);
+    const ambNorm = normalizeQuestionKey(amb.unresolvedAspect);
     const alreadyCovered = clarificationQuestions.some(
       (existing) =>
-        normalizeKey(existing.reason) === ambNorm ||
+        normalizeQuestionKey(existing.reason) === ambNorm ||
         (existing.blocking && existing.affectedRequirements[0] === amb.dimension),
     );
     if (alreadyCovered) continue;
@@ -571,6 +662,13 @@ export function reconcileRequirements(
       severity: cnf.impact === 'CRITICAL' ? 'BLOCKING' : 'IMPORTANT',
     });
   }
+
+  const missingDetails = classifyMissingDetails(
+    dims,
+    conflicts,
+    clarificationQuestions,
+    projectAnalysis,
+  );
 
   // ------------------------------------------------------------------
   // 5. TRACEABILITY & ACCEPTANCE CRITERIA
@@ -625,6 +723,27 @@ export function reconcileRequirements(
   // ------------------------------------------------------------------
   const criticalConflicts = conflicts.filter((c) => c.impact === 'CRITICAL');
   const blockingQuestions = clarificationQuestions.filter((q) => q.blocking);
+  const securityOrIntegrationGaps = missingDetails.filter((g) => g.category === 'security');
+  const hasUnresolvedRejectedDecision = clarificationState.decisions.some(
+    (d) =>
+      d.status === 'REJECTED' &&
+      !clarificationState.decisions.some(
+        (later) =>
+          later.status === 'CONFIRMED' &&
+          later.questionId === d.questionId &&
+          later.revision >= d.revision,
+      ),
+  );
+  const hasDeferredDecision = clarificationState.decisions.some(
+    (d) =>
+      d.status === 'DEFERRED' &&
+      !clarificationState.decisions.some(
+        (later) =>
+          later.status === 'CONFIRMED' &&
+          later.questionId === d.questionId &&
+          later.revision >= d.revision,
+      ),
+  );
   const reasons: string[] = [];
   let status: RequirementIntelligenceContent['readiness']['status'];
 
@@ -641,11 +760,14 @@ export function reconcileRequirements(
   } else if (
     assumptions.length > 0 ||
     clarificationQuestions.length > 0 ||
-    ambiguities.length > 0
+    ambiguities.length > 0 ||
+    securityOrIntegrationGaps.length > 0 ||
+    hasUnresolvedRejectedDecision ||
+    hasDeferredDecision
   ) {
     status = 'READY_WITH_ASSUMPTIONS';
     reasons.push(
-      `No critical conflicts or blocking gaps remain; proceed carefully while tracking ${assumptions.length} assumption(s) and ${clarificationQuestions.length} non-blocking question(s).`,
+      `No critical conflicts or blocking gaps remain; proceed carefully while tracking ${assumptions.length} assumption(s), ${clarificationQuestions.length} non-blocking question(s), and ${securityOrIntegrationGaps.length} security/integration confirmation item(s).`,
     );
   } else {
     status = 'READY';
@@ -665,6 +787,8 @@ export function reconcileRequirements(
     conflicts,
     assumptions,
     clarificationQuestions,
+    missingDetails,
+    decisions: clarificationState.decisions,
     readiness: {
       status,
       reasons,
@@ -694,7 +818,7 @@ function mergePreviousConfirmedDecisions(
       !excludedNames.has(prevPage.name.toLowerCase()) &&
       !dims.pages.items.some((p) => p.name.toLowerCase() === prevPage.name.toLowerCase())
     ) {
-      dims.pages.items.push(prevPage);
+      dims.pages.items.push({ ...prevPage });
       dims.pages.status = 'STATED';
     }
   }
@@ -705,7 +829,7 @@ function mergePreviousConfirmedDecisions(
       prevReq.origin === 'EXPLICIT_USER_REQUIREMENT' &&
       !dims.functionalRequirements.some((r) => r.id === prevReq.id)
     ) {
-      dims.functionalRequirements.push(prevReq);
+      dims.functionalRequirements.push({ ...prevReq });
     }
   }
 
@@ -719,7 +843,7 @@ function mergePreviousConfirmedDecisions(
           t.status === prevTech.status,
       )
     ) {
-      dims.technologyRestrictions.items.push(prevTech);
+      dims.technologyRestrictions.items.push({ ...prevTech });
       dims.technologyRestrictions.status = 'STATED';
     }
   }
@@ -731,18 +855,69 @@ function mergePreviousConfirmedDecisions(
         (b) => b.attribute.toLowerCase() === prevBrand.attribute.toLowerCase(),
       )
     ) {
-      dims.brandPersonality.attributes.push(prevBrand);
+      dims.brandPersonality.attributes.push({ ...prevBrand });
       dims.brandPersonality.status = 'STATED';
     }
   }
 
   // Retain prior explicit product category if new incremental update omitted it
   if (dims.productCategory.primary === 'unknown' && prev.productCategory.primary !== 'unknown') {
-    dims.productCategory = prev.productCategory;
+    dims.productCategory = {
+      ...prev.productCategory,
+      secondary: [...prev.productCategory.secondary],
+      evidence: [...prev.productCategory.evidence],
+      phase05Patterns: [...prev.productCategory.phase05Patterns],
+    };
   }
 
   // Retain prior explicit target audience if omitted in update
   if (dims.targetAudience.status === 'UNRESOLVED' && prev.targetAudience.status !== 'UNRESOLVED') {
-    dims.targetAudience = prev.targetAudience;
+    dims.targetAudience = {
+      ...prev.targetAudience,
+      primaryUsers: prev.targetAudience.primaryUsers.map((u) => ({ ...u })),
+    };
+  }
+
+  // Retain prior business goals & existing constraints across multi-turn refinement
+  for (const prevGoal of prev.businessGoals.goals) {
+    if (!dims.businessGoals.goals.some((g) => g.value === prevGoal.value)) {
+      dims.businessGoals.goals.push({ ...prevGoal });
+      dims.businessGoals.status = prev.businessGoals.status;
+    }
+  }
+  for (const prevConstraint of prev.existingConstraints.items) {
+    if (!dims.existingConstraints.items.some((c) => c.statement === prevConstraint.statement)) {
+      dims.existingConstraints.items.push({ ...prevConstraint });
+      dims.existingConstraints.status = prev.existingConstraints.status;
+    }
+  }
+  if (dims.websiteType.primary === 'unknown' && prev.websiteType.primary !== 'unknown') {
+    dims.websiteType = {
+      ...prev.websiteType,
+      secondary: [...prev.websiteType.secondary],
+      evidence: [...prev.websiteType.evidence],
+    };
+  }
+
+  // Retain prior explicit visual theme preference if omitted in update
+  if (
+    dims.visualPreferences.themeMode === 'UNRESOLVED' &&
+    prev.visualPreferences.themeMode !== 'UNRESOLVED'
+  ) {
+    dims.visualPreferences.themeMode = prev.visualPreferences.themeMode;
+    dims.visualPreferences.status = prev.visualPreferences.status;
+  }
+
+  // Retain prior content asset classifications across multi-turn clarification updates
+  for (const prevContent of prev.contentRequirements.items) {
+    if (!dims.contentRequirements.items.some((c) => c.type === prevContent.type)) {
+      dims.contentRequirements.items.push({ ...prevContent });
+    }
+  }
+  if (
+    dims.contentRequirements.items.length > 0 &&
+    dims.contentRequirements.status === 'UNRESOLVED'
+  ) {
+    dims.contentRequirements.status = prev.contentRequirements.status;
   }
 }
