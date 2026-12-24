@@ -75,7 +75,8 @@ const ALLOWED_INTERNAL_IMPORTS = {
   contracts: [], // Ground state Level 0: Zero internal imports
   config: [],    // Internal tooling: Zero internal imports
   'project-analyzer': ['contracts', 'config'],
-  core: ['contracts', 'config', 'project-analyzer'],
+  'design-engine': ['contracts', 'config'], // Level 3: must not import project-analyzer directly
+  core: ['contracts', 'config', 'project-analyzer', 'design-engine'],
   'mcp-server': ['contracts', 'config', 'core', 'project-analyzer'],
 };
 

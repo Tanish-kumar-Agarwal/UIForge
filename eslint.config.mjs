@@ -21,6 +21,7 @@ export default tseslint.config(
           allowDefaultProject: [
             'packages/contracts/tests/*.ts',
             'packages/core/tests/*.ts',
+            'packages/design-engine/tests/*.ts',
             'packages/mcp-server/tests/*.ts',
             'packages/project-analyzer/tests/*.ts',
           ],
