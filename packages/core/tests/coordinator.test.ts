@@ -125,5 +125,30 @@ describe('@uiforge/core', () => {
     ]);
     expect(turn2.specification).toContain('## 17. Clarification Decisions & Missing Details');
     expect(turn2.specification).toContain('## 18. Requirement Decomposition & Traceability');
+
+    // End-to-end Phase 07.4 & 07.5 Specification Workflow with immutable snapshot lineage
+    const specRev1 = await coordinator.executeSpecificationWorkflow({
+      input: 'Build me a modern website for my clothing business.',
+    });
+    expect(specRev1.task.status).toBe('COMPLETED');
+    expect(specRev1.validation.valid).toBe(true);
+    expect(specRev1.productSpecification.userPersonas.status).toBe('UNRESOLVED');
+    expect(specRev1.productSpecificationMarkdown).toContain('## 1. ProductContext');
+    expect(specRev1.productSpecificationMarkdown).toContain('## 12. OpenQuestions');
+
+    const specQCat = specRev1.requirements.requirements.clarificationQuestions.find(
+      (q) => q.affectedRequirements[0] === 'productCategory',
+    )!;
+    const specRev2 = await coordinator.executeSpecificationWorkflow({
+      input: 'Clarification.',
+      previousResult: specRev1.requirements,
+      previousSnapshot: specRev1.snapshot,
+      clarificationAnswers: [
+        { questionId: specQCat.id, answer: 'Catalog/showcase only, no checkout.' },
+      ],
+    });
+    expect(specRev2.snapshot.revision).toBe(2);
+    expect(specRev2.snapshot.parentSnapshotHash).toBe(specRev1.snapshot.contentHash);
+    expect(specRev2.validation.valid).toBe(true);
   });
 });
