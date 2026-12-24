@@ -8,7 +8,7 @@ import {
   type ScanCoverage,
   type SkippedFile,
 } from '@uiforge/contracts';
-import type { SecurityBoundaryManager } from './security.js';
+import { FONT_ASSET_EXTENSIONS, type SecurityBoundaryManager } from './security.js';
 
 export interface DiscoveredFiles {
   allSourceFiles: string[]; // Relative paths to canonical root
@@ -16,11 +16,16 @@ export interface DiscoveredFiles {
   componentCandidateFiles: string[];
   styleFiles: string[];
   configFiles: string[];
+  tokenCandidateFiles: string[];
+  htmlFiles: string[];
+  fontAssetFiles: string[];
   coverage: ScanCoverage;
   limitsHit: string[];
 }
 
 export interface DependencyAnalysis {
+  packageName?: string;
+  nodeEngineConstraint?: string;
   direct: Record<string, string>;
   devDependencies: Record<string, string>;
   scripts: Record<string, string>;
@@ -32,6 +37,76 @@ export interface DependencyAnalysis {
   warnings: string[];
 }
 
+const KNOWN_CONFIG_FILES = new Set([
+  'next.config.js',
+  'next.config.mjs',
+  'next.config.ts',
+  'next.config.cjs',
+  'vite.config.js',
+  'vite.config.ts',
+  'vite.config.mjs',
+  'vite.config.cjs',
+  'vue.config.js',
+  'vue.config.cjs',
+  'vue.config.mjs',
+  'nuxt.config.ts',
+  'nuxt.config.js',
+  'svelte.config.js',
+  'svelte.config.ts',
+  'svelte.config.mjs',
+  'tailwind.config.js',
+  'tailwind.config.ts',
+  'tailwind.config.mjs',
+  'tailwind.config.cjs',
+  'tsconfig.json',
+  'jsconfig.json',
+  'components.json',
+  'deno.json',
+  'deno.jsonc',
+]);
+
+function isCandidateTokenFile(relPath: string, fileName: string): boolean {
+  const lowerName = fileName.toLowerCase();
+  if (!lowerName.endsWith('.json')) return false;
+  if (lowerName === 'package.json' || lowerName === 'package-lock.json') return false;
+  if (lowerName === 'tsconfig.json' || lowerName === 'jsconfig.json') return false;
+  if (lowerName === 'components.json' || lowerName === 'turbo.json' || lowerName === 'lerna.json') {
+    return false;
+  }
+
+  const lowerRel = relPath.toLowerCase();
+  return (
+    lowerName === 'tokens.json' ||
+    lowerName === 'design-tokens.json' ||
+    lowerName === 'theme.json' ||
+    lowerName.endsWith('.tokens.json') ||
+    lowerName.endsWith('.token.json') ||
+    /(?:^|\/)(?:tokens|design-tokens)\//.test(lowerRel)
+  );
+}
+
+function buildSafeGitEnv(): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    GIT_OPTIONAL_LOCKS: '0',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_ASKPASS: '',
+    GCM_INTERACTIVE: 'never',
+  };
+}
+
+const SAFE_GIT_FLAGS = [
+  '-c',
+  'core.fsmonitor=false',
+  '-c',
+  'core.hooksPath=/dev/null',
+  '-c',
+  'core.pager=cat',
+  '-c',
+  'diff.external=',
+];
+
 export class WorkspaceManager {
   private readonly rootPath: string;
   private readonly security: SecurityBoundaryManager;
@@ -42,9 +117,23 @@ export class WorkspaceManager {
   }
 
   /**
-   * Discovers package manager and lockfile presence.
+   * Resolves the effective root directory for app-scoped metadata (validated against traversal).
    */
-  public detectPackageManager(): PackageManagerMetadata {
+  public resolveAppRoot(targetApplication?: string): { appRoot: string; normalizedApp?: string } {
+    if (!targetApplication) {
+      return { appRoot: this.rootPath };
+    }
+    const validated = this.security.validateApplicationPath(targetApplication);
+    return {
+      appRoot: validated.realPath,
+      normalizedApp: validated.relativePath,
+    };
+  }
+
+  /**
+   * Discovers package manager and lockfile presence (checking app root first, then workspace root).
+   */
+  public detectPackageManager(appRoot?: string): PackageManagerMetadata {
     const lockfiles = [
       { name: 'pnpm', file: 'pnpm-lock.yaml' },
       { name: 'npm', file: 'package-lock.json' },
@@ -53,14 +142,24 @@ export class WorkspaceManager {
       { name: 'bun', file: 'bun.lock' },
     ] as const;
 
-    for (const lock of lockfiles) {
-      const lockPath = path.join(this.rootPath, lock.file);
-      if (fs.existsSync(lockPath)) {
-        return {
-          name: lock.name,
-          lockfilePresent: true,
-          lockfilePath: lock.file,
-        };
+    const searchRoots =
+      appRoot && appRoot !== this.rootPath ? [appRoot, this.rootPath] : [this.rootPath];
+
+    for (const dir of searchRoots) {
+      for (const lock of lockfiles) {
+        const lockPath = path.join(dir, lock.file);
+        try {
+          const lstat = fs.lstatSync(lockPath);
+          if (lstat.isFile() && !lstat.isSymbolicLink() && this.security.isWithinRoot(lockPath)) {
+            return {
+              name: lock.name,
+              lockfilePresent: true,
+              lockfilePath: this.security.toRelativePath(lockPath),
+            };
+          }
+        } catch {
+          // Not present or inaccessible
+        }
       }
     }
 
@@ -71,9 +170,13 @@ export class WorkspaceManager {
   }
 
   /**
-   * Discovers workspace / monorepo structure.
+   * Discovers workspace / monorepo structure using safe file reads.
    */
   public detectWorkspace(targetApplication?: string): WorkspaceMetadata {
+    const normalizedTarget = targetApplication
+      ? this.security.validateApplicationPath(targetApplication).relativePath
+      : undefined;
+
     const pnpmWorkspace = path.join(this.rootPath, 'pnpm-workspace.yaml');
     const turboConfig = path.join(this.rootPath, 'turbo.json');
     const lernaConfig = path.join(this.rootPath, 'lerna.json');
@@ -83,47 +186,49 @@ export class WorkspaceManager {
     let type: WorkspaceMetadata['type'] = 'none';
     const applications: string[] = [];
 
-    if (fs.existsSync(pnpmWorkspace)) {
+    if (this.security.safePathExists(pnpmWorkspace, 'file')) {
       isMonorepo = true;
       type = 'pnpm-workspace';
-    } else if (fs.existsSync(turboConfig)) {
+    } else if (this.security.safePathExists(turboConfig, 'file')) {
       isMonorepo = true;
       type = 'turborepo';
-    } else if (fs.existsSync(lernaConfig)) {
+    } else if (this.security.safePathExists(lernaConfig, 'file')) {
       isMonorepo = true;
       type = 'lerna';
     }
 
-    if (fs.existsSync(pkgJsonPath)) {
+    const pkgRead = this.security.safeReadFileDetailed(pkgJsonPath);
+    if (pkgRead.ok) {
       try {
-        const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'));
-        if (pkg.workspaces) {
+        const pkg = JSON.parse(pkgRead.content) as Record<string, unknown>;
+        if (pkg['workspaces']) {
           isMonorepo = true;
           if (type === 'none') {
-            type = Array.isArray(pkg.workspaces) ? 'npm-workspaces' : 'yarn-workspaces';
+            type = Array.isArray(pkg['workspaces']) ? 'npm-workspaces' : 'yarn-workspaces';
           }
         }
       } catch {
-        // Ignore parse error
+        // Malformed package.json warning emitted by analyzeDependencies
       }
     }
 
-    // Discover apps if monorepo
     if (isMonorepo) {
       const appDirs = ['apps', 'packages', 'projects'];
       for (const d of appDirs) {
         const fullDir = path.join(this.rootPath, d);
-        if (fs.existsSync(fullDir) && fs.statSync(fullDir).isDirectory()) {
-          try {
-            const entries = fs.readdirSync(fullDir, { withFileTypes: true });
-            for (const entry of entries) {
-              if (entry.isDirectory() && !entry.name.startsWith('.')) {
+        if (!this.security.safePathExists(fullDir, 'dir')) continue;
+        try {
+          const entries = fs.readdirSync(fullDir, { withFileTypes: true });
+          for (const entry of entries) {
+            if (entry.isDirectory() && !entry.name.startsWith('.')) {
+              const check = this.security.checkEntry(fullDir, entry.name, true);
+              if (check.allowed) {
                 applications.push(`${d}/${entry.name}`);
               }
             }
-          } catch {
-            // Ignore readdir error
           }
+        } catch {
+          // Ignore unreadable directory
         }
       }
     }
@@ -134,37 +239,51 @@ export class WorkspaceManager {
       rootPath: '.',
       packagesCount: applications.length > 0 ? applications.length : 1,
       applications: applications.length > 0 ? applications.sort() : undefined,
-      targetApplication,
+      targetApplication: normalizedTarget,
     };
   }
 
   /**
-   * Parses package.json and extracts dependencies, scripts, and tooling classifications.
+   * Parses package.json from the selected application root (or workspace root) via safe bounded reads.
    */
-  public analyzeDependencies(): DependencyAnalysis {
-    const pkgJsonPath = path.join(this.rootPath, 'package.json');
+  public analyzeDependencies(appRoot: string = this.rootPath): DependencyAnalysis {
+    const pkgJsonPath = path.join(appRoot, 'package.json');
+    const relPkgPath = this.security.toRelativePath(pkgJsonPath);
     const warnings: string[] = [];
+    let packageName: string | undefined;
+    let nodeEngineConstraint: string | undefined;
     let direct: Record<string, string> = {};
     let devDependencies: Record<string, string> = {};
     let scripts: Record<string, string> = {};
 
-    if (fs.existsSync(pkgJsonPath)) {
+    const readResult = this.security.safeReadFileDetailed(pkgJsonPath);
+    if (readResult.ok) {
       try {
-        const raw = fs.readFileSync(pkgJsonPath, 'utf8');
-        const parsed = JSON.parse(raw);
-        direct = (parsed.dependencies as Record<string, string>) || {};
-        devDependencies = (parsed.devDependencies as Record<string, string>) || {};
-        scripts = (parsed.scripts as Record<string, string>) || {};
+        const parsed = JSON.parse(readResult.content) as Record<string, unknown>;
+        if (typeof parsed['name'] === 'string' && parsed['name'].trim().length > 0) {
+          packageName = parsed['name'].trim();
+        }
+        const engines = parsed['engines'];
+        if (engines && typeof engines === 'object' && !Array.isArray(engines)) {
+          const nodeEngine = (engines as Record<string, unknown>)['node'];
+          if (typeof nodeEngine === 'string') {
+            nodeEngineConstraint = nodeEngine;
+          }
+        }
+        direct = normalizeStringRecord(parsed['dependencies']);
+        devDependencies = normalizeStringRecord(parsed['devDependencies']);
+        scripts = normalizeStringRecord(parsed['scripts']);
       } catch (err) {
-        warnings.push(`Malformed package.json: ${(err as Error).message}`);
+        warnings.push(`Malformed ${relPkgPath}: ${(err as Error).message}`);
       }
+    } else if (readResult.reason === 'NOT_FOUND') {
+      warnings.push(`No package.json detected at ${relPkgPath}.`);
     } else {
-      warnings.push('No package.json detected at project root.');
+      warnings.push(`Skipped ${relPkgPath} (${readResult.reason}): ${readResult.detail}`);
     }
 
     const allDeps = { ...direct, ...devDependencies };
 
-    // Tooling classifiers
     const buildTools: string[] = [];
     const testFrameworks: string[] = [];
     const linters: string[] = [];
@@ -190,6 +309,8 @@ export class WorkspaceManager {
     if (allDeps['stylelint']) linters.push('stylelint');
 
     return {
+      packageName,
+      nodeEngineConstraint,
       direct,
       devDependencies,
       scripts,
@@ -203,51 +324,51 @@ export class WorkspaceManager {
   }
 
   /**
-   * Read-only Git state inspector.
-   * Invokes git with GIT_OPTIONAL_LOCKS=0 to guarantee zero index lock mutation.
+   * Read-only Git state inspector with non-mutating flags, isolated env, and timeouts.
    */
   public inspectGit(): GitIntelligence {
     const gitDir = path.join(this.rootPath, '.git');
-    if (!fs.existsSync(gitDir)) {
+    try {
+      const lstat = fs.lstatSync(gitDir);
+      if (lstat.isSymbolicLink() || (!lstat.isDirectory() && !lstat.isFile())) {
+        return { isGitRepository: false };
+      }
+    } catch {
       return { isGitRepository: false };
     }
 
+    const execOptions = {
+      cwd: this.rootPath,
+      encoding: 'utf8' as const,
+      env: buildSafeGitEnv(),
+      stdio: ['ignore', 'pipe', 'ignore'] as ['ignore', 'pipe', 'ignore'],
+      timeout: 5000,
+      maxBuffer: 1_048_576,
+    };
+
     try {
-      // 1. Get current branch (read-only)
       let currentBranch: string | undefined;
       try {
-        currentBranch = execFileSync('git', ['symbolic-ref', '--short', 'HEAD'], {
-          cwd: this.rootPath,
-          encoding: 'utf8',
-          env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
-          stdio: ['pipe', 'pipe', 'ignore'],
-        }).trim();
+        currentBranch = execFileSync(
+          'git',
+          [...SAFE_GIT_FLAGS, 'symbolic-ref', '--short', 'HEAD'],
+          execOptions,
+        ).trim();
       } catch {
-        // Detached HEAD fallback
-        try {
-          const headContent = fs.readFileSync(path.join(gitDir, 'HEAD'), 'utf8').trim();
-          if (headContent.startsWith('ref: refs/heads/')) {
-            currentBranch = headContent.replace('ref: refs/heads/', '');
-          }
-        } catch {
-          // Ignore
-        }
+        currentBranch = undefined;
       }
 
-      // 2. Get HEAD commit hash (read-only)
       let headCommit: string | undefined;
       try {
-        headCommit = execFileSync('git', ['rev-parse', 'HEAD'], {
-          cwd: this.rootPath,
-          encoding: 'utf8',
-          env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
-          stdio: ['pipe', 'pipe', 'ignore'],
-        }).trim();
+        headCommit = execFileSync(
+          'git',
+          [...SAFE_GIT_FLAGS, 'rev-parse', 'HEAD'],
+          execOptions,
+        ).trim();
       } catch {
-        // Ignore
+        headCommit = undefined;
       }
 
-      // 3. Inspect worktree dirty status without index locks
       let isWorktreeDirty = false;
       let modifiedFilesCount = 0;
       let untrackedFilesCount = 0;
@@ -255,29 +376,40 @@ export class WorkspaceManager {
       try {
         const statusOutput = execFileSync(
           'git',
-          ['status', '--porcelain=v1', '--untracked-files=all'],
-          {
-            cwd: this.rootPath,
-            encoding: 'utf8',
-            env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
-            stdio: ['pipe', 'pipe', 'ignore'],
-          },
+          [...SAFE_GIT_FLAGS, 'status', '--porcelain=v1', '-z', '--untracked-files=all'],
+          execOptions,
         );
 
-        if (statusOutput.trim().length > 0) {
-          isWorktreeDirty = true;
-          const lines = statusOutput.trim().split('\n');
-          for (const line of lines) {
-            const prefix = line.slice(0, 2);
+        if (statusOutput.length > 0) {
+          const entries = statusOutput.split('\0');
+          let i = 0;
+          while (i < entries.length) {
+            const entry = entries[i];
+            if (!entry || entry.length < 3) {
+              i++;
+              continue;
+            }
+            isWorktreeDirty = true;
+            const prefix = entry.slice(0, 2);
             if (prefix === '??') {
               untrackedFilesCount++;
             } else {
               modifiedFilesCount++;
+              // Rename/copy entries are followed by an extra NUL-separated path field
+              if (prefix[0] === 'R' || prefix[0] === 'C') {
+                i++;
+              }
             }
+            i++;
           }
         }
       } catch {
-        // Fallback: assume clean if git status fails
+        // Git status failed (e.g. git missing or timeout); report repository without claiming clean
+        return {
+          isGitRepository: true,
+          currentBranch,
+          headCommit,
+        };
       }
 
       return {
@@ -294,7 +426,8 @@ export class WorkspaceManager {
   }
 
   /**
-   * Safe, resource-bounded directory crawler.
+   * Safe, resource-bounded directory crawler respecting depth, file count, timeout,
+   * cancellation, ignore rules, sensitive files, symlinks, and monorepo isolation.
    */
   public crawlFiles(targetApplication?: string): DiscoveredFiles {
     const allSourceFiles: string[] = [];
@@ -302,58 +435,32 @@ export class WorkspaceManager {
     const componentCandidateFiles: string[] = [];
     const styleFiles: string[] = [];
     const configFiles: string[] = [];
+    const tokenCandidateFiles: string[] = [];
+    const htmlFiles: string[] = [];
+    const fontAssetFiles: string[] = [];
     const skippedFiles: SkippedFile[] = [];
-    const limitsHit: string[] = [];
+    const limitsHitSet = new Set<string>();
 
     let totalFilesFound = 0;
     let totalFilesScanned = 0;
     let totalDirectoriesScanned = 0;
 
-    const startTime = Date.now();
-    const startDir = targetApplication
-      ? path.join(this.rootPath, targetApplication)
-      : this.rootPath;
-
-    if (!fs.existsSync(startDir)) {
-      return {
-        allSourceFiles,
-        routeCandidateFiles,
-        componentCandidateFiles,
-        styleFiles,
-        configFiles,
-        coverage: {
-          totalFilesFound: 0,
-          totalFilesScanned: 0,
-          totalDirectoriesScanned: 0,
-          skippedFiles,
-          limitsHit: ['TARGET_APP_NOT_FOUND'],
-        },
-        limitsHit: ['TARGET_APP_NOT_FOUND'],
-      };
-    }
+    const { appRoot: startDir } = this.resolveAppRoot(targetApplication);
 
     const traverse = (currentDir: string, currentDepth: number): void => {
-      // Check depth limit
+      const limitState = this.security.checkLimitState();
+      if (limitState) {
+        limitsHitSet.add(limitState);
+        return;
+      }
+
       if (currentDepth > this.security.maxDepth) {
-        if (!limitsHit.includes('MAX_DEPTH_EXCEEDED')) {
-          limitsHit.push('MAX_DEPTH_EXCEEDED');
-        }
+        limitsHitSet.add('MAX_DEPTH_EXCEEDED');
         return;
       }
 
-      // Check timeout limit
-      if (Date.now() - startTime > this.security.scanTimeoutMs) {
-        if (!limitsHit.includes('SCAN_TIMEOUT_EXCEEDED')) {
-          limitsHit.push('SCAN_TIMEOUT_EXCEEDED');
-        }
-        return;
-      }
-
-      // Check file count limit
       if (totalFilesScanned >= this.security.maxFiles) {
-        if (!limitsHit.includes('MAX_FILES_EXCEEDED')) {
-          limitsHit.push('MAX_FILES_EXCEEDED');
-        }
+        limitsHitSet.add('MAX_FILES_EXCEEDED');
         return;
       }
 
@@ -364,14 +471,13 @@ export class WorkspaceManager {
       } catch (err) {
         const code = (err as NodeJS.ErrnoException).code;
         skippedFiles.push({
-          filePath: path.relative(this.rootPath, currentDir) || '.',
+          filePath: this.security.toRelativePath(currentDir),
           reason: 'PERMISSION_DENIED',
-          detail: `Directory readdir error: ${code}`,
+          detail: `Directory readdir error: ${code ?? 'UNKNOWN'}`,
         });
         return;
       }
 
-      // Register real directory path to prevent symlink loops
       try {
         const real = fs.realpathSync(currentDir);
         this.security.registerDirectory(real);
@@ -379,22 +485,49 @@ export class WorkspaceManager {
         // Ignore realpath error on restricted dir
       }
 
-      // Sort entries deterministically for reproducible ordering
       entries.sort((a, b) => a.name.localeCompare(b.name));
 
       for (const entry of entries) {
+        const iterLimit = this.security.checkLimitState();
+        if (iterLimit) {
+          limitsHitSet.add(iterLimit);
+          break;
+        }
+
         if (totalFilesScanned >= this.security.maxFiles) {
-          if (!limitsHit.includes('MAX_FILES_EXCEEDED')) {
-            limitsHit.push('MAX_FILES_EXCEEDED');
-          }
+          limitsHitSet.add('MAX_FILES_EXCEEDED');
           break;
         }
 
         const isDir = entry.isDirectory();
+        const isSymlink = entry.isSymbolicLink();
+        const fullPath = path.join(currentDir, entry.name);
+        const relPath = this.security.toRelativePath(fullPath);
+        const ext = path.extname(entry.name).toLowerCase();
+
+        // Check security boundaries (also catches symlinks, loops, escapes, sensitive aliases)
         const check = this.security.checkEntry(currentDir, entry.name, isDir);
-        const relPath = path
-          .relative(this.rootPath, path.join(currentDir, entry.name))
-          .replace(/\\/g, '/');
+
+        // Record local font asset filenames without reading binary file contents
+        if (
+          !isDir &&
+          !isSymlink &&
+          entry.isFile() &&
+          FONT_ASSET_EXTENSIONS.has(ext) &&
+          !this.security.ignoreMatcher.isIgnored(fullPath, false) &&
+          !(
+            this.security.customExclusions.length > 0 &&
+            this.security.customExclusionMatcher.isIgnored(fullPath, false)
+          )
+        ) {
+          fontAssetFiles.push(relPath);
+          skippedFiles.push({
+            filePath: relPath,
+            reason: 'BINARY_FILE',
+            detail: `Font asset filename recorded without reading binary contents (${ext})`,
+          });
+          continue;
+        }
 
         if (!check.allowed) {
           skippedFiles.push({
@@ -405,33 +538,59 @@ export class WorkspaceManager {
           continue;
         }
 
-        const fullPath = path.join(currentDir, entry.name);
+        if (isSymlink) {
+          skippedFiles.push({
+            filePath: relPath,
+            reason: 'SYMLINK_SKIPPED',
+            detail: `Symbolic link skipped by default security policy: ${entry.name}`,
+          });
+          continue;
+        }
 
         if (isDir) {
           traverse(fullPath, currentDepth + 1);
         } else if (entry.isFile()) {
           totalFilesFound++;
+
+          // Check file size via lstat before classifying as scanned
+          try {
+            const stat = fs.lstatSync(fullPath);
+            if (stat.size > this.security.maxFileSize) {
+              limitsHitSet.add('MAX_FILE_SIZE_EXCEEDED');
+              skippedFiles.push({
+                filePath: relPath,
+                reason: 'EXCEEDS_FILE_SIZE',
+                detail: `File exceeds maxFileSize (${this.security.maxFileSize} bytes)`,
+              });
+              continue;
+            }
+          } catch {
+            skippedFiles.push({
+              filePath: relPath,
+              reason: 'NOT_FOUND',
+              detail: 'File disappeared during scan',
+            });
+            continue;
+          }
+
           totalFilesScanned++;
 
-          const ext = path.extname(entry.name).toLowerCase();
-
-          // Source files
           if (['.tsx', '.ts', '.jsx', '.js', '.mjs', '.cjs'].includes(ext)) {
             allSourceFiles.push(relPath);
 
-            // Route candidate classification
             if (
               relPath.includes('/app/') ||
               relPath.startsWith('app/') ||
               relPath.includes('/pages/') ||
               relPath.startsWith('pages/') ||
               relPath.includes('/routes/') ||
-              relPath.startsWith('routes/')
+              relPath.startsWith('routes/') ||
+              relPath.includes('/views/') ||
+              relPath.startsWith('views/')
             ) {
               routeCandidateFiles.push(relPath);
             }
 
-            // Component candidate classification
             if (
               ['.tsx', '.jsx'].includes(ext) &&
               !/\.(test|spec)\.[tj]sx?$/.test(entry.name) &&
@@ -442,25 +601,27 @@ export class WorkspaceManager {
           } else if (['.vue', '.svelte'].includes(ext)) {
             allSourceFiles.push(relPath);
             componentCandidateFiles.push(relPath);
+            if (
+              relPath.includes('/routes/') ||
+              relPath.startsWith('routes/') ||
+              relPath.includes('/pages/') ||
+              relPath.startsWith('pages/') ||
+              relPath.includes('/views/') ||
+              relPath.startsWith('views/')
+            ) {
+              routeCandidateFiles.push(relPath);
+            }
           } else if (['.css', '.scss', '.sass', '.less'].includes(ext)) {
             styleFiles.push(relPath);
-          } else if (
-            [
-              'next.config.js',
-              'next.config.mjs',
-              'next.config.ts',
-              'vite.config.js',
-              'vite.config.ts',
-              'vite.config.mjs',
-              'tailwind.config.js',
-              'tailwind.config.ts',
-              'tailwind.config.mjs',
-              'tsconfig.json',
-              'jsconfig.json',
-              'components.json',
-            ].includes(entry.name)
-          ) {
+          } else if (ext === '.html' || ext === '.htm') {
+            htmlFiles.push(relPath);
+          }
+
+          if (KNOWN_CONFIG_FILES.has(entry.name)) {
             configFiles.push(relPath);
+          }
+          if (isCandidateTokenFile(relPath, entry.name)) {
+            tokenCandidateFiles.push(relPath);
           }
         }
       }
@@ -468,20 +629,43 @@ export class WorkspaceManager {
 
     traverse(startDir, 0);
 
+    for (const limit of this.security.limitsHit) {
+      limitsHitSet.add(limit);
+    }
+
+    const limitsHit = Array.from(limitsHitSet).sort();
+
     return {
       allSourceFiles: allSourceFiles.sort(),
       routeCandidateFiles: routeCandidateFiles.sort(),
       componentCandidateFiles: componentCandidateFiles.sort(),
       styleFiles: styleFiles.sort(),
       configFiles: configFiles.sort(),
+      tokenCandidateFiles: tokenCandidateFiles.sort(),
+      htmlFiles: htmlFiles.sort(),
+      fontAssetFiles: fontAssetFiles.sort(),
       coverage: {
         totalFilesFound,
         totalFilesScanned,
         totalDirectoriesScanned,
+        totalBytesRead: this.security.getTotalBytesRead(),
         skippedFiles: skippedFiles.sort((a, b) => a.filePath.localeCompare(b.filePath)),
-        limitsHit: limitsHit.sort(),
+        limitsHit,
       },
       limitsHit,
     };
   }
+}
+
+function normalizeStringRecord(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return {};
+  }
+  const result: Record<string, string> = {};
+  for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof val === 'string') {
+      result[key] = val;
+    }
+  }
+  return result;
 }
