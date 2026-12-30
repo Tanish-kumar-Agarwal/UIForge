@@ -43,6 +43,9 @@ import {
   DirectionSelectionResultSchema,
   HardConstraintCheckSchema,
   DesignDecisionRecordSchema,
+  DesignTokenArchitectureSchema,
+  TokenDefinitionSchema,
+  TokenValueSchema,
   UIForgeError,
   ErrorCode,
   ErrorCategory,
@@ -1842,6 +1845,214 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
           unverifiedMandatoryRules: [''],
         },
       }),
+    ).toThrow();
+  });
+
+  it('38: validates DesignTokenArchitecture contract strictly with zero z.any() and rejects malformed payloads', () => {
+    const validArch = {
+      architectureId: 'DTA-ABCDEF123456',
+      architectureHash: sha256,
+      engineVersion: '0.1.0',
+      readinessStatus: 'IMPLEMENTATION_READY' as const,
+      isConcretePalette: false as const,
+      seedNote: 'Representative structural token architecture seed for Contract 38 testing.',
+      provenance: {
+        decisionId: 'DDR-ABCDEF123456',
+        decisionHash: sha256,
+        specificationRevision: 1,
+        specificationHash: sha256,
+        contextHash: sha256,
+        selectedDirectionIds: ['VDIR-SWISS' as const],
+        brownfieldDetected: false,
+        brownfieldPreservationRequired: false,
+        brownfieldInventoryComplete: true,
+      },
+      decisionGate: {
+        eligible: true,
+        readinessStatus: 'IMPLEMENTATION_READY' as const,
+        integrityValid: true,
+        outcome: 'SELECTED' as const,
+        blockingReasons: [],
+        warnings: [],
+        prohibitedThemeModes: [],
+        zeroMotionEnforced: false,
+        brownfieldPreservationRequired: false,
+      },
+      governance: {
+        maxTokensPerComponent: 24,
+        maxComponentToSemanticRatio: 3,
+        namingConvention: 'dot-separated lowercase kebab-case segments',
+        tierDependencyPolicy: 'primitive -> semantic -> component',
+      },
+      categories: {
+        primitive: [
+          {
+            id: 'TOK-PRI-COLOR-NEUTRAL-0',
+            path: 'primitive.color.neutral.0',
+            tier: 'primitive' as const,
+            category: 'primitive' as const,
+            $type: 'color' as const,
+            $value: '#ffffff',
+            $description: 'Pure white neutral primitive.',
+            origin: 'ARCHITECTURE_SEED' as const,
+            evidenceIds: ['EVID-TOK-001'],
+          },
+        ],
+        semantic: [
+          {
+            id: 'TOK-SEM-SURFACE-CARD',
+            path: 'semantic.surface.card',
+            tier: 'semantic' as const,
+            category: 'semantic' as const,
+            $type: 'color' as const,
+            $value: '{primitive.color.neutral.0}',
+            $description: 'Card surface role.',
+            origin: 'ARCHITECTURE_SEED' as const,
+            evidenceIds: ['EVID-TOK-001'],
+            semanticRole: 'surface' as const,
+          },
+        ],
+        component: [
+          {
+            id: 'TOK-CMP-CARD-DEFAULT-SURFACE',
+            path: 'component.card.default.surface',
+            tier: 'component' as const,
+            category: 'component' as const,
+            $type: 'color' as const,
+            $value: '{semantic.surface.card}',
+            $description: 'Card default surface.',
+            origin: 'ARCHITECTURE_SEED' as const,
+            evidenceIds: ['EVID-TOK-001'],
+            componentMeta: {
+              component: 'card',
+              anatomy: 'container',
+              variant: 'default',
+              state: 'default' as const,
+            },
+          },
+        ],
+        themes: [
+          {
+            themeId: 'light',
+            label: 'Light',
+            mode: 'light' as const,
+            polarity: 'light' as const,
+            isBase: true,
+            description: 'Default light polarity.',
+            overrides: {},
+          },
+        ],
+        responsive: {
+          breakpoints: [
+            {
+              name: 'content-split',
+              minWidth: '40rem',
+              rationale: 'Transitions single-column content to balanced two-column flow.',
+              contentDriven: true,
+            },
+          ],
+          containers: [],
+          fluidScales: [],
+          densityModes: [
+            {
+              mode: 'default' as const,
+              touchTargetMin: '44px',
+              description: 'Balanced default touch target.',
+              overrides: {},
+            },
+          ],
+          adaptations: [],
+        },
+        motion: {
+          zeroMotionEnforced: false,
+          durations: [
+            {
+              id: 'TOK-MOT-DURATION-INSTANT',
+              path: 'motion.duration.instant',
+              tier: 'primitive' as const,
+              category: 'motion' as const,
+              $type: 'duration' as const,
+              $value: '0ms',
+              $description: 'Instant state change.',
+              origin: 'ARCHITECTURE_SEED' as const,
+              evidenceIds: [],
+            },
+          ],
+          easings: [
+            {
+              id: 'TOK-MOT-EASING-ENTER',
+              path: 'motion.easing.enter',
+              tier: 'primitive' as const,
+              category: 'motion' as const,
+              $type: 'cubicBezier' as const,
+              $value: [0, 0, 0.2, 1] as [number, number, number, number],
+              $description: 'Decelerating entrance curve.',
+              origin: 'ARCHITECTURE_SEED' as const,
+              evidenceIds: ['EVID-SYS-006'],
+            },
+          ],
+          transitions: [],
+          reducedMotionProfile: {
+            mode: 'zero-motion' as const,
+            durationCapMs: 0,
+            allowedProperties: [],
+            overrides: {},
+            note: 'Zero motion reduced profile.',
+          },
+          performancePolicy: {
+            forbiddenAnimatedProperties: ['width', 'height'],
+            preferCompositorOnly: true,
+          },
+        },
+      },
+      contrastPairs: [],
+      brownfieldMappings: [],
+      validation: {
+        valid: true,
+        errorCount: 0,
+        warningCount: 0,
+        infoCount: 0,
+        issues: [],
+        resolvedCount: 5,
+        contrastEvaluations: [],
+        categoryCounts: {
+          primitive: 1,
+          semantic: 1,
+          component: 1,
+          theme: 1,
+          responsive: 2,
+          motion: 2,
+        },
+      },
+      compatibility: {
+        dtcgSpecVersion: '2025.10-community-group-report' as const,
+        dtcgStatusNote: 'Community Group report, not a formal W3C Recommendation.',
+        contractTokenSchemaLimitation:
+          'Legacy Contract 3 omits array values for cubicBezier/fontFamily.',
+        deferredCapabilities: ['Style Dictionary compilation'],
+      },
+      limitations: ['Representative architecture seed only.'],
+    };
+
+    const parsed = DesignTokenArchitectureSchema.parse(validArch);
+    expect(parsed.$schema).toBe('https://schemas.uiforge.dev/v1/design-token-architecture.json');
+    expect(parsed.isConcretePalette).toBe(false);
+    expect(TokenValueSchema.parse([0, 0, 0.2, 1])).toEqual([0, 0, 0.2, 1]);
+    expect(TokenValueSchema.parse(['Inter', 'sans-serif'])).toEqual(['Inter', 'sans-serif']);
+
+    // Negative: reject concrete palette misrepresentation, unknown key, leading $, invalid ID
+    expect(() =>
+      DesignTokenArchitectureSchema.parse({ ...validArch, isConcretePalette: true }),
+    ).toThrow();
+    expect(() => DesignTokenArchitectureSchema.parse({ ...validArch, extraKey: true })).toThrow();
+    expect(() =>
+      TokenDefinitionSchema.parse({
+        ...validArch.categories.primitive[0],
+        path: '$reserved.color',
+      }),
+    ).toThrow();
+    expect(() =>
+      DesignTokenArchitectureSchema.parse({ ...validArch, architectureId: 'BAD-ID' }),
     ).toThrow();
   });
 
