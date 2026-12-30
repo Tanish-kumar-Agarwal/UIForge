@@ -16,3 +16,4 @@ export * from './spec-validator.js';
 export * from './reporter.js';
 export * from './engine.js';
 export * from './visual-directions/index.js';
+export * from './design-context/index.js';

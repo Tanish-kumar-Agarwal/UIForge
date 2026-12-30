@@ -6,6 +6,7 @@ import {
   RequirementIntelligenceResultSchema,
   UIForgeError,
   type DesignBrief,
+  type DesignContext,
   type ProductSpecification,
   type ProductSpecificationSnapshot,
   type ProjectAnalysisResult,
@@ -36,6 +37,8 @@ import {
   validateProductSpecification,
   type ValidateSpecificationOptions,
 } from './spec-validator.js';
+import { analyzeDesignContext, renderDesignContextMarkdown } from './design-context/index.js';
+import type { AnalyzeDesignContextOptions } from './design-context/shared.js';
 import {
   StructuredRequirementInputSchema,
   type AnalyzeRequirementsOptions,
@@ -312,6 +315,24 @@ export class RequirementIntelligenceEngine {
    */
   public verifySpecificationSnapshot(snapshot: unknown): { valid: boolean; reason?: string } {
     return verifySnapshotIntegrity(snapshot);
+  }
+
+  /**
+   * Evaluates all nine Phase 08.2 Design Context Intelligence dimensions against a validated
+   * Contract 31 ProductSpecification and optional Phase 06 ProjectAnalysisResult.
+   */
+  public analyzeDesignContext(
+    spec: ProductSpecification,
+    options?: AnalyzeDesignContextOptions,
+  ): DesignContext {
+    return analyzeDesignContext(spec, options);
+  }
+
+  /**
+   * Renders a readable Markdown summary matching a validated Contract 33 DesignContext.
+   */
+  public renderDesignContextMarkdown(context: DesignContext): string {
+    return renderDesignContextMarkdown(context);
   }
 
   /**
