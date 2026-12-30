@@ -43,10 +43,19 @@ function scoreCriterion(params: {
   candidate: GeneratedVisualDirectionCandidate;
   context: DesignContext;
   referenceReport?: ReferenceIntelligenceReport;
+  brandMandateStatus?: 'VERIFIED' | 'VIOLATED' | 'UNVERIFIED';
   weight: number;
   otherCandidates: ReadonlyArray<GeneratedVisualDirectionCandidate>;
 }): CriterionScore {
-  const { criterion, candidate, context, referenceReport, weight, otherCandidates } = params;
+  const {
+    criterion,
+    candidate,
+    context,
+    referenceReport,
+    brandMandateStatus,
+    weight,
+    otherCandidates,
+  } = params;
   const d = context.dimensions;
   const dims = candidate.dimensions;
   const missing: string[] = [];
@@ -64,23 +73,31 @@ function scoreCriterion(params: {
         'Neutral 5.0 baseline because brand identity is UNKNOWN; refusing to fabricate brand alignment.';
     } else {
       const attrs = d.brandIdentity.personalityAttributes.join(' ').toLowerCase();
-      const hits = attrs.includes(
-        candidate.primaryDirectionId.slice(5).toLowerCase().split('-')[0]!,
-      )
-        ? 1
-        : 0;
+      const stem = candidate.primaryDirectionId.slice(5).toLowerCase().split('-')[0]!;
+      const genericStems = new Set(['data', 'consumer', 'business', 'product', 'system']);
+      const fullSlug = candidate.primaryDirectionId.slice(5).toLowerCase().replaceAll('-', ' ');
+      const hits =
+        attrs.includes(fullSlug) || (!genericStems.has(stem) && attrs.includes(stem)) ? 1 : 0;
       const conflictPenalty =
         candidate.strategies.risksAndTradeOffs.brandConflicts.length > 0 ? 1.5 : 0;
-      const refBoost =
-        referenceReport &&
-        referenceReport.mandatoryBrandRules.length > 0 &&
-        candidate.strategies.colorStrategy.brandAlignment.length > 0
-          ? 0.5
-          : 0;
+      // Award evidence-backed refBoost ONLY when mandatory brand rules were actually
+      // checked and VERIFIED compliant (never unconditionally or when UNVERIFIED).
+      const hasVerifiedBrandRules =
+        Boolean(referenceReport && referenceReport.mandatoryBrandRules.length > 0) &&
+        brandMandateStatus === 'VERIFIED';
+      const refBoost = hasVerifiedBrandRules ? 0.4 : 0;
       score = clamp10(7.0 + hits * 1.5 + refBoost - conflictPenalty);
       confidence =
-        candidate.strategies.risksAndTradeOffs.brandConflicts.length > 0 ? 'MEDIUM' : 'HIGH';
-      rationale = `Evaluated against stated brand traits [${d.brandIdentity.personalityAttributes.join(', ') || 'restrictions only'}], ${candidate.strategies.risksAndTradeOffs.brandConflicts.length} brand conflict(s), and ${referenceReport?.mandatoryBrandRules.length ?? 0} approved brand rule(s).`;
+        candidate.strategies.risksAndTradeOffs.brandConflicts.length > 0 ||
+        brandMandateStatus === 'UNVERIFIED'
+          ? 'MEDIUM'
+          : 'HIGH';
+      if (brandMandateStatus === 'UNVERIFIED') {
+        missing.push(
+          'One or more mandatory approved brand guideline rules could not be verified statically.',
+        );
+      }
+      rationale = `Evaluated against stated brand traits [${d.brandIdentity.personalityAttributes.join(', ') || 'restrictions only'}], ${candidate.strategies.risksAndTradeOffs.brandConflicts.length} brand conflict(s), and ${referenceReport?.mandatoryBrandRules.length ?? 0} approved brand rule(s) (verificationStatus=${brandMandateStatus ?? 'VERIFIED'}).`;
       refs.push('DCX:brandIdentity');
     }
   } else if (criterion === 'audienceFit') {
@@ -185,25 +202,53 @@ function scoreCriterion(params: {
     rationale = `Evaluates '${dims.contentScannabilityFocus}' focus, ${candidate.strategies.componentStrategy.requiredStates.length} required interaction state(s), and motion restraint against '${d.interactionComplexity.tier}' complexity.`;
     refs.push('DCX:interactionComplexity', 'EVID-HCI-002');
   } else if (criterion === 'distinctiveness') {
-    const isExpressive =
-      candidate.approach === 'HYBRID_DIRECTION' ||
+    // Context-sensitive distinctiveness without blanket bias toward rigid OR expressive styles:
+    // reward alignment between visual character and product intent plus sibling separation.
+    const isHighStakes =
+      ['healthcare', 'fintech', 'administration'].includes(d.industry.primaryIndustry) ||
+      d.industry.secondaryIndustries.some((s) =>
+        ['healthcare', 'fintech', 'administration'].includes(s),
+      );
+    const prefersExpressive =
+      ['portfolio', 'editorial', 'education', 'community'].includes(d.industry.primaryIndustry) ||
+      /\b(?:bold|expressive|playful|avant[- ]garde|experimental|distinctive|vibrant|luxury|bespoke)\b/i.test(
+        d.brandIdentity.personalityAttributes.join(' '),
+      );
+    const hasExpressiveAxes =
       dims.typographicContrast >= 4 ||
-      dims.structuralRigidity >= 4;
+      dims.colorChroma >= 4 ||
+      dims.ornamentation >= 4 ||
+      dims.motionExpressiveness >= 4;
+    const hasRestrainedAxes =
+      dims.colorChroma <= 2 && dims.ornamentation <= 2 && dims.motionExpressiveness <= 2;
+    const isBalancedHybrid = candidate.approach === 'HYBRID_DIRECTION';
+    const contextFitBonus =
+      isHighStakes && dims.motionExpressiveness >= 4
+        ? -0.6
+        : isBalancedHybrid
+          ? 0.6
+          : prefersExpressive && hasExpressiveAxes
+            ? 0.6
+            : !prefersExpressive && hasRestrainedAxes
+              ? 0.5
+              : 0.25;
     let separationBonus = 0;
     if (otherCandidates.length > 0) {
       // Measure average separation across key structural axes (not aesthetic quality)
       const diffs = otherCandidates.map((o) => {
         const d1 = Math.abs(dims.informationDensity - o.dimensions.informationDensity);
         const d2 = Math.abs(dims.whitespaceRatio - o.dimensions.whitespaceRatio);
-        const d3 = Math.abs(dims.motionExpressiveness - o.dimensions.motionExpressiveness);
-        const d4 = dims.contentScannabilityFocus !== o.dimensions.contentScannabilityFocus ? 2 : 0;
-        return (d1 + d2 + d3 + d4) / 14;
+        const d3 = Math.abs(dims.colorChroma - o.dimensions.colorChroma);
+        const d4 = Math.abs(dims.cornerGeometry - o.dimensions.cornerGeometry);
+        const d5 = Math.abs(dims.motionExpressiveness - o.dimensions.motionExpressiveness);
+        const d6 = dims.contentScannabilityFocus !== o.dimensions.contentScannabilityFocus ? 2 : 0;
+        return (d1 + d2 + d3 + d4 + d5 + d6) / 22;
       });
-      separationBonus = (diffs.reduce((a, b) => a + b, 0) / diffs.length) * 2.0;
+      separationBonus = (diffs.reduce((a, b) => a + b, 0) / diffs.length) * 2.2;
     }
-    score = clamp10(5.8 + (isExpressive ? 1.1 : 0.2) + separationBonus);
+    score = clamp10(5.8 + contextFitBonus + separationBonus);
     confidence = 'LOW';
-    rationale = `Reflects creative approach (${candidate.approach}), expressive contrast (${dims.typographicContrast}/5), and structural contrast vs sibling candidates — NOT an objective aesthetic truth.`;
+    rationale = `Context-sensitive differentiation (${candidate.approach}, prefersExpressive=${prefersExpressive}, type=${dims.typographicContrast}/5, chroma=${dims.colorChroma}/5, ornament=${dims.ornamentation}/5, motion=${dims.motionExpressiveness}/5) and structural separation vs siblings — NOT objective aesthetic truth.`;
   } else if (criterion === 'technicalFeasibility') {
     const cx = candidate.strategies.risksAndTradeOffs.implementationComplexity;
     let s = cx === 'LOW' ? 8.6 : cx === 'MODERATE' ? 7.2 : cx === 'HIGH' ? 5.6 : 6.0;
@@ -265,10 +310,11 @@ function scoreCriterion(params: {
 function computeWeightedTotal(
   scores: ReadonlyArray<CriterionScore>,
   weights: SelectionWeights,
+  useDisplayedContributions = false,
 ): number {
   let sum = 0;
   for (const s of scores) {
-    sum += s.score * weights[s.criterion];
+    sum += useDisplayedContributions ? s.weightedContribution : s.score * weights[s.criterion];
   }
   return Number(sum.toFixed(4));
 }
@@ -456,6 +502,10 @@ export function evaluateAndSelectDirection(
       .map((hc) => `[${hc.constraintId}] ${hc.evidence}`);
     const eligible = failedHardConstraints.length === 0;
 
+    const brandMandateStatus = hardConstraints.find(
+      (hc) => hc.constraintId === 'HC-BRAND-MANDATE',
+    )?.verificationStatus;
+
     const others = candidateSet.candidates.filter((o) => o.candidateId !== candidate.candidateId);
     const criterionScores = CRITERION_KEYS.map((criterion) =>
       scoreCriterion({
@@ -463,11 +513,13 @@ export function evaluateAndSelectDirection(
         candidate,
         context,
         referenceReport: options.referenceReport,
+        brandMandateStatus,
         weight: weights[criterion],
         otherCandidates: others,
       }),
     );
-    const totalWeightedScore = computeWeightedTotal(criterionScores, weights);
+    // Sum displayed rounded weightedContribution values so totals, deltas, and tables agree identically.
+    const totalWeightedScore = computeWeightedTotal(criterionScores, weights, true);
 
     const overallConfidence: RequirementConfidence =
       criterionScores.some((c) => c.confidence === 'LOW' && c.missingEvidenceNotes.length > 0) ||
@@ -591,11 +643,21 @@ export function evaluateAndSelectDirection(
     );
   }
 
+  const hasUnverifiedMandatoryConstraint = top.hardConstraints.some(
+    (hc) => hc.verificationStatus === 'UNVERIFIED',
+  );
+  if (hasUnverifiedMandatoryConstraint) {
+    warnings.push(
+      `One or more mandatory constraints on '${top.candidateId}' remain UNVERIFIED statically; unconditional selection is blocked pending verification.`,
+    );
+  }
+
   const conditionalOutcome =
     candidateSet.status === 'LIMITED_VIABLE_CANDIDATES' ||
     top.overallConfidence === 'LOW' ||
     isTie ||
     isUnstable ||
+    hasUnverifiedMandatoryConstraint ||
     context.dimensions.existingVisualIdentity.preservationRequired ||
     Boolean(options.referenceReport?.conflicts.length);
 

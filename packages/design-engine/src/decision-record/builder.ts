@@ -307,9 +307,20 @@ export async function selectDirectionAndRecordDecision(
     });
   }
 
+  const unverifiedMandatoryRules = selectedEval
+    ? selectedEval.hardConstraints
+        .filter((h) => h.verificationStatus === 'UNVERIFIED')
+        .map((h) => `[${h.constraintId}] ${h.evidence}`)
+    : [];
+
   const requiredApprovals = dedupeStrings([
     ...(evaluation.outcome === 'NO_SELECTION_TIE_REQUIRES_APPROVAL'
       ? ['User decision required to break close tie among eligible directions.']
+      : []),
+    ...(unverifiedMandatoryRules.length > 0
+      ? [
+          `Verify ${unverifiedMandatoryRules.length} UNVERIFIED mandatory constraint(s) manually or during token/browser validation before implementation approval.`,
+        ]
       : []),
     ...(evaluation.outcome === 'SELECTED_WITH_CONDITIONS'
       ? [
@@ -392,6 +403,7 @@ export async function selectDirectionAndRecordDecision(
       assumptions: spec.openQuestions.assumptions.map((a) => `[${a.id}] ${a.statement}`),
       brownfieldPreservationRequired:
         context.dimensions.existingVisualIdentity.preservationRequired,
+      ...(unverifiedMandatoryRules.length > 0 ? { unverifiedMandatoryRules } : {}),
     },
     confidence: selectedEval?.overallConfidence ?? 'LOW',
     risksAndTradeOffs,
@@ -427,6 +439,18 @@ export async function selectDirectionAndRecordDecision(
  * Renders a concise, auditable Markdown view matching a validated Contract 37 DesignDecisionRecord.
  */
 export function renderDesignDecisionMarkdown(record: DesignDecisionRecord): string {
+  const evs = record.evaluation.evaluations;
+  const criterionOrder = [
+    'brandFit',
+    'audienceFit',
+    'readability',
+    'contentFit',
+    'usability',
+    'distinctiveness',
+    'technicalFeasibility',
+    'accessibility',
+  ] as const;
+
   const lines: string[] = [
     `# Design Decision Record: ${record.decisionId}`,
     '',
@@ -441,16 +465,115 @@ export function renderDesignDecisionMarkdown(record: DesignDecisionRecord): stri
     '## Selection Rationale',
     ...record.selectionRationale.map((r) => `- ${r}`),
     '',
-    '## Rejected or Deferred Alternatives',
-    ...record.rejectedOrDeferredAlternatives.map(
-      (a) => `- **${a.identifier} (${a.disposition}):** ${a.rationale}`,
+  ];
+
+  // Full 8-criterion evaluation matrix table
+  if (evs.length > 0) {
+    const header = `| Criterion | Weight | ${evs.map((e) => `${e.candidateId} (score / contrib / conf)`).join(' | ')} |`;
+    const sep = `| :--- | ---: | ${evs.map(() => ':---').join(' | ')} |`;
+    lines.push('## Eight-Criterion Evaluation Matrix', '', header, sep);
+    for (const cKey of criterionOrder) {
+      const w = record.evaluation.weights[cKey].toFixed(4);
+      const cells = evs.map((e) => {
+        const cs = e.criterionScores.find((x) => x.criterion === cKey);
+        return cs
+          ? `${cs.score.toFixed(2)} / ${cs.weightedContribution.toFixed(4)} (${cs.confidence})`
+          : 'n/a';
+      });
+      lines.push(`| \`${cKey}\` | ${w} | ${cells.join(' | ')} |`);
+    }
+    const totals = evs.map(
+      (e) =>
+        `**${e.totalWeightedScore.toFixed(4)}** (${e.eligible ? `rank #${e.rank ?? '-'}` : 'INELIGIBLE'})`,
+    );
+    lines.push(`| **Total Weighted** | 1.0000 | ${totals.join(' | ')} |`, '');
+  }
+
+  // Tie & Sensitivity analysis
+  lines.push(
+    '## Tie & Sensitivity Analysis',
+    `- **Is Tie / Close Margin:** ${record.evaluation.tieAnalysis.isTie} (threshold: ${record.evaluation.tieAnalysis.tieThreshold})`,
+    `- **Resolution:** ${record.evaluation.tieAnalysis.resolution}`,
+    `- **Stable Top Candidate (±${record.evaluation.sensitivityAnalysis.perturbationDelta}):** ${record.evaluation.sensitivityAnalysis.stableTopCandidate}`,
+    ...record.evaluation.sensitivityAnalysis.flipTriggers.map(
+      (f) => `- Flip trigger: \`${f.criterion}\` ${f.direction} → ${f.newTopCandidateId}`,
     ),
+    '',
+  );
+
+  // Hard constraint checks for every evaluated candidate
+  if (evs.length > 0) {
+    lines.push('## Hard Constraint Verification');
+    for (const e of evs) {
+      lines.push(`### ${e.candidateId} (${e.eligible ? 'ELIGIBLE' : 'INELIGIBLE'})`);
+      for (const hc of e.hardConstraints) {
+        const status = hc.verificationStatus ?? (hc.passed ? 'VERIFIED' : 'VIOLATED');
+        lines.push(`- **${hc.constraintId} [${status}]:** ${hc.evidence}`);
+      }
+      lines.push('');
+    }
+  }
+
+  lines.push(
+    '## Rejected or Deferred Alternatives',
+    ...(record.rejectedOrDeferredAlternatives.length > 0
+      ? record.rejectedOrDeferredAlternatives.map(
+          (a) => `- **${a.identifier} (${a.disposition}):** ${a.rationale}`,
+        )
+      : ['- None']),
+    '',
+    '## Reference Influence & Originality Guardrail',
+    `- **Originality Guardrail:** ${record.referenceInfluence.originalityGuardrail}`,
+    `- **Applied Mandatory Brand Rules (${record.referenceInfluence.appliedMandatoryBrandRules.length}):**`,
+    ...(record.referenceInfluence.appliedMandatoryBrandRules.length > 0
+      ? record.referenceInfluence.appliedMandatoryBrandRules.map((r) => `  - ${r}`)
+      : ['  - None']),
+    `- **Optional Inspirations Considered (${record.referenceInfluence.optionalInspirationsConsidered.length}):**`,
+    ...(record.referenceInfluence.optionalInspirationsConsidered.length > 0
+      ? record.referenceInfluence.optionalInspirationsConsidered.map((r) => `  - ${r}`)
+      : ['  - None']),
+    `- **Conflicting Reference Signals (${record.referenceInfluence.conflictingReferenceSignals.length}):**`,
+    ...(record.referenceInfluence.conflictingReferenceSignals.length > 0
+      ? record.referenceInfluence.conflictingReferenceSignals.map((r) => `  - ${r}`)
+      : ['  - None']),
+    '',
+    '## Constraints, Preserved Exclusions & Assumptions',
+    `- **Brownfield Preservation Required:** ${record.constraintsAndAssumptions.brownfieldPreservationRequired}`,
+    '- **Hard Constraints:**',
+    ...record.constraintsAndAssumptions.hardConstraints.map((h) => `  - ${h}`),
+    `- **Preserved Exclusions (${record.constraintsAndAssumptions.preservedExclusions.length}):**`,
+    ...(record.constraintsAndAssumptions.preservedExclusions.length > 0
+      ? record.constraintsAndAssumptions.preservedExclusions.map((x) => `  - ${x}`)
+      : ['  - None']),
+    `- **Assumptions (${record.constraintsAndAssumptions.assumptions.length}):**`,
+    ...(record.constraintsAndAssumptions.assumptions.length > 0
+      ? record.constraintsAndAssumptions.assumptions.map((a) => `  - ${a}`)
+      : ['  - None']),
+    `- **Unverified Mandatory Rules (${record.constraintsAndAssumptions.unverifiedMandatoryRules?.length ?? 0}):**`,
+    ...(record.constraintsAndAssumptions.unverifiedMandatoryRules &&
+    record.constraintsAndAssumptions.unverifiedMandatoryRules.length > 0
+      ? record.constraintsAndAssumptions.unverifiedMandatoryRules.map((u) => `  - ${u}`)
+      : ['  - None']),
+    '',
+    '## Risks & Trade-Offs',
+    ...(record.risksAndTradeOffs.length > 0
+      ? record.risksAndTradeOffs.map((r) => `- ${r}`)
+      : ['- None']),
     '',
     '## Required Approvals',
     ...(record.requiredApprovals.length > 0
       ? record.requiredApprovals.map((a) => `- ${a}`)
       : ['- None']),
     '',
-  ];
+    '## Unresolved Questions',
+    ...(record.unresolvedQuestions.length > 0
+      ? record.unresolvedQuestions.map((q) => `- ${q}`)
+      : ['- None']),
+    '',
+    '## Limitations & Integrity Notice',
+    ...record.limitations.map((l) => `- ${l}`),
+    '',
+  );
+
   return lines.join('\n');
 }

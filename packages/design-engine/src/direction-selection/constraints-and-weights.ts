@@ -155,21 +155,6 @@ export function computeContextualWeights(
       justifications[k as SelectionCriterionKey] =
         `Caller-supplied weight override (${v}) applied and normalized across criteria.`;
     }
-    if (raw.accessibility < 0.08) {
-      warnings.push(
-        `Low accessibility weight (${raw.accessibility}) supplied; non-compensable WCAG 2.2 AA hard constraint still blocks violating candidates.`,
-      );
-    }
-    if (raw.usability < 0.08) {
-      warnings.push(
-        `Low usability weight (${raw.usability}) supplied; verify interaction usability is not overshadowed by aesthetic weights.`,
-      );
-    }
-    if (raw.distinctiveness > 0.35) {
-      warnings.push(
-        `High distinctiveness weight (${raw.distinctiveness}) supplied; verify aesthetic bias does not overshadow usability or readability.`,
-      );
-    }
   }
 
   // Clamp tiny negatives before normalizing
@@ -177,8 +162,31 @@ export function computeContextualWeights(
     if (raw[k] < 0) raw[k] = 0;
   }
 
+  const weights = normalizeWeights(raw);
+
+  // Validate safety thresholds strictly against NORMALIZED weights so extreme
+  // caller ratios (e.g., { brandFit: 100, usability: 100 }) cannot suppress warnings
+  // and uniformly scaled overrides (e.g., all 0.05 -> 0.125 each) do not false-alarm.
+  if (overrides) {
+    if (weights.accessibility < 0.08) {
+      warnings.push(
+        `Low normalized accessibility weight (${weights.accessibility.toFixed(4)}) after overrides; non-compensable WCAG 2.2 AA hard constraint still blocks violating candidates.`,
+      );
+    }
+    if (weights.usability < 0.08) {
+      warnings.push(
+        `Low normalized usability weight (${weights.usability.toFixed(4)}) after overrides; verify interaction usability is not overshadowed by aesthetic weights.`,
+      );
+    }
+    if (weights.distinctiveness > 0.35) {
+      warnings.push(
+        `High normalized distinctiveness weight (${weights.distinctiveness.toFixed(4)}) after overrides; verify aesthetic bias does not overshadow usability or readability.`,
+      );
+    }
+  }
+
   return {
-    weights: normalizeWeights(raw),
+    weights,
     justifications,
     warnings,
   };
@@ -207,10 +215,13 @@ export function evaluateHardConstraints(params: {
   const touchText = candidate.strategies.responsiveBehavior.touchAndKeyboardUsability.join(' ');
   const targetMentionsAa = touchText.includes('SC 2.5.8');
   const keyboardAndFocusMentionsAa = /SC 2\.1\.1/i.test(touchText) && /SC 2\.4\.7/i.test(touchText);
+  const a11yPassed =
+    !a11yConflict && contrastMentionsAa && targetMentionsAa && keyboardAndFocusMentionsAa;
   checks.push({
     constraintId: 'HC-A11Y-FLOOR',
     description: 'WCAG 2.2 AA normative contrast, target size, keyboard, and focus floors intact.',
-    passed: !a11yConflict && contrastMentionsAa && targetMentionsAa && keyboardAndFocusMentionsAa,
+    passed: a11yPassed,
+    verificationStatus: a11yPassed ? 'VERIFIED' : 'VIOLATED',
     nonCompensable: true,
     evidence: a11yConflict
       ? 'CRITICAL accessibility conflict exists in DesignContext.'
@@ -226,46 +237,89 @@ export function evaluateHardConstraints(params: {
   ]
     .join(' | ')
     .toLowerCase();
-  const darkAvoided = /\bdark(?:\s+mode|\s+theme)?\b/.test(avoidLower);
-  const lightAvoided = /\blight(?:\s+mode|\s+theme)?\b/.test(avoidLower);
-  const onlyDark =
-    candidate.strategies.colorStrategy.allowedThemeModes.length === 1 &&
-    candidate.strategies.colorStrategy.allowedThemeModes[0] === 'DARK';
-  const onlyLight =
-    candidate.strategies.colorStrategy.allowedThemeModes.length === 1 &&
-    candidate.strategies.colorStrategy.allowedThemeModes[0] === 'LIGHT';
+  const intentLower = context.originalUserIntent.toLowerCase();
+  const darkAvoided =
+    /\bdark(?:\s+mode|\s+theme)?\b/.test(avoidLower) ||
+    /\b(?:no|never|neither|avoid|forbid|prohibit|exclude|without)\b[^|.]{0,25}\bdark(?:\s+mode|\s+theme)?\b|\bdark(?:\s+mode|\s+theme)?\s+(?:prohibited|forbidden|banned|excluded|not\s+allowed)\b/.test(
+      intentLower,
+    );
+  const lightAvoided =
+    /\blight(?:\s+mode|\s+theme)?\b/.test(avoidLower) ||
+    /\b(?:no|never|neither|avoid|forbid|prohibit|exclude|without)\b[^|.]{0,25}\blight(?:\s+mode|\s+theme)?\b|\blight(?:\s+mode|\s+theme)?\s+(?:prohibited|forbidden|banned|excluded|not\s+allowed)\b/.test(
+      intentLower,
+    );
+  // Every mode capable of activating the prohibited appearance violates the exclusion (including DUAL and SYSTEM!)
+  const modes = candidate.strategies.colorStrategy.allowedThemeModes;
+  const allowsDarkVariant = modes.some((m) => m === 'DARK' || m === 'DUAL' || m === 'SYSTEM');
+  const allowsLightVariant = modes.some((m) => m === 'LIGHT' || m === 'DUAL' || m === 'SYSTEM');
   const motionProhibited =
-    /\b(?:no\s+animations?|avoid\s+motion|zero\s+motion|static\s+(?:ui|interface)\s+only|disable\s+animations?)\b/.test(
-      `${context.originalUserIntent} | ${avoidLower}`.toLowerCase(),
+    /\b(?:(?:no|avoid|zero|disable|without)\s+(?:any\s+)?(?:animations?|motion)|static\s+(?:ui|interface)\s+only|(?:animations?|motion)\s+(?:prohibited|forbidden|banned|disabled))\b/.test(
+      `${intentLower} | ${avoidLower}`,
     );
   const honorsStaticMotion =
     !motionProhibited || /0ms/i.test(candidate.strategies.motionStrategy.motionRestraint);
-  const avoidsPlayful = /\b(?:avoid|no|never)\b[^|]{0,25}\bplayful\b/.test(avoidLower);
-  const playfulViolation =
-    avoidsPlayful &&
-    (candidate.primaryDirectionId === 'VDIR-PLAYFUL' ||
-      candidate.secondaryDirectionId === 'VDIR-PLAYFUL');
-  const avoidsBrutal = /\b(?:avoid|no|never)\b[^|]{0,25}\bbrutal(?:ist)?\b/.test(avoidLower);
-  const brutalViolation =
-    avoidsBrutal &&
-    (candidate.primaryDirectionId === 'VDIR-BRUTALIST' ||
-      candidate.secondaryDirectionId === 'VDIR-BRUTALIST');
 
+  // Enforce explicit exclusions across ALL 12 canonical directions (plus custom VDIR-* stems)
+  const styleBanMap: ReadonlyArray<{ regex: RegExp; dirId: string; label: string }> = [
+    { regex: /\beditorial\b/, dirId: 'VDIR-EDITORIAL', label: 'editorial' },
+    { regex: /\bminimal(?:ist|ism)?\b/, dirId: 'VDIR-MINIMALIST', label: 'minimalist' },
+    { regex: /\bswiss(?:[\s-]inspired)?\b/, dirId: 'VDIR-SWISS', label: 'swiss' },
+    { regex: /\bbrutal(?:ist|ism)?\b/, dirId: 'VDIR-BRUTALIST', label: 'brutalist' },
+    { regex: /\bcorporate\b/, dirId: 'VDIR-CORPORATE', label: 'corporate' },
+    { regex: /\bluxury\b/, dirId: 'VDIR-LUXURY', label: 'luxury' },
+    { regex: /\btechnical\b/, dirId: 'VDIR-TECHNICAL', label: 'technical' },
+    { regex: /\bplayful\b/, dirId: 'VDIR-PLAYFUL', label: 'playful' },
+    { regex: /\bdata[\s-]dense\b/, dirId: 'VDIR-DATA-DENSE', label: 'data-dense' },
+    { regex: /\bexperimental\b/, dirId: 'VDIR-EXPERIMENTAL', label: 'experimental' },
+    {
+      regex: /\bconsumer[\s-]friendly\b/,
+      dirId: 'VDIR-CONSUMER-FRIENDLY',
+      label: 'consumer-friendly',
+    },
+    { regex: /\bindustrial\b/, dirId: 'VDIR-INDUSTRIAL', label: 'industrial' },
+  ];
+  const combinedExclText = `${avoidLower} | ${intentLower}`;
+  const violatedStyles: string[] = [];
+  for (const ban of styleBanMap) {
+    const bannedByUser = new RegExp(
+      `\\b(?:avoid|no|never|neither|exclude|forbid|prohibit|do\\s+not|don'?t)\\b[^|.]{0,40}${ban.regex.source}|${ban.regex.source}[^|.]{0,15}\\b(?:prohibited|forbidden|banned|excluded)\\b`,
+    ).test(combinedExclText);
+    if (
+      bannedByUser &&
+      (candidate.primaryDirectionId === ban.dirId || candidate.secondaryDirectionId === ban.dirId)
+    ) {
+      violatedStyles.push(ban.label);
+    }
+  }
+  // Support custom VDIR-* direction bans using their normalized ID slug
+  const canonicalIds = new Set(styleBanMap.map((b) => b.dirId));
+  for (const dirId of [candidate.primaryDirectionId, candidate.secondaryDirectionId]) {
+    if (!dirId || canonicalIds.has(dirId)) continue;
+    const slug = dirId.slice(5).toLowerCase();
+    const escaped = slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll('-', '[\\s-]');
+    const customBanned = new RegExp(
+      `\\b(?:avoid|no|never|neither|exclude|forbid|prohibit|do\\s+not|don'?t)\\b[^|.]{0,40}\\b${escaped}\\b|\\b${escaped}\\b[^|.]{0,15}\\b(?:prohibited|forbidden|banned|excluded)\\b`,
+    ).test(combinedExclText);
+    if (customBanned) violatedStyles.push(slug);
+  }
+
+  const themeDarkViolation = darkAvoided && (allowsDarkVariant || modes.length === 0);
+  const themeLightViolation = lightAvoided && (allowsLightVariant || modes.length === 0);
   const exclPassed =
-    !(darkAvoided && onlyDark) &&
-    !(lightAvoided && onlyLight) &&
+    !themeDarkViolation &&
+    !themeLightViolation &&
     honorsStaticMotion &&
-    !playfulViolation &&
-    !brutalViolation;
+    violatedStyles.length === 0;
 
   checks.push({
     constraintId: 'HC-USER-EXCLUSIONS',
     description: 'Zero violations of explicit user theme, style, or motion exclusions.',
     passed: exclPassed,
+    verificationStatus: exclPassed ? 'VERIFIED' : 'VIOLATED',
     nonCompensable: true,
     evidence: exclPassed
-      ? `Candidate preserves ${candidate.traceability.preservedExclusions.length} explicit exclusion(s) without contradiction.`
-      : `Candidate violated an explicit user exclusion (darkOnly=${onlyDark && darkAvoided}, lightOnly=${onlyLight && lightAvoided}, staticMotionOk=${honorsStaticMotion}, playfulViolation=${playfulViolation}, brutalViolation=${brutalViolation}).`,
+      ? `Candidate preserves ${candidate.traceability.preservedExclusions.length} explicit exclusion(s) without contradiction (modes=[${modes.join(', ')}]).`
+      : `Candidate violated an explicit user exclusion (themeDarkViolation=${themeDarkViolation}, themeLightViolation=${themeLightViolation}, staticMotionOk=${honorsStaticMotion}, violatedStyles=[${violatedStyles.join(', ')}], modes=[${modes.join(', ')}]).`,
   });
 
   // 3. HC-TECH-COMPAT: No CRITICAL technology or project-identity conflict
@@ -281,54 +335,89 @@ export function evaluateHardConstraints(params: {
     description:
       'No unresolved CRITICAL stack prohibition or mismatched brownfield identity conflict.',
     passed: !techConflict,
+    verificationStatus: techConflict ? 'VIOLATED' : 'VERIFIED',
     nonCompensable: true,
     evidence: techConflict
       ? 'CRITICAL technology/project-identity conflict blocks technical feasibility.'
       : 'No unresolved CRITICAL stack or repository-mismatch conflicts detected.',
   });
 
-  // 4. HC-BRAND-MANDATE: Approved mandatory BRAND_GUIDELINES constraints honored
-  const mandatoryRules = referenceReport?.mandatoryBrandRules.join(' | ').toLowerCase() ?? '';
-  const brandBansDark = /\b(?:never|no|do\s+not|prohibit)\b[^|]{0,30}\bdark\s+mode\b/.test(
-    mandatoryRules,
-  );
-  const brandBansPlayful = /\b(?:never|no|do\s+not|prohibit)\b[^|]{0,30}\bplayful\b/.test(
-    mandatoryRules,
-  );
-  const brandBansBrutalist = /\b(?:never|no|do\s+not|prohibit)\b[^|]{0,30}\bbrutal(?:ist)?\b/.test(
-    mandatoryRules,
-  );
-  const brandBansExperimental = /\b(?:never|no|do\s+not|prohibit)\b[^|]{0,30}\bexperimental\b/.test(
-    mandatoryRules,
-  );
-  const brandMandatePassed =
-    !(brandBansDark && onlyDark) &&
-    !(
-      brandBansPlayful &&
-      (candidate.primaryDirectionId === 'VDIR-PLAYFUL' ||
-        candidate.secondaryDirectionId === 'VDIR-PLAYFUL')
-    ) &&
-    !(
-      brandBansBrutalist &&
-      (candidate.primaryDirectionId === 'VDIR-BRUTALIST' ||
-        candidate.secondaryDirectionId === 'VDIR-BRUTALIST')
-    ) &&
-    !(
-      brandBansExperimental &&
-      (candidate.primaryDirectionId === 'VDIR-EXPERIMENTAL' ||
-        candidate.secondaryDirectionId === 'VDIR-EXPERIMENTAL')
-    );
+  // 4. HC-BRAND-MANDATE: Verify each mandatory BRAND_GUIDELINES rule individually;
+  // never report an unchecked rule as satisfied!
+  const mandatoryRules = referenceReport?.mandatoryBrandRules ?? [];
+  const violatedBrandRules: string[] = [];
+  const verifiedBrandRules: string[] = [];
+  const unverifiedBrandRules: string[] = [];
+
+  for (const rule of mandatoryRules) {
+    const rLower = rule.toLowerCase();
+    let checked = false;
+    let violated = false;
+
+    if (
+      /\b(?:never|no|do\s+not|prohibit|forbid|ban)\b[^|]{0,30}\bdark\s+(?:mode|theme)\b/.test(
+        rLower,
+      ) ||
+      /\bdark\s+(?:mode|theme)\s+(?:prohibited|forbidden|banned)\b/.test(rLower)
+    ) {
+      checked = true;
+      if (allowsDarkVariant || modes.length === 0) violated = true;
+    }
+    if (
+      /\b(?:never|no|do\s+not|prohibit|forbid|ban)\b[^|]{0,30}\blight\s+(?:mode|theme)\b/.test(
+        rLower,
+      ) ||
+      /\blight\s+(?:mode|theme)\s+(?:prohibited|forbidden|banned)\b/.test(rLower)
+    ) {
+      checked = true;
+      if (allowsLightVariant || modes.length === 0) violated = true;
+    }
+    for (const ban of styleBanMap) {
+      if (
+        new RegExp(
+          `\\b(?:never|no|do\\s+not|prohibit|forbid|ban)\\b[^|]{0,30}${ban.regex.source}|${ban.regex.source}[^|]{0,15}\\b(?:prohibited|forbidden|banned)\\b`,
+        ).test(rLower)
+      ) {
+        checked = true;
+        if (
+          candidate.primaryDirectionId === ban.dirId ||
+          candidate.secondaryDirectionId === ban.dirId
+        ) {
+          violated = true;
+        }
+      }
+    }
+
+    if (!checked) {
+      unverifiedBrandRules.push(rule);
+    } else if (violated) {
+      violatedBrandRules.push(rule);
+    } else {
+      verifiedBrandRules.push(rule);
+    }
+  }
+
+  const brandVerificationStatus: 'VERIFIED' | 'VIOLATED' | 'UNVERIFIED' =
+    violatedBrandRules.length > 0
+      ? 'VIOLATED'
+      : unverifiedBrandRules.length > 0
+        ? 'UNVERIFIED'
+        : 'VERIFIED';
+  const brandMandatePassed = violatedBrandRules.length === 0;
   checks.push({
     constraintId: 'HC-BRAND-MANDATE',
     description: 'User-approved mandatory brand guidelines (Phase 08.5) are respected.',
     passed: brandMandatePassed,
+    verificationStatus: brandVerificationStatus,
     nonCompensable: true,
     evidence:
-      !referenceReport || referenceReport.mandatoryBrandRules.length === 0
+      mandatoryRules.length === 0
         ? 'No mandatory user-approved brand guideline exclusions supplied.'
-        : brandMandatePassed
-          ? `Candidate complies with ${referenceReport.mandatoryBrandRules.length} mandatory approved brand rule(s).`
-          : 'Candidate directly violates a mandatory user-approved brand guideline.',
+        : violatedBrandRules.length > 0
+          ? `VIOLATED ${violatedBrandRules.length} mandatory brand rule(s): ${violatedBrandRules.join(' | ')}`
+          : unverifiedBrandRules.length > 0
+            ? `${verifiedBrandRules.length} verified, 0 violated, ${unverifiedBrandRules.length} UNVERIFIED (requires human/token verification: ${unverifiedBrandRules.join(' | ')}).`
+            : `All ${verifiedBrandRules.length} checkable mandatory brand rule(s) verified compliant.`,
   });
 
   // 5. HC-SUITABILITY: Candidate was not marked UNSUITABLE in upstream Phase 08.1 assessment
@@ -339,6 +428,7 @@ export function evaluateHardConstraints(params: {
     constraintId: 'HC-SUITABILITY',
     description: 'Candidate primary direction is not classified UNSUITABLE for the product.',
     passed: !upstreamUnsuitable,
+    verificationStatus: upstreamUnsuitable ? 'VIOLATED' : 'VERIFIED',
     nonCompensable: true,
     evidence: upstreamUnsuitable
       ? `Primary direction '${candidate.primaryDirectionId}' is marked UNSUITABLE in compatibility check.`
@@ -354,6 +444,7 @@ export function evaluateHardConstraints(params: {
     description:
       'Existing brownfield identity is preserved unless REDESIGN was explicitly authorized.',
     passed: preservePassed,
+    verificationStatus: preservePassed ? 'VERIFIED' : 'VIOLATED',
     nonCompensable: true,
     evidence: preserveRequired
       ? preservePassed
