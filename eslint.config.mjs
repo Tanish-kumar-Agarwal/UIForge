@@ -24,6 +24,7 @@ export default tseslint.config(
             'packages/design-engine/tests/*.ts',
             'packages/mcp-server/tests/*.ts',
             'packages/project-analyzer/tests/*.ts',
+            'packages/tokens/tests/*.ts',
           ],
           maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 20,
         },

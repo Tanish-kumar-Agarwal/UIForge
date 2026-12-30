@@ -73,15 +73,17 @@ console.log('\n[2/2] Checking architectural import allowlists across packages...
 
 const ALLOWED_INTERNAL_IMPORTS = {
   contracts: [], // Ground state Level 0: Zero internal imports
-  config: [],    // Internal tooling: Zero internal imports
+  config: [], // Internal tooling: Zero internal imports
   'project-analyzer': ['contracts', 'config'],
+  tokens: ['contracts', 'config'], // Level 2: pure token architecture & DTCG validation engine
   'design-engine': ['contracts', 'config'], // Level 3: must not import project-analyzer directly
   core: ['contracts', 'config', 'project-analyzer', 'design-engine'],
   'mcp-server': ['contracts', 'config', 'core', 'project-analyzer'],
 };
 
 const packagesDir = path.join(ROOT, 'packages');
-const packages = fs.readdirSync(packagesDir, { withFileTypes: true })
+const packages = fs
+  .readdirSync(packagesDir, { withFileTypes: true })
   .filter((d) => d.isDirectory())
   .map((d) => d.name);
 
@@ -108,7 +110,7 @@ for (const pkg of packages) {
       if (!allowed.includes(importedPkg)) {
         console.error(
           `✗ VIOLATION in ${path.relative(ROOT, file)}: ` +
-          `Package '@uiforge/${pkg}' is FORBIDDEN from importing '@uiforge/${importedPkg}'!`
+            `Package '@uiforge/${pkg}' is FORBIDDEN from importing '@uiforge/${importedPkg}'!`,
         );
         violations++;
       }
@@ -131,7 +133,9 @@ function getAllSourceFiles(dir) {
 }
 
 if (violations > 0) {
-  console.error(`\n✗ Architectural boundary check FAILED with ${violations} forbidden import violation(s)!`);
+  console.error(
+    `\n✗ Architectural boundary check FAILED with ${violations} forbidden import violation(s)!`,
+  );
   process.exit(1);
 } else {
   console.log('✓ All package imports strictly conform to architectural levels (0 violations).');
