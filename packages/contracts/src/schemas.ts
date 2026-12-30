@@ -3471,3 +3471,460 @@ export const DesignDecisionRecordSchema = z
   })
   .strict();
 export type DesignDecisionRecord = z.infer<typeof DesignDecisionRecordSchema>;
+
+// ============================================================================
+// 38. DESIGN TOKEN ARCHITECTURE SCHEMA
+//     (uiforge.contract.design-token-architecture.v1)
+// ============================================================================
+
+export const TokenTierSchema = z.enum(['primitive', 'semantic', 'component']);
+export type TokenTier = z.infer<typeof TokenTierSchema>;
+
+export const TokenCategorySchema = z.enum([
+  'primitive',
+  'semantic',
+  'component',
+  'theme',
+  'responsive',
+  'motion',
+]);
+export type TokenCategory = z.infer<typeof TokenCategorySchema>;
+
+export const TokenPathSchema = z
+  .string()
+  .regex(
+    /^[a-z][a-zA-Z0-9-]*(?:\.[a-z0-9][a-zA-Z0-9-]*)+$/,
+    'Token path must be dot-separated segments without leading "$", "{", "}", or spaces.',
+  );
+export type TokenPath = z.infer<typeof TokenPathSchema>;
+
+export const TokenIdSchema = z
+  .string()
+  .regex(/^TOK-[A-Z]{3}-[A-Z0-9-]+$/, 'Token ID must follow TOK-<CAT>-<SLUG> format.');
+export type TokenId = z.infer<typeof TokenIdSchema>;
+
+export const TokenAliasSchema = z
+  .string()
+  .regex(/^\{[a-z][a-zA-Z0-9-]*(?:\.[a-z0-9][a-zA-Z0-9-]*)+\}$/);
+export type TokenAlias = z.infer<typeof TokenAliasSchema>;
+
+export const TokenCubicBezierValueSchema = z.tuple([
+  z.number().finite(),
+  z.number().finite(),
+  z.number().finite(),
+  z.number().finite(),
+]);
+export type TokenCubicBezierValue = z.infer<typeof TokenCubicBezierValueSchema>;
+
+export const TokenShadowValueSchema = z
+  .object({
+    color: z.string().min(1),
+    offsetX: z.string().min(1),
+    offsetY: z.string().min(1),
+    blur: z.string().min(1),
+    spread: z.string().min(1),
+    inset: z.boolean().optional(),
+  })
+  .strict();
+export type TokenShadowValue = z.infer<typeof TokenShadowValueSchema>;
+
+export const TokenBorderValueSchema = z
+  .object({
+    color: z.string().min(1),
+    width: z.string().min(1),
+    style: z.enum(['solid', 'dashed', 'dotted', 'double', 'none']),
+  })
+  .strict();
+export type TokenBorderValue = z.infer<typeof TokenBorderValueSchema>;
+
+export const TokenTransitionValueSchema = z
+  .object({
+    duration: z.string().min(1),
+    delay: z.string().min(1),
+    timingFunction: z.union([z.string().min(1), TokenCubicBezierValueSchema]),
+  })
+  .strict();
+export type TokenTransitionValue = z.infer<typeof TokenTransitionValueSchema>;
+
+export const TokenValueSchema = z.union([
+  z.string().min(1),
+  z.number().finite(),
+  TokenCubicBezierValueSchema,
+  z.array(z.string().min(1)).min(1),
+  TokenShadowValueSchema,
+  TokenBorderValueSchema,
+  TokenTransitionValueSchema,
+]);
+export type TokenValue = z.infer<typeof TokenValueSchema>;
+
+export const TokenOriginSchema = z.enum([
+  'ARCHITECTURE_SEED',
+  'DECISION_DERIVED',
+  'BROWNFIELD_PRESERVED',
+  'EXPLICIT_OVERRIDE',
+]);
+export type TokenOrigin = z.infer<typeof TokenOriginSchema>;
+
+export const TokenSemanticRoleSchema = z.enum([
+  'surface',
+  'foreground',
+  'action',
+  'border',
+  'status',
+  'focus',
+  'interactive',
+  'typography',
+  'spacing',
+  'sizing',
+  'radius',
+  'elevation',
+  'opacity',
+  'zIndex',
+  'layout',
+  'motion',
+]);
+export type TokenSemanticRole = z.infer<typeof TokenSemanticRoleSchema>;
+
+export const TokenInteractionStateSchema = z.enum([
+  'default',
+  'hover',
+  'focus',
+  'active',
+  'disabled',
+  'loading',
+  'success',
+  'error',
+  'empty',
+]);
+export type TokenInteractionState = z.infer<typeof TokenInteractionStateSchema>;
+
+export const TokenComponentMetaSchema = z
+  .object({
+    component: z.string().regex(/^[a-z][a-z0-9-]*$/),
+    anatomy: z.string().regex(/^[a-z][a-z0-9-]*$/),
+    variant: z
+      .string()
+      .regex(/^[a-z][a-z0-9-]*$/)
+      .optional(),
+    size: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9-]*$/)
+      .optional(),
+    state: TokenInteractionStateSchema.optional(),
+  })
+  .strict();
+export type TokenComponentMeta = z.infer<typeof TokenComponentMetaSchema>;
+
+export const TokenDefinitionSchema = z
+  .object({
+    id: TokenIdSchema,
+    path: TokenPathSchema,
+    tier: TokenTierSchema,
+    category: TokenCategorySchema,
+    $type: DtcgTokenTypeSchema,
+    $value: TokenValueSchema,
+    $description: z.string().min(1),
+    deprecated: z.boolean().optional(),
+    deprecationMessage: z.string().min(1).optional(),
+    origin: TokenOriginSchema,
+    evidenceIds: z.array(z.string().regex(/^EVID-[A-Z0-9]+-\d{3}$/)),
+    semanticRole: TokenSemanticRoleSchema.optional(),
+    componentMeta: TokenComponentMetaSchema.optional(),
+  })
+  .strict();
+export type TokenDefinition = z.infer<typeof TokenDefinitionSchema>;
+
+export const ThemeDefinitionSchema = z
+  .object({
+    themeId: z.string().regex(/^[a-z][a-z0-9-]*$/),
+    label: z.string().min(1),
+    mode: z.enum(['light', 'dark', 'high-contrast', 'custom']),
+    polarity: z.enum(['light', 'dark']),
+    isBase: z.boolean(),
+    description: z.string().min(1),
+    overrides: z.record(z.string().min(1), TokenValueSchema),
+  })
+  .strict();
+export type ThemeDefinition = z.infer<typeof ThemeDefinitionSchema>;
+
+export const ContrastPairCheckSchema = z
+  .object({
+    pairId: z.string().regex(/^CTR-[A-Z0-9-]+$/),
+    foregroundRef: TokenAliasSchema,
+    backgroundRef: TokenAliasSchema,
+    minimumRatio: z.union([z.literal(3), z.literal(4.5), z.literal(7)]),
+    wcagCriterion: z.enum(['SC 1.4.3', 'SC 1.4.11', 'SC 2.4.13']),
+    purpose: z.string().min(1),
+  })
+  .strict();
+export type ContrastPairCheck = z.infer<typeof ContrastPairCheckSchema>;
+
+export const ContrastEvaluationSchema = z
+  .object({
+    themeId: z.string().min(1),
+    pairId: z.string().min(1),
+    wcagCriterion: z.enum(['SC 1.4.3', 'SC 1.4.11', 'SC 2.4.13']),
+    minimumRatio: z.number().positive(),
+    measuredRatio: z.number().nonnegative().optional(),
+    resolvedForeground: z.string().optional(),
+    resolvedBackground: z.string().optional(),
+    status: z.enum(['PASS', 'FAIL', 'UNVERIFIED']),
+    note: z.string().min(1),
+  })
+  .strict();
+export type ContrastEvaluation = z.infer<typeof ContrastEvaluationSchema>;
+
+export const ResponsiveBreakpointSchema = z
+  .object({
+    name: z.string().regex(/^[a-z][a-z0-9-]*$/),
+    minWidth: z.string().min(1),
+    rationale: z.string().min(10),
+    contentDriven: z.boolean(),
+  })
+  .strict();
+export type ResponsiveBreakpoint = z.infer<typeof ResponsiveBreakpointSchema>;
+
+export const ContainerThresholdSchema = z
+  .object({
+    name: z.string().regex(/^[a-z][a-z0-9-]*$/),
+    containerName: z.string().regex(/^[a-z][a-z0-9-]*$/),
+    minInlineSize: z.string().min(1),
+    rationale: z.string().min(10),
+  })
+  .strict();
+export type ContainerThreshold = z.infer<typeof ContainerThresholdSchema>;
+
+export const FluidScaleTokenSchema = z
+  .object({
+    id: TokenIdSchema,
+    path: TokenPathSchema,
+    min: z.string().min(1),
+    preferred: z.string().min(1),
+    max: z.string().min(1),
+    $description: z.string().min(1),
+  })
+  .strict();
+export type FluidScaleToken = z.infer<typeof FluidScaleTokenSchema>;
+
+export const DensityModeSchema = z
+  .object({
+    mode: z.enum(['compact', 'default', 'comfortable']),
+    touchTargetMin: z.string().min(1),
+    description: z.string().min(1),
+    overrides: z.record(z.string().min(1), TokenValueSchema),
+  })
+  .strict();
+export type DensityMode = z.infer<typeof DensityModeSchema>;
+
+export const ResponsiveAdaptationSchema = z
+  .object({
+    scopeType: z.enum(['breakpoint', 'container']),
+    scopeName: z.string().min(1),
+    rationale: z.string().min(5),
+    overrides: z.record(z.string().min(1), TokenValueSchema),
+  })
+  .strict();
+export type ResponsiveAdaptation = z.infer<typeof ResponsiveAdaptationSchema>;
+
+export const ResponsiveTokenSystemSchema = z
+  .object({
+    breakpoints: z.array(ResponsiveBreakpointSchema).min(1),
+    containers: z.array(ContainerThresholdSchema),
+    fluidScales: z.array(FluidScaleTokenSchema),
+    densityModes: z.array(DensityModeSchema).min(1),
+    adaptations: z.array(ResponsiveAdaptationSchema),
+  })
+  .strict();
+export type ResponsiveTokenSystem = z.infer<typeof ResponsiveTokenSystemSchema>;
+
+export const MotionTokenSystemSchema = z
+  .object({
+    zeroMotionEnforced: z.boolean(),
+    durations: z.array(TokenDefinitionSchema),
+    easings: z.array(TokenDefinitionSchema),
+    transitions: z.array(TokenDefinitionSchema),
+    reducedMotionProfile: z
+      .object({
+        mode: z.enum(['zero-motion', 'opacity-only', 'instant-state-change']),
+        durationCapMs: z.number().int().nonnegative(),
+        allowedProperties: z.array(z.string().min(1)),
+        overrides: z.record(z.string().min(1), TokenValueSchema),
+        note: z.string().min(1),
+      })
+      .strict(),
+    performancePolicy: z
+      .object({
+        forbiddenAnimatedProperties: z.array(z.string().min(1)),
+        preferCompositorOnly: z.boolean(),
+      })
+      .strict(),
+  })
+  .strict();
+export type MotionTokenSystem = z.infer<typeof MotionTokenSystemSchema>;
+
+export const BrownfieldTokenMappingStatusSchema = z.enum([
+  'PRESERVED',
+  'MAPPED_WITH_ALIAS',
+  'CONFLICT_TYPE_MISMATCH',
+  'CONFLICT_VALUE_DRIFT',
+  'CONFLICT_NAME_COLLISION',
+  'UNMAPPED_EXISTING',
+]);
+export type BrownfieldTokenMappingStatus = z.infer<typeof BrownfieldTokenMappingStatusSchema>;
+
+export const BrownfieldTokenMappingSchema = z
+  .object({
+    existingName: z.string().min(1),
+    existingValue: z.string(),
+    sourceFile: z.string().min(1),
+    format: z.enum(['css-var', 'dtcg-json', 'tailwind-theme', 'json-tokens']),
+    targetTokenPath: z.string().min(1).optional(),
+    status: BrownfieldTokenMappingStatusSchema,
+    note: z.string().min(1),
+  })
+  .strict();
+export type BrownfieldTokenMapping = z.infer<typeof BrownfieldTokenMappingSchema>;
+
+export const TokenValidationIssueCodeSchema = z.enum([
+  'CIRCULAR_REFERENCE',
+  'MISSING_REFERENCE',
+  'TYPE_MISMATCH',
+  'TIER_VIOLATION',
+  'DUPLICATE_ID',
+  'DUPLICATE_PATH',
+  'NAMING_VIOLATION',
+  'INVALID_VALUE',
+  'UNSAFE_VALUE',
+  'PROHIBITED_THEME',
+  'THEME_PARITY_GAP',
+  'CONTRAST_FAILURE',
+  'CONTRAST_UNVERIFIED',
+  'INVALID_RESPONSIVE',
+  'INVALID_MOTION',
+  'ZERO_MOTION_VIOLATION',
+  'TOKEN_EXPLOSION_RISK',
+  'BROWNFIELD_CONFLICT',
+  'BROWNFIELD_UNMAPPED',
+  'DECISION_GATE_BLOCKED',
+  'DUPLICATE_PRIMITIVE_VALUE',
+]);
+export type TokenValidationIssueCode = z.infer<typeof TokenValidationIssueCodeSchema>;
+
+export const TokenValidationIssueSchema = z
+  .object({
+    code: TokenValidationIssueCodeSchema,
+    severity: z.enum(['ERROR', 'WARNING', 'INFO']),
+    tokenPath: z.string().min(1).optional(),
+    message: z.string().min(1),
+    aliasChain: z.array(z.string().min(1)).optional(),
+    remediation: z.string().min(1),
+  })
+  .strict();
+export type TokenValidationIssue = z.infer<typeof TokenValidationIssueSchema>;
+
+export const TokenValidationResultSchema = z
+  .object({
+    valid: z.boolean(),
+    errorCount: z.number().int().nonnegative(),
+    warningCount: z.number().int().nonnegative(),
+    infoCount: z.number().int().nonnegative(),
+    issues: z.array(TokenValidationIssueSchema),
+    resolvedCount: z.number().int().nonnegative(),
+    contrastEvaluations: z.array(ContrastEvaluationSchema),
+    categoryCounts: z
+      .object({
+        primitive: z.number().int().nonnegative(),
+        semantic: z.number().int().nonnegative(),
+        component: z.number().int().nonnegative(),
+        theme: z.number().int().nonnegative(),
+        responsive: z.number().int().nonnegative(),
+        motion: z.number().int().nonnegative(),
+      })
+      .strict(),
+  })
+  .strict();
+export type TokenValidationResult = z.infer<typeof TokenValidationResultSchema>;
+
+export const TokenReadinessStatusSchema = z.enum([
+  'IMPLEMENTATION_READY',
+  'BLOCKED',
+  'BLOCKED_PREVIEW_ONLY',
+]);
+export type TokenReadinessStatus = z.infer<typeof TokenReadinessStatusSchema>;
+
+export const DecisionEligibilityResultSchema = z
+  .object({
+    eligible: z.boolean(),
+    readinessStatus: TokenReadinessStatusSchema,
+    integrityValid: z.boolean(),
+    outcome: SelectionOutcomeStatusSchema.optional(),
+    blockingReasons: z.array(z.string().min(1)),
+    warnings: z.array(z.string().min(1)),
+    prohibitedThemeModes: z.array(z.enum(['LIGHT', 'DARK'])),
+    zeroMotionEnforced: z.boolean(),
+    brownfieldPreservationRequired: z.boolean(),
+  })
+  .strict();
+export type DecisionEligibilityResult = z.infer<typeof DecisionEligibilityResultSchema>;
+
+export const DesignTokenArchitectureSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/design-token-architecture.json')
+      .default('https://schemas.uiforge.dev/v1/design-token-architecture.json'),
+    architectureVersion: z.literal('1.0.0').default('1.0.0'),
+    architectureId: z.string().regex(/^DTA-[A-F0-9]{12}$/),
+    architectureHash: z.string().regex(/^[a-f0-9]{64}$/),
+    engineVersion: z.string().min(1),
+    readinessStatus: TokenReadinessStatusSchema,
+    isConcretePalette: z.literal(false),
+    seedNote: z.string().min(15),
+    provenance: z
+      .object({
+        decisionId: z.string().regex(/^DDR-[A-F0-9]{12}$/),
+        decisionHash: z.string().regex(/^[a-f0-9]{64}$/),
+        specificationRevision: z.number().int().positive(),
+        specificationHash: z.string().regex(/^[a-f0-9]{64}$/),
+        contextHash: z.string().regex(/^[a-f0-9]{64}$/),
+        selectedDirectionIds: z.array(VisualDirectionIdSchema),
+        brownfieldDetected: z.boolean(),
+        brownfieldPrimaryEngine: z.string().min(1).optional(),
+        brownfieldTailwindVersion: z.string().min(1).optional(),
+        brownfieldPreservationRequired: z.boolean(),
+        brownfieldInventoryComplete: z.boolean(),
+      })
+      .strict(),
+    decisionGate: DecisionEligibilityResultSchema,
+    governance: z
+      .object({
+        maxTokensPerComponent: z.number().int().positive(),
+        maxComponentToSemanticRatio: z.number().positive(),
+        namingConvention: z.string().min(1),
+        tierDependencyPolicy: z.string().min(1),
+      })
+      .strict(),
+    categories: z
+      .object({
+        primitive: z.array(TokenDefinitionSchema),
+        semantic: z.array(TokenDefinitionSchema),
+        component: z.array(TokenDefinitionSchema),
+        themes: z.array(ThemeDefinitionSchema),
+        responsive: ResponsiveTokenSystemSchema,
+        motion: MotionTokenSystemSchema,
+      })
+      .strict(),
+    contrastPairs: z.array(ContrastPairCheckSchema),
+    brownfieldMappings: z.array(BrownfieldTokenMappingSchema),
+    validation: TokenValidationResultSchema,
+    compatibility: z
+      .object({
+        dtcgSpecVersion: z.literal('2025.10-community-group-report'),
+        dtcgStatusNote: z.string().min(15),
+        contractTokenSchemaLimitation: z.string().min(15),
+        deferredCapabilities: z.array(z.string().min(1)),
+      })
+      .strict(),
+    limitations: z.array(z.string().min(1)),
+  })
+  .strict();
+export type DesignTokenArchitecture = z.infer<typeof DesignTokenArchitectureSchema>;
