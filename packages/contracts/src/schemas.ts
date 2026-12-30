@@ -2134,3 +2134,270 @@ export const ProductSpecificationSnapshotSchema = z
   })
   .strict();
 export type ProductSpecificationSnapshot = z.infer<typeof ProductSpecificationSnapshotSchema>;
+
+// ============================================================================
+// 32. VISUAL DIRECTION PROFILE SCHEMA (uiforge.contract.visual-direction-profile.v1)
+// ============================================================================
+
+export const EpistemicTierSchema = z.enum([
+  'NORMATIVE_STANDARD',
+  'EVIDENCE_SUPPORTED_HEURISTIC',
+  'CONTEXTUAL_CONVENTION',
+  'SUBJECTIVE_PREFERENCE',
+]);
+export type EpistemicTier = z.infer<typeof EpistemicTierSchema>;
+
+export const VisualDirectionIdSchema = z.string().regex(/^VDIR-[A-Z0-9]+(?:-[A-Z0-9]+)*$/);
+export type VisualDirectionId = z.infer<typeof VisualDirectionIdSchema>;
+
+export const DirectionScannabilityFocusSchema = z.enum([
+  'READING_IMMERSION',
+  'TASK_EXECUTION',
+  'DATA_SCANNING',
+  'DISCOVERY_EXPLORATION',
+  'BRAND_EXPRESSION',
+]);
+export type DirectionScannabilityFocus = z.infer<typeof DirectionScannabilityFocusSchema>;
+
+export const DirectionThemeModeSchema = z.enum(['LIGHT', 'DARK', 'DUAL', 'SYSTEM']);
+export type DirectionThemeMode = z.infer<typeof DirectionThemeModeSchema>;
+
+export const DirectionDimensionProfileSchema = z
+  .object({
+    informationDensity: z.number().int().min(1).max(5),
+    whitespaceRatio: z.number().int().min(1).max(5),
+    typographicContrast: z.number().int().min(1).max(5),
+    structuralRigidity: z.number().int().min(1).max(5),
+    colorChroma: z.number().int().min(1).max(5),
+    surfaceElevation: z.number().int().min(1).max(5),
+    motionExpressiveness: z.number().int().min(1).max(5),
+    cornerGeometry: z.number().int().min(1).max(5),
+    ornamentation: z.number().int().min(1).max(5),
+    contentScannabilityFocus: DirectionScannabilityFocusSchema,
+  })
+  .strict();
+export type DirectionDimensionProfile = z.infer<typeof DirectionDimensionProfileSchema>;
+
+export const DirectionEvidenceRefSchema = z
+  .object({
+    evidenceId: z.string().regex(/^EVID-[A-Z0-9]+-\d{3}$/),
+    relevance: z.string().min(1),
+  })
+  .strict();
+export type DirectionEvidenceRef = z.infer<typeof DirectionEvidenceRefSchema>;
+
+export const DirectionEpistemicClaimSchema = z
+  .object({
+    statement: z.string().min(1),
+    epistemicTier: EpistemicTierSchema,
+    confidence: RequirementConfidenceSchema,
+    evidenceIds: z.array(z.string().regex(/^EVID-[A-Z0-9]+-\d{3}$/)),
+    limitations: z.string().min(1).optional(),
+  })
+  .strict();
+export type DirectionEpistemicClaim = z.infer<typeof DirectionEpistemicClaimSchema>;
+
+export const DirectionHybridCompatibilitySchema = z
+  .object({
+    directionId: VisualDirectionIdSchema,
+    blendRationale: z.string().min(1),
+    balanceRule: z.string().min(1),
+  })
+  .strict();
+export type DirectionHybridCompatibility = z.infer<typeof DirectionHybridCompatibilitySchema>;
+
+export const DirectionEvaluationCriterionSchema = z
+  .object({
+    id: z.string().regex(/^VEVAL-[A-Z0-9]+-\d{2}$/),
+    metric: z.string().min(1),
+    target: z.string().min(1),
+    epistemicTier: EpistemicTierSchema,
+    verificationMethod: z.enum(['AUTOMATED_STATIC', 'AUTOMATED_BROWSER', 'HUMAN_REVIEW']),
+  })
+  .strict();
+export type DirectionEvaluationCriterion = z.infer<typeof DirectionEvaluationCriterionSchema>;
+
+export const VisualDirectionProfileSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/visual-direction-profile.json')
+      .default('https://schemas.uiforge.dev/v1/visual-direction-profile.json'),
+    id: VisualDirectionIdSchema,
+    slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+    name: z.string().min(1),
+    version: z.string().regex(/^\d+\.\d+\.\d+$/),
+    status: z.enum(['CANONICAL', 'CUSTOM', 'DEPRECATED']),
+    coreArchetype: z.string().min(10),
+    philosophy: z
+      .object({
+        designPhilosophy: z.string().min(10),
+        definingCharacteristics: z.array(z.string().min(1)).min(3),
+        emotionalImpact: z.array(z.string().min(1)).min(2),
+        antiStereotypes: z.array(z.string().min(1)).min(2),
+      })
+      .strict(),
+    applicability: z
+      .object({
+        suitableProductCategories: z.array(ProductCategoryEnumSchema).min(1),
+        cautionedProductCategories: z.array(ProductCategoryEnumSchema),
+        unsuitableProductCategories: z.array(ProductCategoryEnumSchema),
+        targetAudiences: z.array(z.string().min(1)).min(2),
+        businessGoals: z.array(z.string().min(1)).min(2),
+        engagementModes: z.array(EngagementModeSchema).min(1),
+        contextualLimitations: z.array(z.string().min(1)).min(2),
+      })
+      .strict(),
+    composition: z
+      .object({
+        hierarchyStrategy: z.string().min(10),
+        gridSystem: z.string().min(5),
+        alignmentDiscipline: z.string().min(5),
+        whitespaceStrategy: z.string().min(5),
+        densityGuidance: z.string().min(5),
+        layoutPatterns: z.array(z.string().min(1)).min(2),
+        responsiveAdaptation: z.array(z.string().min(1)).min(2),
+      })
+      .strict(),
+    typography: z
+      .object({
+        strategy: z.string().min(10),
+        pairingPrinciples: z.array(z.string().min(1)).min(2),
+        scaleApproach: z.string().min(5),
+        measureGuidance: z.string().min(5),
+        numeralTreatment: z.string().min(5),
+        antiPatterns: z.array(z.string().min(1)).min(1),
+      })
+      .strict(),
+    color: z
+      .object({
+        strategy: z.string().min(10),
+        themeCompatibility: z.array(DirectionThemeModeSchema).min(1),
+        contrastFloor: z.string().min(10),
+        accentDiscipline: z.string().min(5),
+        semanticColorRules: z.array(z.string().min(1)).min(2),
+        paletteModes: z.array(z.string().min(1)).min(2),
+      })
+      .strict(),
+    imageryAndTexture: z
+      .object({
+        imageryStrategy: z.string().min(5),
+        iconographyStyle: z.string().min(5),
+        visualTexture: z.string().min(5),
+        mediaConstraints: z.array(z.string().min(1)).min(1),
+      })
+      .strict(),
+    surfacesAndGeometry: z
+      .object({
+        componentGeometry: z.string().min(5),
+        borderTreatment: z.string().min(5),
+        elevationStyle: z.enum(['FLAT', 'SUBTLE', 'LAYERED', 'HAIRLINE_RULED', 'OFFSET_HARD']),
+        surfaceHierarchy: z.string().min(5),
+        cornerRadiusStrategy: z.string().min(5),
+      })
+      .strict(),
+    interactionAndMotion: z
+      .object({
+        interactionStyle: z.string().min(5),
+        feedbackPatterns: z.array(z.string().min(1)).min(2),
+        motionPhilosophy: z.string().min(5),
+        timingGuidance: z.string().min(5),
+        reducedMotionBehavior: z.string().min(10),
+        keyboardAndFocusStandards: z.array(z.string().min(1)).min(2),
+      })
+      .strict(),
+    accessibilityAndUsability: z
+      .object({
+        normativeFloors: z.array(z.string().min(1)).min(3),
+        aestheticConflictGuardrails: z.array(z.string().min(1)).min(2),
+        usabilityConstraints: z.array(z.string().min(1)).min(2),
+        cognitiveLoadNotes: z.string().min(5),
+      })
+      .strict(),
+    adaptability: z
+      .object({
+        variations: z.array(z.string().min(1)).min(2),
+        compatibleHybrids: z.array(DirectionHybridCompatibilitySchema).min(1),
+        contextualExceptions: z.array(z.string().min(1)).min(1),
+        commonMisuses: z.array(z.string().min(1)).min(2),
+      })
+      .strict(),
+    antiGenericGuidance: z
+      .object({
+        antiPatternIds: z.array(z.string().regex(/^ANTI-[A-Z0-9]+-\d{3}$/)).min(2),
+        designDirectives: z.array(z.string().min(1)).min(2),
+        contextualAllowances: z.array(z.string().min(1)).min(1),
+      })
+      .strict(),
+    evaluationCriteria: z.array(DirectionEvaluationCriterionSchema).min(3),
+    positivePatternIds: z.array(z.string().regex(/^PATT-[A-Z]+-\d{3}$/)).min(1),
+    evidence: z.array(DirectionEvidenceRefSchema).min(2),
+    claims: z.array(DirectionEpistemicClaimSchema).min(4),
+    dimensions: DirectionDimensionProfileSchema,
+    brownfieldCompatibility: z
+      .object({
+        identityPreservationRule: z.string().min(10),
+        safeTokenAdjustments: z.array(z.string().min(1)).min(2),
+        requiresExplicitApproval: z.array(z.string().min(1)).min(2),
+      })
+      .strict(),
+    provenance: z
+      .object({
+        source: z.enum(['UIFORGE_PHASE_08_1_CANONICAL', 'USER_EXTENSION', 'PROJECT_DERIVED']),
+        authoredVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+        lastReviewed: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      })
+      .strict(),
+  })
+  .strict();
+export type VisualDirectionProfile = z.infer<typeof VisualDirectionProfileSchema>;
+
+export const VisualDirectionComparisonSchema = z
+  .object({
+    leftId: VisualDirectionIdSchema,
+    rightId: VisualDirectionIdSchema,
+    normalizedDistance: z.number().min(0).max(1),
+    distinctivenessLevel: z.enum(['HIGH', 'MODERATE', 'LOW_OVERLAP_RISK']),
+    axisDeltas: z.record(z.string(), z.number().int().min(-4).max(4)),
+    sharedSuitableCategories: z.array(ProductCategoryEnumSchema),
+    leftOnlyCategories: z.array(ProductCategoryEnumSchema),
+    rightOnlyCategories: z.array(ProductCategoryEnumSchema),
+    explicitHybridCompatible: z.boolean(),
+    hybridNote: z.string().optional(),
+    sharedAccessibilityFloor: z.string().min(1),
+  })
+  .strict();
+export type VisualDirectionComparison = z.infer<typeof VisualDirectionComparisonSchema>;
+
+export const VisualDirectionHybridSchema = z
+  .object({
+    hybridId: z.string().min(1),
+    primaryId: VisualDirectionIdSchema,
+    secondaryId: VisualDirectionIdSchema,
+    secondaryWeight: z.number().min(0.1).max(0.45),
+    compatibilityStatus: z.enum(['COMPATIBLE', 'EXPERIMENTAL_CAUTION']),
+    blendedDimensions: DirectionDimensionProfileSchema,
+    inheritedFromPrimary: z.array(z.string().min(1)),
+    borrowedFromSecondary: z.array(z.string().min(1)),
+    conflictNotes: z.array(z.string()),
+    accessibilityFloor: z.string().min(1),
+    balanceRule: z.string().min(1),
+  })
+  .strict();
+export type VisualDirectionHybrid = z.infer<typeof VisualDirectionHybridSchema>;
+
+export const DirectionCompatibilityAssessmentSchema = z
+  .object({
+    directionId: VisualDirectionIdSchema,
+    name: z.string().min(1),
+    fit: z.enum(['SUITABLE', 'CAUTION', 'UNSUITABLE', 'CONDITIONAL_BROWNFIELD']),
+    reasons: z.array(z.string().min(1)).min(1),
+    warnings: z.array(z.string()),
+    themeCompatible: z.boolean(),
+    brownfieldPreservationRequired: z.boolean(),
+    preservesUserConstraints: z.boolean(),
+    matchedPositivePatterns: z.array(z.string()),
+  })
+  .strict();
+export type DirectionCompatibilityAssessment = z.infer<
+  typeof DirectionCompatibilityAssessmentSchema
+>;

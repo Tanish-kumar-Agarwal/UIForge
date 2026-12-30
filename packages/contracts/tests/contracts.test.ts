@@ -34,6 +34,9 @@ import {
   ProductSpecificationSnapshotSchema,
   SpecificationValidationReportSchema,
   TechRestrictionStatusSchema,
+  VisualDirectionComparisonSchema,
+  VisualDirectionHybridSchema,
+  VisualDirectionProfileSchema,
   UIForgeError,
   ErrorCode,
   ErrorCategory,
@@ -1000,6 +1003,226 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
       expect(TechRestrictionStatusSchema.parse(status)).toBe(status);
     }
     expect(() => TechRestrictionStatusSchema.parse('USER_INVALID_STATUS')).toThrow();
+  });
+
+  it('validates Contract 32 VisualDirectionProfile, comparison, and hybrid schemas strictly', () => {
+    const profile = VisualDirectionProfileSchema.parse({
+      id: 'VDIR-TEST-LAB',
+      slug: 'test-lab',
+      name: 'Test Lab',
+      version: '1.0.0',
+      status: 'CUSTOM',
+      coreArchetype: 'Clean experimental fixture verifying strict Contract 32 validation.',
+      philosophy: {
+        designPhilosophy: 'Structured test language prioritizing legibility and precision.',
+        definingCharacteristics: ['High clarity', 'Strict alignment', 'Minimal chrome'],
+        emotionalImpact: ['Clear', 'Calm'],
+        antiStereotypes: [
+          'Avoid forcing dark mode on technical tools.',
+          'Avoid empty whitespace bloat.',
+        ],
+      },
+      applicability: {
+        suitableProductCategories: ['developer-tools'],
+        cautionedProductCategories: ['ecommerce'],
+        unsuitableProductCategories: ['editorial'],
+        targetAudiences: ['Engineers', 'Design system maintainers'],
+        businessGoals: ['Speed comprehension', 'Reduce errors'],
+        engagementModes: ['NEW_PROJECT'],
+        contextualLimitations: ['Not intended for narrative magazines.', 'Requires clear labels.'],
+      },
+      composition: {
+        hierarchyStrategy: 'Lead with concise section headers and aligned content tracks.',
+        gridSystem: '12-column responsive CSS Grid.',
+        alignmentDiscipline: 'Flush-left alignment.',
+        whitespaceStrategy: 'Functional grouping spacing.',
+        densityGuidance: 'Moderate balanced density.',
+        layoutPatterns: ['Two-pane workspace', 'Ruled index table'],
+        responsiveAdaptation: ['Stack panes cleanly on mobile.', 'Wrap wide tables locally.'],
+      },
+      typography: {
+        strategy: 'Humanist sans paired with tabular monospace for identifiers.',
+        pairingPrinciples: ['Readable body sans', 'Balanced code monospace'],
+        scaleApproach: 'Compact 1.2 ratio.',
+        measureGuidance: '45–75ch prose measure.',
+        numeralTreatment: 'Tabular lining numerals.',
+        antiPatterns: ['Tiny low-contrast captions'],
+      },
+      color: {
+        strategy: 'Neutral canvas with restrained accent hues.',
+        themeCompatibility: ['LIGHT', 'DARK'],
+        contrastFloor: 'WCAG 2.2 AA 4.5:1 text and 3:1 UI controls.',
+        accentDiscipline: 'One primary accent.',
+        semanticColorRules: ['Pair status hue with text.', 'Never invert error semantics.'],
+        paletteModes: ['Neutral light', 'Low-glare dark slate'],
+      },
+      imageryAndTexture: {
+        imageryStrategy: 'Diagrams and UI captures over stock filler.',
+        iconographyStyle: 'Crisp monoline icons.',
+        visualTexture: 'Flat hairline-ruled planes.',
+        mediaConstraints: ['Explicit aspect ratios on media.'],
+      },
+      surfacesAndGeometry: {
+        componentGeometry: 'Rectilinear controls.',
+        borderTreatment: '1px neutral borders.',
+        elevationStyle: 'HAIRLINE_RULED',
+        surfaceHierarchy: 'Canvas, surface, overlay.',
+        cornerRadiusStrategy: '4px uniform corners.',
+      },
+      interactionAndMotion: {
+        interactionStyle: 'Direct predictable controls.',
+        feedbackPatterns: ['Inline status confirmation', 'Actionable empty states'],
+        motionPhilosophy: 'Fast functional transitions only.',
+        timingGuidance: '100–180ms.',
+        reducedMotionBehavior: 'Disable non-essential motion on prefers-reduced-motion: reduce.',
+        keyboardAndFocusStandards: ['Visible :focus-visible outline', 'Full keyboard operability'],
+      },
+      accessibilityAndUsability: {
+        normativeFloors: [
+          'WCAG 2.2 AA 4.5:1 text contrast',
+          'WCAG 2.2 AA 3:1 non-text contrast',
+          'SC 2.5.8 24x24px pointer target minimum',
+        ],
+        aestheticConflictGuardrails: ['Never remove labels.', 'Never suppress focus rings.'],
+        usabilityConstraints: ['No hover-only critical info.', 'Clear error recovery.'],
+        cognitiveLoadNotes: 'Keep navigation chunked into small groups.',
+      },
+      adaptability: {
+        variations: ['Light docs mode', 'Dark diagnostics mode'],
+        compatibleHybrids: [
+          {
+            directionId: 'VDIR-SWISS',
+            blendRationale: 'Reinforces grid discipline.',
+            balanceRule: 'Primary governs tone; Swiss governs alignment.',
+          },
+        ],
+        contextualExceptions: ['Compact rows OK with >= 24px target spacing.'],
+        commonMisuses: ['Pitch-black neon clutter', 'Truncating error codes'],
+      },
+      antiGenericGuidance: {
+        antiPatternIds: ['ANTI-COL-003', 'ANTI-RSP-003'],
+        designDirectives: ['Support light mode cleanly.', 'Avoid decorative blur blobs.'],
+        contextualAllowances: ['Dense tables justified for log inspection.'],
+      },
+      evaluationCriteria: [
+        {
+          id: 'VEVAL-TST-01',
+          metric: 'ContrastFloor',
+          target: '>= 4.5:1 body text',
+          epistemicTier: 'NORMATIVE_STANDARD',
+          verificationMethod: 'AUTOMATED_BROWSER',
+        },
+        {
+          id: 'VEVAL-TST-02',
+          metric: 'Measure',
+          target: '45–75ch prose',
+          epistemicTier: 'EVIDENCE_SUPPORTED_HEURISTIC',
+          verificationMethod: 'AUTOMATED_BROWSER',
+        },
+        {
+          id: 'VEVAL-TST-03',
+          metric: 'Alignment',
+          target: 'Consistent grid rails',
+          epistemicTier: 'CONTEXTUAL_CONVENTION',
+          verificationMethod: 'HUMAN_REVIEW',
+        },
+      ],
+      positivePatternIds: ['PATT-DEV-001'],
+      evidence: [
+        { evidenceId: 'EVID-A11Y-001', relevance: 'Contrast baseline.' },
+        { evidenceId: 'EVID-TYP-001', relevance: 'Reading measure.' },
+      ],
+      claims: [
+        {
+          statement: 'Body text meets 4.5:1 contrast.',
+          epistemicTier: 'NORMATIVE_STANDARD',
+          confidence: 'HIGH',
+          evidenceIds: ['EVID-A11Y-001'],
+        },
+        {
+          statement: '45–75ch measure improves readability.',
+          epistemicTier: 'EVIDENCE_SUPPORTED_HEURISTIC',
+          confidence: 'HIGH',
+          evidenceIds: ['EVID-TYP-001'],
+        },
+        {
+          statement: 'Hairline borders fit documentation layouts.',
+          epistemicTier: 'CONTEXTUAL_CONVENTION',
+          confidence: 'MEDIUM',
+          evidenceIds: [],
+        },
+        {
+          statement: 'Blue vs slate accent hue is subjective.',
+          epistemicTier: 'SUBJECTIVE_PREFERENCE',
+          confidence: 'HIGH',
+          evidenceIds: [],
+        },
+      ],
+      dimensions: {
+        informationDensity: 3,
+        whitespaceRatio: 3,
+        typographicContrast: 2,
+        structuralRigidity: 4,
+        colorChroma: 2,
+        surfaceElevation: 1,
+        motionExpressiveness: 1,
+        cornerGeometry: 2,
+        ornamentation: 1,
+        contentScannabilityFocus: 'TASK_EXECUTION',
+      },
+      brownfieldCompatibility: {
+        identityPreservationRule: 'Preserve existing brand tokens during incremental polish.',
+        safeTokenAdjustments: ['Contrast fixes', 'Tabular numerals'],
+        requiresExplicitApproval: ['Theme switch', 'Font swap'],
+      },
+      provenance: {
+        source: 'USER_EXTENSION',
+        authoredVersion: '1.0.0',
+        lastReviewed: '2026-12-30',
+      },
+    });
+    expect(profile.id).toBe('VDIR-TEST-LAB');
+
+    // Negative: reject bad ID, out-of-range axis, and extra unknown property (.strict())
+    expect(() => VisualDirectionProfileSchema.parse({ ...profile, id: 'bad-id' })).toThrow();
+    expect(() =>
+      VisualDirectionProfileSchema.parse({
+        ...profile,
+        dimensions: { ...profile.dimensions, informationDensity: 6 },
+      }),
+    ).toThrow();
+    expect(() => VisualDirectionProfileSchema.parse({ ...profile, sneaky: true })).toThrow();
+
+    expect(
+      VisualDirectionComparisonSchema.parse({
+        leftId: 'VDIR-EDITORIAL',
+        rightId: 'VDIR-DATA-DENSE',
+        normalizedDistance: 0.55,
+        distinctivenessLevel: 'HIGH',
+        axisDeltas: { informationDensity: -3 },
+        sharedSuitableCategories: [],
+        leftOnlyCategories: ['editorial'],
+        rightOnlyCategories: ['dashboards'],
+        explicitHybridCompatible: false,
+        sharedAccessibilityFloor: 'WCAG 2.2 AA',
+      }).distinctivenessLevel,
+    ).toBe('HIGH');
+
+    expect(() =>
+      VisualDirectionHybridSchema.parse({
+        hybridId: 'HYB-BAD',
+        primaryId: 'VDIR-EDITORIAL',
+        secondaryId: 'VDIR-SWISS',
+        secondaryWeight: 0.8,
+        compatibilityStatus: 'COMPATIBLE',
+        blendedDimensions: profile.dimensions,
+        inheritedFromPrimary: [],
+        borrowedFromSecondary: [],
+        conflictNotes: [],
+        accessibilityFloor: 'WCAG 2.2 AA',
+        balanceRule: 'Primary leads.',
+      }),
+    ).toThrow();
   });
 
   it('instantiates and serializes UIForgeError with correct taxonomy', () => {
