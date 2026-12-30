@@ -13,11 +13,13 @@ import {
   RequirementIntelligenceEngine,
   analyzeDesignContext,
   analyzeDesignReferences,
+  classifySegmentIntent,
   computeContextualWeights,
   evaluateAndSelectDirection,
   generateVisualDirectionCandidates,
   renderDesignDecisionMarkdown,
   selectDirectionAndRecordDecision,
+  validateResolvedIpAddress,
   validateSafeReferenceUrl,
   verifyDecisionRecordIntegrity,
 } from '../src/index.js';
@@ -483,7 +485,7 @@ describe('Phases 08.4, 08.5 & 08.6 — Evaluation, Reference Intelligence & Deci
     expect(c0Eval.eligible).toBe(false);
     expect(c0Eval.rank).toBeUndefined();
     expect(sel.selectedCandidateId).not.toBe(c0.candidateId);
-    expect(sel.warnings.some((w) => /Low accessibility weight/i.test(w))).toBe(true);
+    expect(sel.warnings.some((w) => /Low normalized accessibility weight/i.test(w))).toBe(true);
   });
 
   it('09: anchors missing evidence neutrally and abstains on unresolved close ties', async () => {
@@ -831,7 +833,384 @@ describe('Phases 08.4, 08.5 & 08.6 — Evaluation, Reference Intelligence & Deci
     expect(
       brutalEval?.hardConstraints.find((hc) => hc.constraintId === 'HC-BRAND-MANDATE')?.passed,
     ).toBe(false);
-    expect(sel.warnings.some((w) => /Low usability weight/i.test(w))).toBe(true);
-    expect(sel.warnings.some((w) => /High distinctiveness weight/i.test(w))).toBe(true);
+    expect(sel.warnings.some((w) => /Low normalized usability weight/i.test(w))).toBe(true);
+    expect(sel.warnings.some((w) => /High normalized distinctiveness weight/i.test(w))).toBe(true);
+  });
+
+  it('20: [DEF-P0-01] never crashes with raw ZodError on minimal/unclassified or harsh-environment prompts', async () => {
+    for (const prompt of [
+      'Build a business website. No dark mode.',
+      'Build an industrial warehouse console for gloved operators on rugged tablets.',
+      'Build an arctic monitoring terminal for field engineers wearing thick insulated mittens in extreme cold.',
+    ]) {
+      const spec = await buildSpec(prompt);
+      const set = generateVisualDirectionCandidates(spec);
+      expect(set.candidates.length).toBeGreaterThanOrEqual(1);
+      for (const c of set.candidates) {
+        expect(
+          c.strategies.contentHierarchy.informationPrioritization.length,
+        ).toBeGreaterThanOrEqual(2);
+      }
+    }
+    const mittenSpec = await buildSpec(
+      'Build an arctic monitoring terminal for field engineers wearing thick insulated mittens in extreme cold.',
+    );
+    const mittenSet = generateVisualDirectionCandidates(mittenSpec);
+    expect(
+      mittenSet.candidates[0]?.strategies.responsiveBehavior.touchAndKeyboardUsability.some((t) =>
+        /exceed 44px/i.test(t),
+      ),
+    ).toBe(true);
+  });
+
+  it('21: [DEF-P0-02 & DEF-P1-02] preserves trailing prohibitions and blocks DUAL/SYSTEM under dark/light bans', async () => {
+    const spec = await buildSpec(
+      'Build an editorial architecture magazine featuring long-form essays and serif display typography. Dark mode prohibited.',
+    );
+    expect(spec.visualConstraints.themeMode).not.toBe('DARK');
+    const out = await selectDirectionAndRecordDecision(spec);
+    expect(
+      out.decision.constraintsAndAssumptions.preservedExclusions.some((e) =>
+        /dark mode prohibited/i.test(e),
+      ),
+    ).toBe(true);
+    for (const c of out.candidateSet.candidates) {
+      expect(c.strategies.colorStrategy.allowedThemeModes).not.toContain('DARK');
+      expect(c.strategies.colorStrategy.allowedThemeModes).not.toContain('DUAL');
+      expect(c.strategies.colorStrategy.allowedThemeModes).not.toContain('SYSTEM');
+    }
+    // Tampering a candidate to allow DUAL under "Dark mode prohibited." must fail HC-USER-EXCLUSIONS
+    const tampered = structuredClone(out.candidateSet);
+    (
+      tampered.candidates[0]!.strategies.colorStrategy as { allowedThemeModes: string[] }
+    ).allowedThemeModes = ['LIGHT', 'DUAL'];
+    const evalRes = evaluateAndSelectDirection(tampered, out.context);
+    const vdc01 = evalRes.evaluations.find((e) => e.candidateId === 'VDC-01');
+    expect(vdc01?.eligible).toBe(false);
+    expect(
+      vdc01?.hardConstraints.find((h) => h.constraintId === 'HC-USER-EXCLUSIONS')
+        ?.verificationStatus,
+    ).toBe('VIOLATED');
+  });
+
+  it('22: [DEF-P1-01 & DEF-P2-06] blocks trailing-dot FQDN, NAT64/6to4/Teredo IPv6, non-web ports, and PNG dimension bombs', async () => {
+    for (const badUrl of [
+      'http://localhost./',
+      'http://127.0.0.1./',
+      'http://metadata.google.internal./',
+      'http://[64:ff9b::127.0.0.1]/',
+      'http://[2002:7f00:0001::1]/',
+      'http://[2001:0000:4136:e378::1]/',
+      'http://example.com:22/',
+      'http://example.com:6379/',
+    ]) {
+      expect(() => validateSafeReferenceUrl(badUrl), badUrl).toThrow(UIForgeError);
+    }
+    // Valid web ports remain permitted
+    expect(validateSafeReferenceUrl('https://example.org:443/guide')).toContain('example.org');
+    expect(validateSafeReferenceUrl('http://example.org:80/guide')).toContain('example.org');
+
+    const bomb = await analyzeDesignReferences([
+      {
+        referenceId: 'REF-BOMB',
+        sourceType: 'UPLOADED_SCREENSHOT',
+        label: 'bomb.png',
+        fileName: 'bomb.png',
+        contentBase64: makeMinimalPngBase64(65535, 65535),
+      },
+    ]);
+    expect(bomb.references[0]?.status).toBe('UNSUPPORTED_FORMAT');
+    expect(bomb.references[0]?.rejectionReason).toMatch(/dimension|pixel/i);
+  });
+
+  it('23: [DEF-P1-03, DEF-P1-04 & DEF-P3-01] validates normalized weights, removes rigidity/ref bias, and matches rounded totals', async () => {
+    const edSpec = await buildSpec(
+      'Build an editorial architecture magazine featuring long-form essays and serif display typography.',
+    );
+    const edCtx = analyzeDesignContext(edSpec);
+    const edSet = generateVisualDirectionCandidates(edSpec);
+
+    const huge = evaluateAndSelectDirection(edSet, edCtx, {
+      weightOverrides: { brandFit: 100, usability: 100 },
+    });
+    expect(huge.weights.accessibility).toBeLessThan(0.08);
+    expect(huge.warnings.some((w) => /Low normalized accessibility weight/i.test(w))).toBe(true);
+
+    const uniform = evaluateAndSelectDirection(edSet, edCtx, {
+      weightOverrides: {
+        brandFit: 0.05,
+        audienceFit: 0.05,
+        readability: 0.05,
+        contentFit: 0.05,
+        usability: 0.05,
+        distinctiveness: 0.05,
+        technicalFeasibility: 0.05,
+        accessibility: 0.05,
+      },
+    });
+    expect(uniform.weights.accessibility).toBe(0.125);
+    expect(uniform.warnings.some((w) => /Low normalized/i.test(w))).toBe(false);
+
+    // Distinctiveness must not reward structural rigidity over playful expressive axes
+    const playSpec = await buildSpec(
+      'Build a cheerful playful kids education app with warm friendly quizzes.',
+    );
+    const playCtx = analyzeDesignContext(playSpec);
+    const playSet = generateVisualDirectionCandidates(playSpec);
+    const playSel = evaluateAndSelectDirection(playSet, playCtx);
+    const playfulDist = playSel.evaluations
+      .find((e) => e.primaryDirectionId === 'VDIR-PLAYFUL')
+      ?.criterionScores.find((c) => c.criterion === 'distinctiveness')?.score;
+    const corpDist = playSel.evaluations
+      .find((e) => e.primaryDirectionId === 'VDIR-CORPORATE')
+      ?.criterionScores.find((c) => c.criterion === 'distinctiveness')?.score;
+    if (playfulDist !== undefined && corpDist !== undefined) {
+      expect(playfulDist).toBeGreaterThan(corpDist);
+    }
+
+    // Rounding parity: reported totalWeightedScore === exact rounded sum of weightedContribution
+    for (const ev of playSel.evaluations) {
+      const sumDisplayed = Number(
+        ev.criterionScores.reduce((acc, c) => acc + c.weightedContribution, 0).toFixed(4),
+      );
+      expect(ev.totalWeightedScore).toBe(sumDisplayed);
+    }
+  });
+
+  it('24: [DEF-P1-05] marks unchecked mandatory brand rules UNVERIFIED, blocks unconditional SELECTED and refBoost', async () => {
+    const edSpec = await buildSpec(
+      'Build an editorial architecture magazine featuring long-form essays and serif display typography.',
+    );
+    const baseOut = await selectDirectionAndRecordDecision(edSpec);
+    const refOut = await selectDirectionAndRecordDecision(edSpec, {
+      references: [
+        {
+          referenceId: 'REF-UNCHECKABLE',
+          sourceType: 'BRAND_GUIDELINES',
+          label: 'Typography mandate',
+          userApprovedMandatory: true,
+          textContent: 'Never use serif fonts anywhere on the site.',
+        },
+      ],
+    });
+
+    const hcBrand = refOut.decision.evaluation.evaluations[0]?.hardConstraints.find(
+      (h) => h.constraintId === 'HC-BRAND-MANDATE',
+    );
+    expect(hcBrand?.verificationStatus).toBe('UNVERIFIED');
+    expect(hcBrand?.evidence).toMatch(/UNVERIFIED/);
+    expect(hcBrand?.evidence).not.toMatch(/complies with 1 mandatory/i);
+    expect(refOut.decision.outcome).toBe('SELECTED_WITH_CONDITIONS');
+    expect(refOut.decision.constraintsAndAssumptions.unverifiedMandatoryRules?.length).toBe(1);
+    expect(refOut.decision.requiredApprovals.some((a) => /UNVERIFIED mandatory/i.test(a))).toBe(
+      true,
+    );
+
+    // No free +0.5 brandFit boost on unverified rules
+    const baseBf = baseOut.decision.evaluation.evaluations[0]?.criterionScores.find(
+      (c) => c.criterion === 'brandFit',
+    )?.score;
+    const refBf = refOut.decision.evaluation.evaluations[0]?.criterionScores.find(
+      (c) => c.criterion === 'brandFit',
+    )?.score;
+    expect(refBf).toBe(baseBf);
+  });
+
+  it('25: [DEF-P2-01] renders complete DDR Markdown parity including 8-criterion matrix, constraints, refs, and SHA-256 notice', async () => {
+    const spec = await buildSpec(
+      'Build an institutional fintech treasury dashboard with dense cashflow tables, real-time alerts, WCAG 2.2 AA contrast, and calm trustworthy authority for CFOs.',
+    );
+    const out = await selectDirectionAndRecordDecision(spec);
+    const md = renderDesignDecisionMarkdown(out.decision);
+
+    expect(md).toContain('## Eight-Criterion Evaluation Matrix');
+    expect(md).toContain('## Tie & Sensitivity Analysis');
+    expect(md).toContain('## Hard Constraint Verification');
+    expect(md).toContain('## Reference Influence & Originality Guardrail');
+    expect(md).toContain('## Constraints, Preserved Exclusions & Assumptions');
+    expect(md).toContain('## Risks & Trade-Offs');
+    expect(md).toContain('## Unresolved Questions');
+    expect(md).toContain('## Limitations & Integrity Notice');
+    expect(md).toMatch(/NOT cryptographic authentication/i);
+    for (const key of [
+      'brandFit',
+      'audienceFit',
+      'readability',
+      'contentFit',
+      'usability',
+      'distinctiveness',
+      'technicalFeasibility',
+      'accessibility',
+    ]) {
+      expect(md).toContain(`\`${key}\``);
+    }
+  });
+
+  it('26: [DEF-P2-02, DEF-P2-03 & DEF-P2-05] synthesizes genuine hybrids, scopes isDataFocused, and retains multi-industry dashboards', async () => {
+    const edSpec = await buildSpec(
+      'Build an editorial architecture magazine featuring long-form essays and serif display typography.',
+    );
+    const edSet = generateVisualDirectionCandidates(edSpec);
+    const hybrid = edSet.candidates.find((c) => c.approach === 'HYBRID_DIRECTION');
+    expect(hybrid).toBeDefined();
+    expect(hybrid!.strategies.layoutStrategy.composition).toMatch(/Synthesized/i);
+    expect(hybrid!.strategies.layoutStrategy.gridSystem).toMatch(/Secondary modules/i);
+    expect(hybrid!.strategies.typographyStrategy.hierarchyApproach).toMatch(/Dual-register/i);
+    expect(hybrid!.strategies.colorStrategy.accentDiscipline).toMatch(/Unified accent discipline/i);
+
+    const finMktSpec = await buildSpec(
+      'Build a simple marketing landing page for a fintech startup explaining our mission.',
+    );
+    const finMktSet = generateVisualDirectionCandidates(finMktSpec);
+    expect(
+      finMktSet.candidates.every(
+        (c) => !/^Mandatory tabular-nums/i.test(c.strategies.typographyStrategy.numeralTreatment),
+      ),
+    ).toBe(true);
+
+    const multiSpec = await buildSpec(
+      'Build a climate-data journal combining long-form editorial essays with dense interactive emissions dashboards and an artisan map marketplace.',
+    );
+    const cats = [
+      multiSpec.productContext.primaryCategory,
+      ...multiSpec.productContext.secondaryCategories,
+    ];
+    expect(cats).toContain('editorial');
+    expect(cats).toContain('dashboards');
+    expect(cats).toContain('marketplace');
+  });
+
+  it('27: [DEF-R2-01] returns NO_VIABLE_CANDIDATES cleanly when both dark and light modes are prohibited', async () => {
+    const spec = await buildSpec('Build an editorial magazine. No dark mode and no light mode.');
+    const set = generateVisualDirectionCandidates(spec);
+    expect(set.status).toBe('NO_VIABLE_CANDIDATES');
+    expect(set.generatedCount).toBe(0);
+    expect(set.candidates).toEqual([]);
+    expect(set.conflictingConstraints.some((c) => /both dark mode and light mode/i.test(c))).toBe(
+      true,
+    );
+  });
+
+  it('28: [DEF-R2-02] classifies neither/nor clauses as PROHIBITED across extraction and direction gating', async () => {
+    expect(classifySegmentIntent('Neither dark mode nor brutalism.')).toBe('PROHIBITED');
+    const spec = await buildSpec('Build a portfolio website. Neither dark mode nor brutalism.');
+    expect(spec.visualConstraints.themeMode).not.toBe('DARK');
+    const out = await selectDirectionAndRecordDecision(spec);
+    expect(
+      out.decision.constraintsAndAssumptions.preservedExclusions.some((e) =>
+        /neither dark mode nor brutalism/i.test(e),
+      ),
+    ).toBe(true);
+    for (const c of out.candidateSet.candidates) {
+      expect(c.primaryDirectionId).not.toBe('VDIR-BRUTALIST');
+      expect(c.secondaryDirectionId).not.toBe('VDIR-BRUTALIST');
+      expect(c.strategies.colorStrategy.allowedThemeModes).not.toContain('DARK');
+      expect(c.strategies.colorStrategy.allowedThemeModes).not.toContain('DUAL');
+      expect(c.strategies.colorStrategy.allowedThemeModes).not.toContain('SYSTEM');
+    }
+  });
+
+  it('29: [DEF-R2-03] does not flip affirmative relative clauses ("accounts that are banned") to PROHIBITED', async () => {
+    expect(classifySegmentIntent('Support viewing accounts that are banned.')).toBe('REQUIRED');
+    expect(classifySegmentIntent('Review users whose accounts are banned.')).toBe('REQUIRED');
+    expect(classifySegmentIntent('Show items which are disabled.')).toBe('REQUIRED');
+    expect(classifySegmentIntent('Dark mode prohibited.')).toBe('PROHIBITED');
+    expect(classifySegmentIntent('Light mode forbidden.')).toBe('PROHIBITED');
+
+    const spec = await buildSpec(
+      'Build an admin moderation console with search and filtering to review users whose accounts are banned.',
+    );
+    expect(spec.productContext.primaryCategory).toBe('administration');
+    expect(
+      spec.functionalRequirements.items.some(
+        (r) => r.id === 'REQ-SEARCH' && r.priority !== 'PROHIBITED',
+      ),
+    ).toBe(true);
+    expect(
+      spec.functionalRequirements.items.some(
+        (r) => r.id === 'REQ-FILTER' && r.priority !== 'PROHIBITED',
+      ),
+    ).toBe(true);
+  });
+
+  it('30: [DEF-R2-04 & DEF-R2-05] blocks special-use IPv6 ranges and records circular Figma JSON cycles', async () => {
+    for (const badUrl of [
+      'http://[::127.0.0.1]/',
+      'http://[::7f00:1]/',
+      'http://[::ffff:0:127.0.0.1]/',
+      'http://[2001:db8::1]/',
+      'http://[ff02::1]/',
+      'http://[100::1]/',
+    ]) {
+      expect(() => validateSafeReferenceUrl(badUrl), badUrl).toThrow(UIForgeError);
+    }
+    for (const badIp of [
+      '::7f00:1',
+      '::127.0.0.1',
+      '::ffff:0:127.0.0.1',
+      '2001:db8::1',
+      'ff02::1',
+      '100::1',
+    ]) {
+      expect(() => validateResolvedIpAddress(badIp), badIp).toThrow(UIForgeError);
+    }
+    expect(validateResolvedIpAddress('2001:4860:4860::8888')).toBe('2001:4860:4860::8888');
+
+    const circ: Record<string, unknown> = { name: 'Root', type: 'FRAME', layoutMode: 'VERTICAL' };
+    circ['self'] = circ;
+    const res = await analyzeDesignReferences([
+      { referenceId: 'REF-CIRC-REG', sourceType: 'FIGMA_EXPORT', label: 'Circ', jsonContent: circ },
+    ]);
+    expect(res.references[0]?.status).toBe('ANALYZED');
+    expect(res.references[0]?.limitations.some((l) => /Circular object reference/i.test(l))).toBe(
+      true,
+    );
+  });
+
+  it('31: [DEF-R3-01 & DEF-R3-02] enforces all 12 + custom direction exclusions and avoid-animations 0ms override', async () => {
+    const indSpec = await buildSpec(
+      'Build a dashboard. Do not make it look industrial or brutalist.',
+    );
+    const indOut = await selectDirectionAndRecordDecision(indSpec);
+    for (const c of indOut.candidateSet.candidates) {
+      expect(c.primaryDirectionId).not.toBe('VDIR-INDUSTRIAL');
+      expect(c.secondaryDirectionId).not.toBe('VDIR-INDUSTRIAL');
+      expect(c.primaryDirectionId).not.toBe('VDIR-BRUTALIST');
+      expect(c.secondaryDirectionId).not.toBe('VDIR-BRUTALIST');
+    }
+
+    const minSpec = await buildSpec(
+      'Build a business website. No minimalism or corporate aesthetics.',
+    );
+    const minOut = await selectDirectionAndRecordDecision(minSpec);
+    for (const c of minOut.candidateSet.candidates) {
+      expect(c.primaryDirectionId).not.toBe('VDIR-MINIMALIST');
+      expect(c.secondaryDirectionId).not.toBe('VDIR-MINIMALIST');
+      expect(c.primaryDirectionId).not.toBe('VDIR-CORPORATE');
+      expect(c.secondaryDirectionId).not.toBe('VDIR-CORPORATE');
+    }
+
+    const animSpec = await buildSpec(
+      'Build an editorial blog. Use light mode; avoid dark mode and avoid animations.',
+    );
+    const animOut = await selectDirectionAndRecordDecision(animSpec);
+    for (const c of animOut.candidateSet.candidates) {
+      expect(c.strategies.colorStrategy.allowedThemeModes).toEqual(['LIGHT']);
+      expect(c.strategies.motionStrategy.motionRestraint).toMatch(/0ms/i);
+    }
+
+    // Custom VDIR-* exclusion enforcement inside HC-USER-EXCLUSIONS
+    const customSpec = await buildSpec('Build an editorial blog. Avoid nordic-calm styling.');
+    const customCtx = analyzeDesignContext(customSpec);
+    const customSet = structuredClone(generateVisualDirectionCandidates(customSpec));
+    (customSet.candidates[0] as { primaryDirectionId: string }).primaryDirectionId =
+      'VDIR-NORDIC-CALM';
+    const customEval = evaluateAndSelectDirection(customSet, customCtx);
+    const vdc01 = customEval.evaluations.find((e) => e.candidateId === 'VDC-01');
+    expect(vdc01?.eligible).toBe(false);
+    expect(
+      vdc01?.hardConstraints.find((h) => h.constraintId === 'HC-USER-EXCLUSIONS')
+        ?.verificationStatus,
+    ).toBe('VIOLATED');
   });
 });
