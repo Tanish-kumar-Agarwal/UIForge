@@ -17,6 +17,13 @@ import type {
   WebsiteTypeEnum,
 } from '@uiforge/contracts';
 import type { NormalizedRequirementContext } from './types.js';
+import {
+  evaluatePatternIntent,
+  findSegmentEvidence,
+  hasPositiveMention,
+  splitPolaritySegments,
+  type PolaritySegment,
+} from './polarity.js';
 
 export interface ExtractedDimensions {
   productCategory: RequirementIntelligenceContent['productCategory'];
@@ -135,7 +142,7 @@ const PHASE_05_PATTERN_MAP: Record<ProductCategoryEnum, string[]> = {
   administration: ['PATT-ADM-001'],
   editorial: ['PATT-EDT-001'],
   portfolio: ['PATT-MKT-001'],
-  community: ['PATT-CON-001'],
+  community: [],
   'consumer-applications': ['PATT-CON-001'],
   'business-website': ['PATT-MKT-001'],
   other: ['PATT-MKT-001'],
@@ -323,7 +330,7 @@ const FEATURE_SPECS: Array<{
     title: 'User authentication and access flow',
     category: 'authentication',
     regex:
-      /\b(?:auth(?:entication)?|login|sign[\s-]?in|sign[\s-]?up|register|user\s+accounts?|private\s+accounts?|sso|oauth)\b/i,
+      /\b(?:auth(?:entication)?|login|sign[\s-]?in|sign[\s-]?up(?!\s+(?:for\s+(?:the|our)\s+)?newsletter)|register|user\s+accounts?|private\s+(?:user\s+)?accounts?|sso|oauth)\b/i,
     actor: 'Registered user',
     expectedBehavior: 'Users can authenticate and access protected views securely.',
     acceptance: [
@@ -685,6 +692,78 @@ function findEvidence(ctx: NormalizedRequirementContext, regex: RegExp, fallback
   return fallback;
 }
 
+function inferProvidedAssetType(asset: string): ContentRequirementItem['type'] {
+  if (/\b(?:photos?|images?|photography|gallery|videos?|banners?|media|lookbook)\b/i.test(asset)) {
+    return 'images-and-media';
+  }
+  if (/\b(?:logo|brand\s+assets?|brand\s+guidelines?|brand\s+kit|svg|icon\s+pack)\b/i.test(asset)) {
+    return 'brand-assets';
+  }
+  if (/\b(?:testimonials?|reviews?|customer\s+quotes?|social\s+proof)\b/i.test(asset)) {
+    return 'testimonials';
+  }
+  if (
+    /\b(?:privacy\s+policy|terms\s+of\s+service|legal|gdpr|hipaa|compliance|disclaimer)\b/i.test(
+      asset,
+    )
+  ) {
+    return 'legal-content';
+  }
+  if (/\b(?:charts?|graphs?|tables?|datasets?|csv|spreadsheet|reports?)\b/i.test(asset)) {
+    return 'tables-and-charts';
+  }
+  if (
+    /\b(?:product\s+(?:info|descriptions?|catalog|pricing|skus?|inventory)|menu\s+items?)\b/i.test(
+      asset,
+    )
+  ) {
+    return 'product-information';
+  }
+  if (/\b(?:translations?|localization|i18n|locales?)\b/i.test(asset)) {
+    return 'localization';
+  }
+  return 'headings-and-copy';
+}
+
+function assetMatchesCue(
+  asset: ContentRequirementItem,
+  cueType: ContentRequirementItem['type'],
+  cueRegex: RegExp,
+): boolean {
+  return asset.type === cueType || cueRegex.test(asset.description);
+}
+
+/**
+ * Splits a free-text audience candidate before infinitive purpose clauses
+ * (e.g. "hospital pharmacy staff to manage inventory SKUs" -> "hospital pharmacy staff")
+ * and trailing modifiers ("for free", "for now").
+ */
+function cleanAudienceCandidate(raw: string): string {
+  return raw
+    .trim()
+    .replace(
+      /\s+to\s+(?:manage|track|browse|buy|sell|view|review|create|edit|filter|search|monitor|book|access|submit|handle|help|build|run|use|organize|schedule|process|audit|update|delete|store|share|publish|explore|compare|pay|shop)\b.*$/i,
+      '',
+    )
+    .replace(/\s+for\s+(?:free|now|testing|demo|example)$/i, '')
+    .replace(/[\s,;:-]+$/g, '')
+    .trim();
+}
+
+function isNonAudiencePhrase(candidate: string): boolean {
+  if (candidate.length < 3) return true;
+  if (
+    /^(?:(?:a|an|the|my|our|their|your|this|better|easy|fast|simple|quick|more|less)\s+)?(?:tracking|managing|building|creating|viewing|booking|shopping|running|handling|editing|filtering|searching|monitoring|scheduling|organizing|storing|selling|buying|publishing|showing|making|improving|learning|testing|debugging|deploying|sending|receiving|using|keeping|protecting|preventing|supporting|finding|displaying|analyzing|reviewing|ordering|submitting|uploading|downloading|logging|auditing|exploring|comparing|browsing)\b/i.test(
+      candidate,
+    )
+  ) {
+    return true;
+  }
+  const nonAudienceHeadNoun =
+    /^(?:(?:my|the|a|an|this|our|your|their)\s+)?(?:[a-z0-9-]+\s+){0,3}(?:clothing|business|website|web\s+app|app|application|project|store|shop|company|startup|site|platform|tool|product|service|brand|portal|dashboard|page|blog|portfolio|system|storefront|marketplace|saas|clinic|agency|restaurant|firm|now|free|testing|example|demo|mobile|desktop|inventory|stock|orders|tasks|data|records|logs|files|metrics|reports|settings|emails|messages|content|launch|release|all|everything|nothing)$/i;
+  return nonAudienceHeadNoun.test(candidate);
+}
+
 /**
  * Extracts all 11 mandatory Phase 7.1 input-understanding dimensions deterministically.
  */
@@ -695,6 +774,11 @@ export function extractAllDimensions(
   const s = ctx.structured;
   const text = ctx.lowerText;
   const brownfield = projectAnalysis?.analysis;
+  const segments: PolaritySegment[] = splitPolaritySegments(ctx.clauses);
+  const positiveText = segments
+    .filter((seg) => seg.polarity === 'POSITIVE')
+    .map((seg) => seg.text)
+    .join('\n');
 
   // ------------------------------------------------------------------
   // 7.1.1 PRODUCT CATEGORY
@@ -715,10 +799,10 @@ export function extractAllDimensions(
   }
 
   for (const rule of CATEGORY_PATTERNS) {
-    if (rule.regex.test(text) && !matchedCategories.includes(rule.category)) {
+    if (hasPositiveMention(segments, rule.regex) && !matchedCategories.includes(rule.category)) {
       matchedCategories.push(rule.category);
       categoryEvidence.push(
-        `cue:${rule.label} ("${findEvidence(ctx, rule.regex, ctx.sanitizedText.slice(0, 120))}")`,
+        `cue:${rule.label} ("${findSegmentEvidence(segments, rule.regex, ctx.sanitizedText.slice(0, 120), 'POSITIVE')}")`,
       );
     }
   }
@@ -728,20 +812,28 @@ export function extractAllDimensions(
     categoryEvidence.push('No product category cues matched supported patterns.');
   } else if (categoryOrigin === 'UNRESOLVED') {
     categoryOrigin = 'INFERRED_REQUIREMENT';
-    categoryConfidence = matchedCategories.length === 1 ? 'MEDIUM' : 'MEDIUM';
+    categoryConfidence = 'MEDIUM';
   }
 
-  // Narrow ambiguity check: "clothing business" could be retail storefront vs catalog/wholesale
+  // Broaden transactional-vs-showcase ambiguity check across retail/shop categories
+  const businessCueMatch =
+    /\b(clothing|apparel|fashion|retail|business|shop|store|bakery|furniture|shoe|boutique|jewelry|merchandise|goods)\b/i.exec(
+      positiveText,
+    );
+  const explicitNegatedCheckout = evaluatePatternIntent(
+    segments,
+    /\b(?:checkout|cart|payments?)\b/i,
+  ).intents.includes('PROHIBITED');
   let categoryAmbiguity: string | undefined;
   if (
     matchedCategories.includes('ecommerce') &&
-    /\b(?:clothing|apparel|fashion|retail|business)\b/i.test(text) &&
+    businessCueMatch &&
+    !explicitNegatedCheckout &&
     !/\b(?:checkout|cart|buy\s+online|sell\s+online|catalog\s+only|wholesale|lookbook)\b/i.test(
-      text,
+      positiveText,
     )
   ) {
-    categoryAmbiguity =
-      'Unclear whether this clothing business needs transactional online checkout or a showcase/catalog website.';
+    categoryAmbiguity = `Unclear whether this ${businessCueMatch[1]!.toLowerCase()} business needs transactional online checkout or a showcase/catalog website.`;
   } else if (matchedCategories[0] === 'unknown') {
     categoryAmbiguity = 'Product domain/category could not be determined from supplied input.';
   }
@@ -791,19 +883,16 @@ export function extractAllDimensions(
   const audienceRegexes: Array<{ regex: RegExp; label: string }> = [
     {
       regex:
-        /\b(?:for|targeting|aimed\s+at|serving)\s+([a-z0-9\s,&/-]{3,60}?)(?=[.,;\n]|who|that|with|and\s+(?:we|i|it|needs?)|$)/gi,
+        /\b(?:for|targeting|aimed\s+at|serving)\s+([a-z0-9\s,&/-]{3,80}?)(?=[.,;\n]|\bwho\b|\bthat\b|\bwith\b|\band\s+(?:we|i|it|needs?)\b|$)/gi,
       label: 'explicit-audience',
     },
   ];
-  const nonAudienceHeadNoun =
-    /^(?:(?:my|the|a|an|this|our|your|their)\s+)?(?:[a-z0-9-]+\s+){0,3}(?:clothing|business|website|web\s+app|app|application|project|store|shop|company|startup|site|platform|tool|product|service|brand|portal|dashboard|page|blog|portfolio|system|storefront|marketplace|saas|clinic|agency|restaurant|firm|now|free|testing|example|demo|mobile|desktop)$/i;
   for (const rule of audienceRegexes) {
     let m: RegExpExecArray | null;
-    while ((m = rule.regex.exec(ctx.sanitizedText)) !== null) {
-      const candidate = (m[1] ?? '').trim();
+    while ((m = rule.regex.exec(positiveText)) !== null) {
+      const candidate = cleanAudienceCandidate(m[1] ?? '');
       if (
-        candidate.length >= 3 &&
-        !nonAudienceHeadNoun.test(candidate) &&
+        !isNonAudiencePhrase(candidate) &&
         !primaryUsers.some((u) => u.value.toLowerCase() === candidate.toLowerCase())
       ) {
         primaryUsers.push({
@@ -906,17 +995,21 @@ export function extractAllDimensions(
   }
 
   const hasB2B =
-    /\b(?:b2b|enterprise|business\s+customers?|teams?|organizations?|companies|clinicians?|doctors?|engineers?|developers?|admins?|staff)\b/i.test(
-      text,
+    /\b(?:b2b|enterprise|business(?:es|\s+customers?)|teams?|organizations?|companies|clinicians?|doctors?|engineers?|developers?|admins?|staff)\b/i.test(
+      positiveText,
     );
   const hasB2C =
     /\b(?:b2c|consumers?|shoppers?|patients?|students?|customers?|individuals?|readers?)\b/i.test(
-      text,
+      positiveText,
     );
+  const hasExplicitExternalConsumers =
+    /\b(?:b2c|consumers?|shoppers?|external\s+customers?|general\s+public)\b/i.test(positiveText);
   const hasInternal =
-    /\b(?:internal\s+(?:team|staff|tool|admins?|employees?)|back-?office)\b/i.test(text);
+    /\b(?:internal\s+(?:team|staff|tool|admins?|admin\s+panel|employees?|portal|dashboard)|back-?office)\b/i.test(
+      positiveText,
+    );
   let segmentType: RequirementIntelligenceContent['targetAudience']['segmentType'] = 'UNKNOWN';
-  if (hasInternal && !hasB2B && !hasB2C) segmentType = 'INTERNAL';
+  if (hasInternal && !hasExplicitExternalConsumers) segmentType = 'INTERNAL';
   else if (hasB2B && hasB2C) segmentType = 'B2B_AND_B2C';
   else if (hasB2B) segmentType = 'B2B';
   else if (hasB2C) segmentType = 'B2C';
@@ -1099,7 +1192,7 @@ export function extractAllDimensions(
     { type: 'web-application', regex: /\b(?:web\s+app(?:lication)?|saas|platform|portal|tool)\b/i },
   ];
   for (const r of typeRules) {
-    if (r.regex.test(text) && !websiteTypes.includes(r.type)) {
+    if (hasPositiveMention(segments, r.regex) && !websiteTypes.includes(r.type)) {
       websiteTypes.push(r.type);
       typeEvidence.push(`cue:${r.type}`);
     }
@@ -1220,7 +1313,28 @@ export function extractAllDimensions(
 
   if (!s?.requiredPages?.length) {
     for (const pd of PAGE_DICTIONARY) {
-      if (pd.regex.test(text)) {
+      const evaluated = evaluatePatternIntent(segments, pd.regex);
+      if (evaluated.intent === 'ABSENT') continue;
+
+      if (evaluated.intents.includes('PROHIBITED')) {
+        addPage({
+          id: `PAGE-OUT-${pageItems.length + 1}`,
+          name: pd.name,
+          purpose: `Explicitly excluded from scope: ${pd.name}`,
+          classification: 'OUT_OF_SCOPE',
+          pageMode: pd.pageMode,
+          requiredContent: [],
+          keyActions: [],
+          dependencies: [],
+          navigationPlacement: 'unknown',
+          roles: [],
+          origin: 'EXPLICIT_USER_REQUIREMENT',
+          confidence: 'HIGH',
+          approvalStatus: 'USER_STATED',
+          sourceEvidence: evaluated.evidenceByIntent['PROHIBITED'] ?? pd.name,
+        });
+      }
+      if (evaluated.intents.includes('REQUIRED')) {
         addPage({
           id: `PAGE-${pageItems.length + 1}`,
           name: pd.name,
@@ -1236,7 +1350,42 @@ export function extractAllDimensions(
           origin: 'EXPLICIT_USER_REQUIREMENT',
           confidence: 'HIGH',
           approvalStatus: 'USER_STATED',
-          sourceEvidence: findEvidence(ctx, pd.regex, pd.name),
+          sourceEvidence: evaluated.evidenceByIntent['REQUIRED'] ?? pd.name,
+        });
+        continue;
+      }
+      if (
+        !evaluated.intents.includes('PROHIBITED') &&
+        (evaluated.intents.includes('OPTIONAL') ||
+          evaluated.intents.includes('PERMITTED') ||
+          evaluated.intents.includes('CONDITIONAL') ||
+          evaluated.intents.includes('UNRESOLVED'))
+      ) {
+        const isUnresolved =
+          evaluated.intents.includes('UNRESOLVED') || evaluated.intents.includes('CONDITIONAL');
+        const label = evaluated.intents.includes('UNRESOLVED')
+          ? 'Unresolved'
+          : evaluated.intents.includes('CONDITIONAL')
+            ? 'Conditional'
+            : evaluated.intents.includes('PERMITTED')
+              ? 'Permitted (not required)'
+              : 'Optional (not needed)';
+        addPage({
+          id: `PAGE-${pageItems.length + 1}`,
+          name: pd.name,
+          routeHint: pd.routeHint,
+          purpose: `${label}: ${pd.purpose}`,
+          classification: isUnresolved ? 'UNRESOLVED' : 'OPTIONAL',
+          pageMode: pd.pageMode,
+          requiredContent: [],
+          keyActions: pd.actions,
+          dependencies: [],
+          navigationPlacement: 'unknown',
+          roles: [],
+          origin: 'EXPLICIT_USER_REQUIREMENT',
+          confidence: isUnresolved ? 'LOW' : 'MEDIUM',
+          approvalStatus: isUnresolved ? 'PENDING_CLARIFICATION' : 'USER_STATED',
+          sourceEvidence: evaluated.evidence ?? pd.name,
         });
       }
     }
@@ -1346,57 +1495,110 @@ export function extractAllDimensions(
     });
   }
 
-  const negatedAuth =
-    /\b(?:no|without|don'?t\s+(?:want|need|include))\s+(?:auth(?:entication)?|login|accounts?|sign[\s-]?in)\b/i.test(
-      text,
-    );
   for (const feat of FEATURE_SPECS) {
-    if (!feat.regex.test(text)) continue;
     if (functionalRequirements.some((r) => r.id === feat.id)) continue;
+    const evaluated = evaluatePatternIntent(segments, feat.regex);
+    if (evaluated.intent === 'ABSENT') continue;
 
-    // Detect prohibition specifically for auth
-    const isProhibitedAuth = feat.id === 'REQ-AUTH' && negatedAuth;
-    if (isProhibitedAuth) {
+    // Explicit prohibitions remain traceable as REQ-*-OFF (priority: PROHIBITED) across revisions & spec
+    if (evaluated.intents.includes('PROHIBITED')) {
+      const offId = `${feat.id}-OFF`;
+      if (!functionalRequirements.some((r) => r.id === offId)) {
+        functionalRequirements.push({
+          id: offId,
+          title:
+            feat.id === 'REQ-AUTH'
+              ? 'No authentication / public access only'
+              : `Exclude: ${feat.title}`,
+          description:
+            feat.id === 'REQ-AUTH'
+              ? 'User explicitly excluded authentication or login flows.'
+              : `User explicitly excluded '${feat.title}' from scope.`,
+          actor: 'System',
+          expectedBehavior:
+            feat.id === 'REQ-AUTH'
+              ? 'Do not include authentication, login, or account creation flows.'
+              : `Do not implement or expose '${feat.title}'.`,
+          category: feat.category,
+          priority: 'PROHIBITED',
+          dependencies: [],
+          constraints: [`Excluded: ${feat.title}`],
+          acceptanceCriteria: [
+            feat.id === 'REQ-AUTH'
+              ? 'No auth routes, login forms, or session gates are generated.'
+              : `Verify '${feat.title}' is NOT implemented or exposed.`,
+          ],
+          origin: 'EXPLICIT_USER_REQUIREMENT',
+          confidence: 'HIGH',
+          approvalStatus: 'USER_STATED',
+          sourceEvidence:
+            evaluated.evidenceByIntent['PROHIBITED'] ??
+            findSegmentEvidence(segments, feat.regex, feat.title, 'PROHIBITED'),
+        });
+      }
+    }
+
+    if (evaluated.intents.includes('REQUIRED')) {
       functionalRequirements.push({
-        id: 'REQ-AUTH-OFF',
-        title: 'No authentication / public access only',
-        description: 'User explicitly excluded authentication or login flows.',
-        actor: 'System',
-        expectedBehavior: 'Do not include authentication, login, or account creation flows.',
-        category: 'authentication',
-        priority: 'PROHIBITED',
+        id: feat.id,
+        title: feat.title,
+        description: feat.expectedBehavior,
+        actor: feat.actor,
+        expectedBehavior: feat.expectedBehavior,
+        category: feat.category,
+        priority: feat.id === 'REQ-RESP' || feat.id === 'REQ-NAV' ? 'PREFERRED' : 'MANDATORY',
         dependencies: [],
-        constraints: ['No login or account system'],
-        acceptanceCriteria: ['No auth routes, login forms, or session gates are generated.'],
+        constraints: [],
+        acceptanceCriteria: feat.acceptance,
         origin: 'EXPLICIT_USER_REQUIREMENT',
         confidence: 'HIGH',
         approvalStatus: 'USER_STATED',
-        sourceEvidence: findEvidence(
-          ctx,
-          /\b(?:no|without|don'?t\s+(?:want|need|include))\s+(?:auth(?:entication)?|login|accounts?|sign[\s-]?in)\b/i,
-          'no authentication',
-        ),
+        sourceEvidence:
+          evaluated.evidenceByIntent['REQUIRED'] ??
+          findSegmentEvidence(segments, feat.regex, feat.title, 'REQUIRED'),
       });
-      // Continue so conflict detection can still check if "private user accounts" is also requested
-      if (!/\bprivate\s+(?:user\s+)?accounts?\b/i.test(text)) continue;
+      continue;
     }
 
-    functionalRequirements.push({
-      id: feat.id,
-      title: feat.title,
-      description: feat.expectedBehavior,
-      actor: feat.actor,
-      expectedBehavior: feat.expectedBehavior,
-      category: feat.category,
-      priority: feat.id === 'REQ-RESP' || feat.id === 'REQ-NAV' ? 'PREFERRED' : 'MANDATORY',
-      dependencies: [],
-      constraints: [],
-      acceptanceCriteria: feat.acceptance,
-      origin: 'EXPLICIT_USER_REQUIREMENT',
-      confidence: 'HIGH',
-      approvalStatus: 'USER_STATED',
-      sourceEvidence: findEvidence(ctx, feat.regex, feat.title),
-    });
+    // Absence of necessity, permission, conditional, or unresolved mention NEVER becomes MANDATORY or PROHIBITED
+    if (
+      !evaluated.intents.includes('PROHIBITED') &&
+      (evaluated.intents.includes('OPTIONAL') ||
+        evaluated.intents.includes('PERMITTED') ||
+        evaluated.intents.includes('CONDITIONAL') ||
+        evaluated.intents.includes('UNRESOLVED'))
+    ) {
+      const nonMandatoryIntent = evaluated.intents.includes('UNRESOLVED')
+        ? 'UNRESOLVED'
+        : evaluated.intents.includes('CONDITIONAL')
+          ? 'CONDITIONAL'
+          : evaluated.intents.includes('PERMITTED')
+            ? 'PERMITTED'
+            : 'OPTIONAL';
+      functionalRequirements.push({
+        id: feat.id,
+        title: `${nonMandatoryIntent}: ${feat.title}`,
+        description: `Mentioned with ${nonMandatoryIntent} intent (not mandatory and not prohibited): ${feat.expectedBehavior}`,
+        actor: feat.actor,
+        expectedBehavior: feat.expectedBehavior,
+        category: feat.category,
+        priority: 'OPTIONAL',
+        dependencies: [],
+        constraints: [`Intent: ${nonMandatoryIntent}`],
+        acceptanceCriteria: feat.acceptance,
+        origin: 'EXPLICIT_USER_REQUIREMENT',
+        confidence:
+          nonMandatoryIntent === 'UNRESOLVED' || nonMandatoryIntent === 'CONDITIONAL'
+            ? 'LOW'
+            : 'MEDIUM',
+        approvalStatus:
+          nonMandatoryIntent === 'UNRESOLVED' || nonMandatoryIntent === 'CONDITIONAL'
+            ? 'PENDING_CLARIFICATION'
+            : 'USER_STATED',
+        sourceEvidence:
+          evaluated.evidenceByIntent[nonMandatoryIntent] ?? evaluated.evidence ?? feat.title,
+      });
+    }
   }
 
   // Always include UI states baseline as an explicit RECOMMENDATION (never fabricated as user-stated)
@@ -1450,15 +1652,26 @@ export function extractAllDimensions(
     }
   }
 
+  const avoidedBrandTraits: Array<{ attribute: string; evidence: string }> = [];
   for (const b of BRAND_ATTRIBUTES_MAP) {
-    if (b.regex.test(text)) {
+    const evaluated = evaluatePatternIntent(segments, b.regex);
+    if (evaluated.intent === 'ABSENT') continue;
+    if (evaluated.intents.includes('PROHIBITED')) {
+      avoidedBrandTraits.push({
+        attribute: b.attribute,
+        evidence: evaluated.evidenceByIntent['PROHIBITED'] ?? `avoid ${b.attribute}`,
+      });
+    }
+    if (evaluated.intents.includes('REQUIRED')) {
       addBrand({
         attribute: b.attribute,
         designIntentions: b.designIntentions,
         avoidStereotypes: b.avoidStereotypes,
         origin: 'USER_PREFERENCE',
         confidence: 'HIGH',
-        sourceEvidence: findEvidence(ctx, b.regex, b.attribute),
+        sourceEvidence:
+          evaluated.evidenceByIntent['REQUIRED'] ??
+          findSegmentEvidence(segments, b.regex, b.attribute, 'REQUIRED'),
       });
     }
   }
@@ -1550,7 +1763,7 @@ export function extractAllDimensions(
     s.providedAssets.forEach((asset, i) => {
       contentItems.push({
         id: `CNT-PROV-${i + 1}`,
-        type: 'brand-assets',
+        type: inferProvidedAssetType(asset),
         description: asset,
         classification: 'PROVIDED',
         origin: 'EXPLICIT_USER_REQUIREMENT',
@@ -1565,7 +1778,7 @@ export function extractAllDimensions(
       const provided = providedJoined.includes(item.toLowerCase());
       contentItems.push({
         id: `CNT-USR-${i + 1}`,
-        type: 'headings-and-copy',
+        type: inferProvidedAssetType(item),
         description: item,
         classification: provided ? 'PROVIDED' : 'REQUIRED_BUT_MISSING',
         origin: 'EXPLICIT_USER_REQUIREMENT',
@@ -1575,13 +1788,14 @@ export function extractAllDimensions(
     });
   }
 
+  const providedItems = contentItems.filter((c) => c.classification === 'PROVIDED');
   for (const cue of contentCues) {
-    if (cue.regex.test(text) && !contentItems.some((c) => c.type === cue.type)) {
+    if (hasPositiveMention(segments, cue.regex) && !contentItems.some((c) => c.type === cue.type)) {
+      const ev = findSegmentEvidence(segments, cue.regex, cue.desc, 'POSITIVE');
       const provided =
         /\b(?:provided|attached|ready|supplied|we\s+have\s+(?:the\s+)?(?:logo|photos|images|copy|assets))\b/i.test(
-          findEvidence(ctx, cue.regex, ''),
-        ) ||
-        (providedJoined.length > 0 && providedJoined.includes(cue.type.split('-')[0] ?? ''));
+          ev,
+        ) || providedItems.some((asset) => assetMatchesCue(asset, cue.type, cue.regex));
       contentItems.push({
         id: `CNT-${contentItems.length + 1}`,
         type: cue.type,
@@ -1593,7 +1807,7 @@ export function extractAllDimensions(
             : 'RECOMMENDED',
         origin: 'INFERRED_REQUIREMENT',
         confidence: 'MEDIUM',
-        sourceEvidence: findEvidence(ctx, cue.regex, cue.desc),
+        sourceEvidence: ev,
       });
     }
   }
@@ -1629,14 +1843,26 @@ export function extractAllDimensions(
   // 7.1.9 VISUAL PREFERENCES (Preserve brownfield identity by default!)
   // ------------------------------------------------------------------
   const visualItems: VisualPreferenceItem[] = [];
-  const wantsDark = /\b(?:dark\s+(?:mode|theme)|dark-?only)\b/i.test(text);
-  const wantsDarkOnly =
-    /\b(?:dark-?only|only\s+dark(?:\s+mode|\s+theme)?|no\s+light\s+(?:mode|theme))\b/i.test(text);
-  const wantsLight = /\b(?:light\s+(?:mode|theme)|bright\s+(?:theme|ui))\b/i.test(text);
-  const wantsDual =
-    /\b(?:light\s+and\s+dark|dark\s+and\s+light|theme\s+toggle|both\s+themes|dual\s+theme)\b/i.test(
-      text,
-    );
+  const darkEval = evaluatePatternIntent(segments, /\b(?:dark\s+(?:mode|theme)|dark-?only)\b/i);
+  const darkOnlyEval = evaluatePatternIntent(
+    segments,
+    /\b(?:dark-?only|only\s+dark(?:\s+mode|\s+theme)?)\b/i,
+  );
+  const noLightPol = /\bno\s+light\s+(?:mode|theme)\b/i.test(text);
+  const lightEval = evaluatePatternIntent(
+    segments,
+    /\b(?:light\s+(?:mode|theme)|bright\s+(?:theme|ui))\b/i,
+  );
+  const dualEval = evaluatePatternIntent(
+    segments,
+    /\b(?:light\s+and\s+dark|dark\s+and\s+light|theme\s+toggle|both\s+themes|dual\s+theme)\b/i,
+  );
+
+  // Only unconditional REQUIRED intent sets themeMode; OPTIONAL/PERMITTED/CONDITIONAL/UNRESOLVED stay unresolved
+  const wantsDark = darkEval.intents.includes('REQUIRED');
+  const wantsDarkOnly = darkOnlyEval.intents.includes('REQUIRED') || noLightPol;
+  const wantsLight = lightEval.intents.includes('REQUIRED');
+  const wantsDual = dualEval.intents.includes('REQUIRED');
 
   let themeMode: RequirementIntelligenceContent['visualPreferences']['themeMode'] = 'UNRESOLVED';
   if (wantsDual || (wantsDark && wantsLight && !wantsDarkOnly)) {
@@ -1645,8 +1871,21 @@ export function extractAllDimensions(
     themeMode = 'DARK';
   } else if (wantsLight) {
     themeMode = 'LIGHT';
-  } else if (/\bsystem\s+theme\b/i.test(text)) {
+  } else if (hasPositiveMention(segments, /\bsystem\s+theme\b/i)) {
     themeMode = 'SYSTEM';
+  }
+
+  // Record explicit negated brand traits (e.g. "Do not make it playful") as avoided visual preferences
+  for (const avoided of avoidedBrandTraits) {
+    visualItems.push({
+      id: `VIS-AVOID-BRAND-${visualItems.length + 1}`,
+      dimension: 'style',
+      statement: `Avoid: ${avoided.attribute}`,
+      bindingLevel: 'MANDATORY',
+      origin: 'USER_PREFERENCE',
+      confidence: 'HIGH',
+      sourceEvidence: avoided.evidence,
+    });
   }
 
   const preserveExistingIdentity = Boolean(brownfield) && engagementMode !== 'REDESIGN';
@@ -1687,7 +1926,12 @@ export function extractAllDimensions(
     {
       dim: 'color',
       regex:
-        /\b(?:pastel|neutral|earth\s+tones?|monochrome|warm\s+palette|cool\s+palette|blue|green|red|beige|cream|navy|purple|color\s+palette)\b/i,
+        /\b(?:pastel|neutral|earth\s+tones?|monochrome|warm\s+palette|cool\s+palette|muted|neon|blue|green|red|beige|cream|navy|purple|sage|colors?|color\s+palette)\b/i,
+      binding: 'FLEXIBLE',
+    },
+    {
+      dim: 'style',
+      regex: /\b(?:glassmorphism|neumorphism|gradients?|drop\s+shadows?|bento\s+grids?|clutter)\b/i,
       binding: 'FLEXIBLE',
     },
     {
@@ -1704,7 +1948,8 @@ export function extractAllDimensions(
     },
     {
       dim: 'motion',
-      regex: /\b(?:animations?|motion|reduced\s+motion|subtle\s+transitions?|no\s+animations?)\b/i,
+      regex:
+        /\b(?:animations?|motion|reduced\s+motion|prefers[\s-]reduced[\s-]motion|subtle\s+transitions?|no\s+animations?)\b/i,
       binding: 'FLEXIBLE',
     },
     {
@@ -1725,15 +1970,56 @@ export function extractAllDimensions(
     },
   ];
   for (const r of visualRules) {
-    if (r.regex.test(text)) {
+    const evaluated = evaluatePatternIntent(segments, r.regex);
+    if (evaluated.intent === 'ABSENT') continue;
+
+    for (const intent of evaluated.intents) {
+      const ev =
+        evaluated.evidenceByIntent[intent] ?? findSegmentEvidence(segments, r.regex, r.dim, intent);
+      const isAvoid = intent === 'PROHIBITED';
+      const statement = isAvoid
+        ? /^(?:avoid|no|never|without|do\s+not|don'?t)\b/i.test(ev)
+          ? ev
+          : `Avoid: ${ev}`
+        : intent === 'REQUIRED'
+          ? ev
+          : `${intent.charAt(0)}${intent.slice(1).toLowerCase()}: ${ev}`;
+      const normalizedEv = statement
+        .replace(
+          /^(?:visual\s+preferences?|avoid\s+styles?|avoid|permitted|optional|conditional|unresolved):\s*/i,
+          '',
+        )
+        .trim()
+        .toLowerCase();
+      if (
+        visualItems.some((v) => {
+          const vNorm = v.statement
+            .replace(/^(?:avoid|permitted|optional|conditional|unresolved):\s*/i, '')
+            .trim()
+            .toLowerCase();
+          return v.statement.toLowerCase() === statement.toLowerCase() || vNorm === normalizedEv;
+        })
+      ) {
+        continue;
+      }
       visualItems.push({
-        id: `VIS-${visualItems.length + 1}`,
+        id: isAvoid ? `VIS-AVOID-${visualItems.length + 1}` : `VIS-${visualItems.length + 1}`,
         dimension: r.dim,
-        statement: findEvidence(ctx, r.regex, r.dim),
-        bindingLevel: r.binding,
-        origin: 'USER_PREFERENCE',
-        confidence: 'MEDIUM',
-        sourceEvidence: findEvidence(ctx, r.regex, r.dim),
+        statement,
+        bindingLevel: isAvoid
+          ? 'MANDATORY'
+          : intent === 'REQUIRED'
+            ? r.binding
+            : intent === 'UNRESOLVED'
+              ? 'SUGGESTED'
+              : 'FLEXIBLE',
+        origin: intent === 'UNRESOLVED' ? 'UNRESOLVED' : 'USER_PREFERENCE',
+        confidence: isAvoid
+          ? 'HIGH'
+          : intent === 'UNRESOLVED' || intent === 'CONDITIONAL'
+            ? 'LOW'
+            : 'MEDIUM',
+        sourceEvidence: ev,
       });
     }
   }
@@ -1792,7 +2078,7 @@ export function extractAllDimensions(
     {
       cat: 'accessibility',
       regex:
-        /\b(?:wcag\s*2\.[012](?:\s*(?:aa|aaa))?|ada|section\s+508|accessible|accessibility)\b/i,
+        /\b(?:wcag(?:\s*2\.[012])?(?:\s*(?:aa|aaa))?|ada|section\s+508|accessible|accessibility)\b/i,
     },
     {
       cat: 'performance',
@@ -1804,7 +2090,8 @@ export function extractAllDimensions(
     },
     {
       cat: 'security',
-      regex: /\b(?:gdpr|hipaa|pci|soc\s*2|csp|security|zero\s+external\s+data)\b/i,
+      regex:
+        /\b(?:gdpr|hipaa|pci|soc\s*2|csp|security|zero\s+external\s+data|pii|personally\s+identifiable|patient\s+(?:data|records?|pii|info(?:rmation)?)|sensitive\s+data|privacy(?!\s+policy)|never\s+log|do\s+not\s+(?:log|expose)|don'?t\s+(?:log|expose)|encryption|secrets?|api\s+keys?|auth\s+tokens?)\b/i,
     },
     {
       cat: 'business-logic',
@@ -1820,19 +2107,25 @@ export function extractAllDimensions(
       regex: /\b(?:static\s+export|serverless|self-?hosted|on-?prem|vercel|netlify|cloudflare)\b/i,
     },
   ];
-  for (const r of constraintRules) {
-    if (
-      r.regex.test(text) &&
-      !constraintItems.some((c) => c.category === r.cat && c.origin === 'EXPLICIT_USER_REQUIREMENT')
-    ) {
+  // Preserve every distinct explicit constraint — including negative security, privacy,
+  // compliance, accessibility, and licensing rules verbatim (never collapse to 1 per category).
+  const seenConstraintStatements = new Set<string>(
+    constraintItems.map((c) => c.statement.trim().toLowerCase()),
+  );
+  for (const seg of segments) {
+    const segNorm = seg.text.trim().toLowerCase();
+    for (const r of constraintRules) {
+      if (!r.regex.test(seg.text)) continue;
+      if (seenConstraintStatements.has(segNorm)) continue;
+      seenConstraintStatements.add(segNorm);
       constraintItems.push({
         id: `CON-${constraintItems.length + 1}`,
         category: r.cat,
-        statement: findEvidence(ctx, r.regex, r.cat),
+        statement: seg.text.slice(0, 220),
         binding: true,
         origin: 'EXPLICIT_USER_REQUIREMENT',
         confidence: 'HIGH',
-        sourceEvidence: findEvidence(ctx, r.regex, r.cat),
+        sourceEvidence: seg.text.slice(0, 220),
       });
     }
   }
@@ -1914,53 +2207,49 @@ export function extractAllDimensions(
     });
   }
 
-  // Extract inline required / prohibited tech clauses from free text
-  for (const clause of ctx.clauses) {
-    for (const known of KNOWN_TECHNOLOGIES) {
-      if (!known.regex.test(clause)) continue;
-      const prohibitedPattern = new RegExp(
-        `(?:no|without|avoid|ban|forbid|prohibit|do\\s+not\\s+use|don'?t\\s+use|never\\s+use|zero)\\s+(?:any\\s+)?(?:[a-z-]+\\s+){0,2}${known.regex.source.slice(2, -2)}`,
-        'i',
-      );
-      const isProhibited =
-        prohibitedPattern.test(clause) ||
-        (/\b(?:no|without|prohibit|forbid|do\s+not\s+use|don'?t\s+use|never\s+use)\b/i.test(
-          clause,
-        ) &&
-          clause.toLowerCase().indexOf(known.tech.toLowerCase().split(' ')[0] ?? '') >
-            Math.max(
-              clause.toLowerCase().indexOf('no '),
-              clause.toLowerCase().indexOf('without '),
-              clause.toLowerCase().indexOf('prohibit'),
-              clause.toLowerCase().indexOf('forbid'),
-              clause.toLowerCase().indexOf('do not use'),
-              clause.toLowerCase().indexOf("don't use"),
-              clause.toLowerCase().indexOf('avoid'),
-            ));
+  // Extract inline technology intent clauses using the 6-state intent analyzer
+  for (const known of KNOWN_TECHNOLOGIES) {
+    const evaluated = evaluatePatternIntent(segments, known.regex);
+    if (evaluated.intent === 'ABSENT') continue;
 
-      if (isProhibited) {
-        addTech({
-          id: `TECH-${techItems.length + 1}`,
-          area: known.area,
-          technology: known.tech,
-          status: 'USER_PROHIBITED',
-          rationale: `Prohibited by clause: "${clause.slice(0, 120)}"`,
-          origin: 'EXPLICIT_USER_REQUIREMENT',
-          confidence: 'HIGH',
-          sourceEvidence: clause.slice(0, 180),
-        });
-      } else {
-        addTech({
-          id: `TECH-${techItems.length + 1}`,
-          area: known.area,
-          technology: known.tech,
-          status: 'USER_REQUIRED',
-          rationale: `Referenced as required/preferred in clause: "${clause.slice(0, 120)}"`,
-          origin: 'EXPLICIT_USER_REQUIREMENT',
-          confidence: 'MEDIUM',
-          sourceEvidence: clause.slice(0, 180),
-        });
-      }
+    for (const intent of evaluated.intents) {
+      const ev =
+        evaluated.evidenceByIntent[intent] ??
+        findSegmentEvidence(segments, known.regex, known.tech, intent);
+      const statusMap: Record<
+        Exclude<typeof intent, 'ABSENT' | 'MIXED'>,
+        TechnologyRestrictionItem['status']
+      > = {
+        REQUIRED: 'USER_REQUIRED',
+        PROHIBITED: 'USER_PROHIBITED',
+        PERMITTED: 'USER_PERMITTED',
+        OPTIONAL: 'USER_OPTIONAL',
+        CONDITIONAL: 'USER_CONDITIONAL',
+        UNRESOLVED: 'USER_UNRESOLVED',
+      };
+      const rationaleMap: Record<Exclude<typeof intent, 'ABSENT' | 'MIXED'>, string> = {
+        REQUIRED: `Referenced as required/preferred in clause: "${ev.slice(0, 120)}"`,
+        PROHIBITED: `Prohibited by clause: "${ev.slice(0, 120)}"`,
+        PERMITTED: `Explicitly permitted/allowlisted (not required): "${ev.slice(0, 120)}"`,
+        OPTIONAL: `Optional / not required (not prohibited): "${ev.slice(0, 120)}"`,
+        CONDITIONAL: `Conditional on predicate/exception: "${ev.slice(0, 120)}"`,
+        UNRESOLVED: `Hedged or unresolved intent requiring clarification: "${ev.slice(0, 120)}"`,
+      };
+      addTech({
+        id: `TECH-${techItems.length + 1}`,
+        area: known.area,
+        technology: known.tech,
+        status: statusMap[intent],
+        rationale: rationaleMap[intent],
+        origin: intent === 'UNRESOLVED' ? 'UNRESOLVED' : 'EXPLICIT_USER_REQUIREMENT',
+        confidence:
+          intent === 'PROHIBITED'
+            ? 'HIGH'
+            : intent === 'UNRESOLVED' || intent === 'CONDITIONAL'
+              ? 'LOW'
+              : 'MEDIUM',
+        sourceEvidence: ev.slice(0, 180),
+      });
     }
   }
 
@@ -2049,7 +2338,12 @@ function inferConstraintCategory(statement: string): ConstraintItem['category'] 
   if (/\b(?:deadline|week|month|timeline|launch)\b/i.test(statement)) return 'timeline';
   if (/\b(?:wcag|ada|accessib)\b/i.test(statement)) return 'accessibility';
   if (/\b(?:fast|performance|bundle|vitals)\b/i.test(statement)) return 'performance';
-  if (/\b(?:security|gdpr|hipaa|pci|soc)\b/i.test(statement)) return 'security';
+  if (
+    /\b(?:security|gdpr|hipaa|pci|soc\s*2?|pii|privacy(?!\s+policy)|encrypt|api\s+keys?|secrets?|never\s+log)\b/i.test(
+      statement,
+    )
+  )
+    return 'security';
   if (/\b(?:browser|safari|firefox|chrome)\b/i.test(statement)) return 'browser-compatibility';
   if (/\b(?:host|vercel|netlify|self-?host)\b/i.test(statement)) return 'hosting';
   if (/\b(?:license|mit|apache|gpl)\b/i.test(statement)) return 'licensing';
@@ -2094,6 +2388,12 @@ export function buildPriorityBuckets(
       pushPriority('MANDATORY', `${t.id}: ${t.technology}`);
     } else if (t.status === 'USER_PROHIBITED') {
       pushPriority('PROHIBITED', `${t.id}: ${t.technology}`);
+    } else if (
+      t.status === 'USER_PERMITTED' ||
+      t.status === 'USER_OPTIONAL' ||
+      t.status === 'USER_CONDITIONAL'
+    ) {
+      pushPriority('OPTIONAL', `${t.id}: ${t.technology} (${t.status})`);
     }
   }
   for (const c of dims.existingConstraints.items) {
