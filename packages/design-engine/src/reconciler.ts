@@ -15,6 +15,7 @@ import {
   applyClarificationAnswers,
   classifyMissingDetails,
   enrichConflict,
+  isDecisionUnresolved,
   isHighRiskAssumptionTopic,
   normalizeQuestionKey,
 } from './clarifier.js';
@@ -725,24 +726,10 @@ export function reconcileRequirements(
   const blockingQuestions = clarificationQuestions.filter((q) => q.blocking);
   const securityOrIntegrationGaps = missingDetails.filter((g) => g.category === 'security');
   const hasUnresolvedRejectedDecision = clarificationState.decisions.some(
-    (d) =>
-      d.status === 'REJECTED' &&
-      !clarificationState.decisions.some(
-        (later) =>
-          later.status === 'CONFIRMED' &&
-          later.questionId === d.questionId &&
-          later.revision >= d.revision,
-      ),
+    (d) => d.status === 'REJECTED' && isDecisionUnresolved(d, clarificationState.decisions),
   );
   const hasDeferredDecision = clarificationState.decisions.some(
-    (d) =>
-      d.status === 'DEFERRED' &&
-      !clarificationState.decisions.some(
-        (later) =>
-          later.status === 'CONFIRMED' &&
-          later.questionId === d.questionId &&
-          later.revision >= d.revision,
-      ),
+    (d) => d.status === 'DEFERRED' && isDecisionUnresolved(d, clarificationState.decisions),
   );
   const reasons: string[] = [];
   let status: RequirementIntelligenceContent['readiness']['status'];
@@ -805,13 +792,25 @@ function mergePreviousConfirmedDecisions(
   dims: ExtractedDimensions,
   prev: RequirementIntelligenceContent,
 ): void {
-  // Retain prior confirmed/user-stated pages unless explicitly excluded in the new input
+  // Retain prior confirmed REQUIRED pages AND explicit OUT_OF_SCOPE exclusions across revisions
   const excludedNames = new Set(
     dims.pages.items
       .filter((p) => p.classification === 'OUT_OF_SCOPE')
       .map((p) => p.name.toLowerCase()),
   );
   for (const prevPage of prev.pages.items) {
+    if (
+      prevPage.origin === 'EXPLICIT_USER_REQUIREMENT' &&
+      prevPage.classification === 'OUT_OF_SCOPE' &&
+      !dims.pages.items.some(
+        (p) =>
+          p.name.toLowerCase() === prevPage.name.toLowerCase() &&
+          p.classification === 'OUT_OF_SCOPE',
+      )
+    ) {
+      dims.pages.items.push({ ...prevPage });
+      continue;
+    }
     if (
       prevPage.origin === 'EXPLICIT_USER_REQUIREMENT' &&
       prevPage.classification === 'REQUIRED' &&
@@ -870,12 +869,56 @@ function mergePreviousConfirmedDecisions(
     };
   }
 
-  // Retain prior explicit target audience if omitted in update
+  // Retain prior target audience & ALL sub-arrays across multi-turn refinement
+  const mergeProvList = (
+    target: RequirementIntelligenceContent['targetAudience']['primaryUsers'],
+    source: RequirementIntelligenceContent['targetAudience']['primaryUsers'],
+  ): void => {
+    for (const item of source) {
+      if (!target.some((t) => t.value.toLowerCase() === item.value.toLowerCase())) {
+        target.push({ ...item });
+      }
+    }
+  };
   if (dims.targetAudience.status === 'UNRESOLVED' && prev.targetAudience.status !== 'UNRESOLVED') {
     dims.targetAudience = {
       ...prev.targetAudience,
       primaryUsers: prev.targetAudience.primaryUsers.map((u) => ({ ...u })),
+      secondaryUsers: prev.targetAudience.secondaryUsers.map((u) => ({ ...u })),
+      goals: prev.targetAudience.goals.map((u) => ({ ...u })),
+      needs: prev.targetAudience.needs.map((u) => ({ ...u })),
+      accessibilityNeeds: prev.targetAudience.accessibilityNeeds.map((u) => ({ ...u })),
+      deviceContext: prev.targetAudience.deviceContext.map((u) => ({ ...u })),
+      geographicOrLanguage: prev.targetAudience.geographicOrLanguage.map((u) => ({ ...u })),
     };
+  } else {
+    mergeProvList(dims.targetAudience.secondaryUsers, prev.targetAudience.secondaryUsers);
+    mergeProvList(dims.targetAudience.goals, prev.targetAudience.goals);
+    mergeProvList(dims.targetAudience.needs, prev.targetAudience.needs);
+    mergeProvList(dims.targetAudience.accessibilityNeeds, prev.targetAudience.accessibilityNeeds);
+    mergeProvList(dims.targetAudience.deviceContext, prev.targetAudience.deviceContext);
+    mergeProvList(
+      dims.targetAudience.geographicOrLanguage,
+      prev.targetAudience.geographicOrLanguage,
+    );
+    if (
+      dims.targetAudience.segmentType === 'UNKNOWN' &&
+      prev.targetAudience.segmentType !== 'UNKNOWN'
+    ) {
+      dims.targetAudience.segmentType = prev.targetAudience.segmentType;
+    }
+    if (
+      dims.targetAudience.technicalFamiliarity === 'UNKNOWN' &&
+      prev.targetAudience.technicalFamiliarity !== 'UNKNOWN'
+    ) {
+      dims.targetAudience.technicalFamiliarity = prev.targetAudience.technicalFamiliarity;
+    }
+    if (
+      dims.targetAudience.experienceLevel === 'UNRESOLVED' &&
+      prev.targetAudience.experienceLevel !== 'UNRESOLVED'
+    ) {
+      dims.targetAudience.experienceLevel = prev.targetAudience.experienceLevel;
+    }
   }
 
   // Retain prior business goals & existing constraints across multi-turn refinement
@@ -899,12 +942,25 @@ function mergePreviousConfirmedDecisions(
     };
   }
 
-  // Retain prior explicit visual theme preference if omitted in update
+  // Retain prior explicit visual theme preference AND items (including dislikedStyles!) across turns
   if (
     dims.visualPreferences.themeMode === 'UNRESOLVED' &&
     prev.visualPreferences.themeMode !== 'UNRESOLVED'
   ) {
     dims.visualPreferences.themeMode = prev.visualPreferences.themeMode;
+    dims.visualPreferences.status = prev.visualPreferences.status;
+  }
+  for (const prevVis of prev.visualPreferences.items) {
+    const prevKey = prevVis.statement.trim().toLowerCase();
+    if (!dims.visualPreferences.items.some((v) => v.statement.trim().toLowerCase() === prevKey)) {
+      dims.visualPreferences.items.push({ ...prevVis });
+    }
+  }
+  if (
+    dims.visualPreferences.items.length > 0 &&
+    dims.visualPreferences.status === 'UNRESOLVED' &&
+    prev.visualPreferences.status !== 'UNRESOLVED'
+  ) {
     dims.visualPreferences.status = prev.visualPreferences.status;
   }
 
