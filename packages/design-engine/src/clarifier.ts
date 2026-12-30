@@ -17,6 +17,30 @@ import type { ExtractedDimensions } from './extractor.js';
 import { sanitizeUntrustedText } from './normalizer.js';
 
 /**
+ * A DEFERRED or REJECTED decision is resolved ONLY by an explicit CONFIRMED decision
+ * that either explicitly supersedes it (`supersedesDecisionId === decision.id`) OR resolves
+ * the exact same non-empty `questionId` in a strictly later revision (`later.revision > decision.revision`).
+ * Revision-number advancement alone, unrelated confirmed decisions, or missing questionIds
+ * (`undefined === undefined`) NEVER resolve a deferred or rejected decision.
+ */
+export function isDecisionUnresolved(
+  decision: ClarificationDecision,
+  decisions: ClarificationDecision[],
+): boolean {
+  return !decisions.some((later) => {
+    if (later.status !== 'CONFIRMED') return false;
+    if (later.supersedesDecisionId && later.supersedesDecisionId === decision.id) {
+      return true;
+    }
+    return Boolean(
+      decision.questionId &&
+      later.questionId === decision.questionId &&
+      later.revision > decision.revision,
+    );
+  });
+}
+
+/**
  * Topics where UIForge MUST NEVER invent a low-risk assumption (Phase 07.2 guardrail).
  * Ambiguities in these areas stay BLOCKING / explicit clarification items.
  */
@@ -177,11 +201,11 @@ function parsePageListFromText(text: string): string[] {
   return Array.from(
     new Set(
       text
-        .split(/[,;\n|]+/)
+        .split(/[,;\n|]+|\s+\band\b\s+/i)
         .map((s) =>
           s
             .replace(/^\s*(?:\d+[.)]\s+|[-*•]\s+)?/, '')
-            .replace(/^\s*(?:pages?|routes?|include|only)\s*:\s*/i, '')
+            .replace(/^\s*(?:pages?|routes?|include|only)\s*[:\s]\s*/i, '')
             .replace(/^\s*(?:and|or)\s+/i, '')
             .replace(/[.!]+$/, '')
             .trim(),
@@ -276,11 +300,22 @@ export function applyClarificationAnswers(
             ? [ans.supersedesRequirementId]
             : ['general'];
 
-    // Explicit correction / answer supersedes prior active decision on the same question or requirement
+    // Explicit answer/correction/confirmation supersedes prior active, deferred, or rejected
+    // decisions on the same question or requirement and preserves revision provenance.
     let supersededId: string | undefined;
-    if (ans.action === 'CORRECT' || ans.action === 'ANSWER') {
+    if (
+      ans.action === 'CORRECT' ||
+      ans.action === 'ANSWER' ||
+      ans.action === 'CONFIRM_ASSUMPTION'
+    ) {
       for (const existing of state.decisions) {
-        if (existing.status !== 'CONFIRMED') continue;
+        if (
+          existing.status !== 'CONFIRMED' &&
+          existing.status !== 'DEFERRED' &&
+          existing.status !== 'REJECTED'
+        ) {
+          continue;
+        }
         const matchesQuestion = existing.questionId && existing.questionId === ans.questionId;
         const matchesReq =
           ans.supersedesRequirementId &&
@@ -293,6 +328,13 @@ export function applyClarificationAnswers(
     }
 
     if (ans.action === 'DEFER') {
+      // Re-deferring a previously confirmed question supersedes that confirmation.
+      for (const existing of state.decisions) {
+        if (existing.status === 'CONFIRMED' && existing.questionId === ans.questionId) {
+          existing.status = 'SUPERSEDED';
+          supersededId = existing.id;
+        }
+      }
       state.decisions.push({
         id: nextDecisionId(),
         questionId: ans.questionId,
@@ -303,16 +345,24 @@ export function applyClarificationAnswers(
         status: 'DEFERRED',
         revision,
         origin: 'USER_PREFERENCE',
+        supersedesDecisionId: supersededId,
         affectedRequirementIds: affected,
         rationale: 'User explicitly deferred decision; item remains unresolved.',
       });
       if (matchedQuestion) {
+        state.answeredQuestionKeys.delete(normalizeQuestionKey(matchedQuestion.question));
         state.deferredQuestionKeys.add(normalizeQuestionKey(matchedQuestion.question));
       }
       continue;
     }
 
     if (ans.action === 'REJECT_ASSUMPTION') {
+      for (const existing of state.decisions) {
+        if (existing.status === 'CONFIRMED' && existing.questionId === ans.questionId) {
+          existing.status = 'SUPERSEDED';
+          supersededId = existing.id;
+        }
+      }
       state.decisions.push({
         id: nextDecisionId(),
         questionId: ans.questionId,
@@ -323,6 +373,7 @@ export function applyClarificationAnswers(
         status: 'REJECTED',
         revision,
         origin: 'EXPLICIT_USER_REQUIREMENT',
+        supersedesDecisionId: supersededId,
         affectedRequirementIds: affected,
         rationale: 'User rejected the proposed low-risk assumption; clarification stays open.',
       });
@@ -367,8 +418,10 @@ export function applyClarificationAnswers(
       }
     }
 
+    const replacePages = ans.action === 'CORRECT';
+    const hasExplicitAffectedPages = Boolean(ans.affectedPages?.length);
     if (ans.affectedPages?.length) {
-      applyConfirmedPages(dims, ans.affectedPages, ans.questionId);
+      applyConfirmedPages(dims, ans.affectedPages, ans.questionId, replacePages);
       state.resolvedDimensions.add('pages');
     }
 
@@ -379,6 +432,8 @@ export function applyClarificationAnswers(
       state,
       projectAnalysis,
       ans.questionId,
+      replacePages,
+      hasExplicitAffectedPages,
     );
   }
 
@@ -389,12 +444,24 @@ function applyConfirmedPages(
   dims: ExtractedDimensions,
   pageNames: string[],
   sourceRef: string,
+  replaceConfirmed = false,
 ): void {
   const normalizedSet = new Set(pageNames.map((p) => p.toLowerCase()));
-  // Keep explicitly stated/confirmed pages and remove unapproved proposals not chosen
-  dims.pages.items = dims.pages.items.filter(
-    (p) => p.classification !== 'RECOMMENDED' || normalizedSet.has(p.name.toLowerCase()),
-  );
+  // Keep explicitly stated/confirmed pages unless this is an explicit CORRECT replacement;
+  // remove unapproved proposals not chosen and preserve OUT_OF_SCOPE / EXISTING_PROJECT_FACT entries.
+  dims.pages.items = dims.pages.items.filter((p) => {
+    if (p.classification === 'RECOMMENDED') {
+      return normalizedSet.has(p.name.toLowerCase());
+    }
+    if (
+      replaceConfirmed &&
+      p.classification === 'REQUIRED' &&
+      p.origin === 'EXPLICIT_USER_REQUIREMENT'
+    ) {
+      return normalizedSet.has(p.name.toLowerCase());
+    }
+    return true;
+  });
 
   for (const name of pageNames) {
     const existing = dims.pages.items.find((p) => p.name.toLowerCase() === name.toLowerCase());
@@ -438,6 +505,8 @@ function applyConfirmedDecisionSideEffects(
   state: ClarificationApplicationState,
   projectAnalysis?: ProjectAnalysisResult,
   sourceRef = 'decision',
+  replaceConfirmedPages = false,
+  skipPageTextParse = false,
 ): void {
   const lower = answerText.toLowerCase();
   const primary = affected[0] ?? '';
@@ -469,6 +538,8 @@ function applyConfirmedDecisionSideEffects(
       dims.productCategory.origin = 'EXPLICIT_USER_REQUIREMENT';
       state.suppressedFunctionalReqIds.delete('REQ-CART');
       state.suppressedFunctionalReqIds.delete('REQ-PAY');
+      state.suppressedFunctionalReqIds.add('REQ-CART-OFF');
+      state.suppressedFunctionalReqIds.add('REQ-PAY-OFF');
       if (!dims.functionalRequirements.some((r) => r.id === 'REQ-CART')) {
         dims.functionalRequirements.push({
           id: 'REQ-CART',
@@ -542,11 +613,15 @@ function applyConfirmedDecisionSideEffects(
     }
   }
 
-  // Pages resolution
-  if (primary === 'pages' && dims.pages.status !== 'STATED') {
+  // Pages resolution (supports explicit CORRECT replacement even when status is already STATED)
+  if (
+    primary === 'pages' &&
+    !skipPageTextParse &&
+    (dims.pages.status !== 'STATED' || replaceConfirmedPages)
+  ) {
     const parsedPages = parsePageListFromText(answerText);
     if (parsedPages.length > 0) {
-      applyConfirmedPages(dims, parsedPages, sourceRef);
+      applyConfirmedPages(dims, parsedPages, sourceRef, replaceConfirmedPages);
       state.resolvedDimensions.add('pages');
     }
   }
@@ -634,6 +709,7 @@ function applyConfirmedDecisionSideEffects(
     }
     if (/\b(?:require|enable|include|add)\s+auth(?:entication)?\b/i.test(lower)) {
       state.resolvedConflictCategories.add('SECURITY');
+      state.suppressedFunctionalReqIds.add('REQ-AUTH-OFF');
       if (!dims.functionalRequirements.some((r) => r.id === 'REQ-AUTH')) {
         dims.functionalRequirements.push({
           id: 'REQ-AUTH',
