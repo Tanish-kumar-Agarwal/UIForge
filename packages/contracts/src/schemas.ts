@@ -3123,3 +3123,349 @@ export const VisualDirectionCandidateSetSchema = z
   })
   .strict();
 export type VisualDirectionCandidateSet = z.infer<typeof VisualDirectionCandidateSetSchema>;
+
+// ============================================================================
+// 35. REFERENCE INTELLIGENCE SCHEMA
+//     (uiforge.contract.reference-intelligence.v1)
+// ============================================================================
+
+export const ReferenceSourceTypeSchema = z.enum([
+  'UPLOADED_SCREENSHOT',
+  'WEBSITE_REFERENCE_URL',
+  'DESIGN_INSPIRATION',
+  'FIGMA_EXPORT',
+  'BRAND_GUIDELINES',
+]);
+export type ReferenceSourceType = z.infer<typeof ReferenceSourceTypeSchema>;
+
+export const ReferenceAuthoritySchema = z.enum([
+  'MANDATORY_BRAND_REQUIREMENT',
+  'OPTIONAL_INSPIRATION',
+  'INFERRED_CHARACTERISTIC',
+]);
+export type ReferenceAuthority = z.infer<typeof ReferenceAuthoritySchema>;
+
+export const ReferenceInputSchema = z
+  .object({
+    referenceId: z.string().regex(/^REF-[A-Z0-9-]+$/),
+    sourceType: ReferenceSourceTypeSchema,
+    label: z.string().min(1).max(200),
+    userApprovedMandatory: z.boolean().optional(),
+    licenseOrAttribution: z.string().min(1).max(500).optional(),
+    url: z.string().min(1).max(2000).optional(),
+    networkAuthorized: z.boolean().optional(),
+    fileName: z.string().min(1).max(260).optional(),
+    mimeType: z.string().min(1).max(120).optional(),
+    contentBase64: z.string().max(10_000_000).optional(),
+    textContent: z.string().max(200_000).optional(),
+    jsonContent: z.unknown().optional(),
+    annotations: z.array(z.string().min(1).max(500)).max(50).optional(),
+  })
+  .strict();
+export type ReferenceInput = z.infer<typeof ReferenceInputSchema>;
+
+export const ReferenceCharacteristicsSchema = z
+  .object({
+    composition: z.array(z.string().min(1)),
+    hierarchy: z.array(z.string().min(1)),
+    typography: z.array(z.string().min(1)),
+    colorRelationships: z.array(z.string().min(1)),
+    spacing: z.array(z.string().min(1)),
+    informationDensity: z.array(z.string().min(1)),
+    componentCharacteristics: z.array(z.string().min(1)),
+    imagery: z.array(z.string().min(1)),
+    motionCues: z.array(z.string().min(1)),
+    brandExpression: z.array(z.string().min(1)),
+  })
+  .strict();
+export type ReferenceCharacteristics = z.infer<typeof ReferenceCharacteristicsSchema>;
+
+export const AnalyzedReferenceItemSchema = z
+  .object({
+    referenceId: z.string().regex(/^REF-[A-Z0-9-]+$/),
+    sourceType: ReferenceSourceTypeSchema,
+    label: z.string().min(1),
+    status: z.enum([
+      'ANALYZED',
+      'PARTIAL_EXTRACTION',
+      'UNSUPPORTED_FORMAT',
+      'NETWORK_AUTHORIZATION_REQUIRED',
+      'REJECTED_SECURITY',
+      'REJECTED_INVALID_INPUT',
+    ]),
+    authority: ReferenceAuthoritySchema,
+    confidence: RequirementConfidenceSchema,
+    provenance: z.string().min(1),
+    licenseOrAttribution: z.string().min(1),
+    extractedCharacteristics: ReferenceCharacteristicsSchema,
+    originalAdaptableGuidance: z.array(z.string().min(1)),
+    mandatoryConstraints: z.array(z.string().min(1)),
+    detectedThemeHint: z.enum(['LIGHT', 'DARK', 'DUAL', 'UNKNOWN']),
+    securityFlags: z.array(SecurityFlagSchema),
+    limitations: z.array(z.string().min(1)),
+    rejectionReason: z.string().min(1).optional(),
+    metadata: z
+      .object({
+        widthPx: z.number().int().positive().optional(),
+        heightPx: z.number().int().positive().optional(),
+        byteSize: z.number().int().nonnegative().optional(),
+        detectedFormat: z.string().min(1).optional(),
+        sanitizedUrl: z.string().min(1).optional(),
+        externalAdapterUsed: z.boolean().optional(),
+        externalAdapterName: z.string().min(1).optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+export type AnalyzedReferenceItem = z.infer<typeof AnalyzedReferenceItemSchema>;
+
+export const ReferenceConflictSchema = z
+  .object({
+    id: z.string().regex(/^RCF-\d{2}$/),
+    severity: z.enum(['HIGH', 'MEDIUM']),
+    summary: z.string().min(1),
+    leftReferenceId: z.string().min(1),
+    rightReferenceId: z.string().min(1),
+    resolutionGuidance: z.string().min(1),
+  })
+  .strict();
+export type ReferenceConflict = z.infer<typeof ReferenceConflictSchema>;
+
+export const ReferenceIntelligenceReportSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/reference-intelligence.json')
+      .default('https://schemas.uiforge.dev/v1/reference-intelligence.json'),
+    reportVersion: z.literal('1.0.0').default('1.0.0'),
+    engineVersion: z.string().min(1),
+    references: z.array(AnalyzedReferenceItemSchema),
+    mandatoryBrandRules: z.array(z.string().min(1)),
+    optionalInspirationGuidance: z.array(z.string().min(1)),
+    inferredCharacteristicsSummary: z.array(z.string().min(1)),
+    conflicts: z.array(ReferenceConflictSchema),
+    originalityGuardrail: z.string().min(15),
+    attributionNotes: z.array(z.string().min(1)),
+    securityFlags: z.array(SecurityFlagSchema),
+    unavailableCapabilities: z.array(z.string().min(1)),
+    limitations: z.array(z.string().min(1)),
+  })
+  .strict();
+export type ReferenceIntelligenceReport = z.infer<typeof ReferenceIntelligenceReportSchema>;
+
+// ============================================================================
+// 36. DIRECTION SELECTION & EVALUATION SCHEMA
+//     (uiforge.contract.direction-selection.v1)
+// ============================================================================
+
+export const SelectionCriterionKeySchema = z.enum([
+  'brandFit',
+  'audienceFit',
+  'readability',
+  'contentFit',
+  'usability',
+  'distinctiveness',
+  'technicalFeasibility',
+  'accessibility',
+]);
+export type SelectionCriterionKey = z.infer<typeof SelectionCriterionKeySchema>;
+
+export const SelectionWeightsSchema = z
+  .object({
+    brandFit: z.number().min(0).max(1),
+    audienceFit: z.number().min(0).max(1),
+    readability: z.number().min(0).max(1),
+    contentFit: z.number().min(0).max(1),
+    usability: z.number().min(0).max(1),
+    distinctiveness: z.number().min(0).max(1),
+    technicalFeasibility: z.number().min(0).max(1),
+    accessibility: z.number().min(0).max(1),
+  })
+  .strict();
+export type SelectionWeights = z.infer<typeof SelectionWeightsSchema>;
+
+export const HardConstraintCheckSchema = z
+  .object({
+    constraintId: z.string().regex(/^HC-[A-Z0-9-]+$/),
+    description: z.string().min(1),
+    passed: z.boolean(),
+    nonCompensable: z.literal(true),
+    evidence: z.string().min(1),
+  })
+  .strict();
+export type HardConstraintCheck = z.infer<typeof HardConstraintCheckSchema>;
+
+export const CriterionScoreSchema = z
+  .object({
+    criterion: SelectionCriterionKeySchema,
+    score: z.number().min(0).max(10),
+    weight: z.number().min(0).max(1),
+    weightedContribution: z.number().min(0).max(10),
+    confidence: RequirementConfidenceSchema,
+    isHeuristic: z.literal(true),
+    evidenceRefs: z.array(z.string().min(1)),
+    rubricRationale: z.string().min(10),
+    missingEvidenceNotes: z.array(z.string().min(1)),
+  })
+  .strict();
+export type CriterionScore = z.infer<typeof CriterionScoreSchema>;
+
+export const CandidateEvaluationSchema = z
+  .object({
+    candidateId: z.string().regex(/^VDC-\d{2}$/),
+    title: z.string().min(1),
+    primaryDirectionId: VisualDirectionIdSchema,
+    secondaryDirectionId: VisualDirectionIdSchema.optional(),
+    eligible: z.boolean(),
+    hardConstraints: z.array(HardConstraintCheckSchema).min(5),
+    failedHardConstraints: z.array(z.string().min(1)),
+    criterionScores: z.array(CriterionScoreSchema).length(8),
+    totalWeightedScore: z.number().min(0).max(10),
+    overallConfidence: RequirementConfidenceSchema,
+    rank: z.number().int().positive().optional(),
+  })
+  .strict();
+export type CandidateEvaluation = z.infer<typeof CandidateEvaluationSchema>;
+
+export const SensitivityAnalysisSchema = z
+  .object({
+    perturbationDelta: z.number().positive(),
+    stableTopCandidate: z.boolean(),
+    flipTriggers: z.array(
+      z
+        .object({
+          criterion: SelectionCriterionKeySchema,
+          direction: z.enum(['UP', 'DOWN']),
+          newTopCandidateId: z.string().regex(/^VDC-\d{2}$/),
+        })
+        .strict(),
+    ),
+    notes: z.array(z.string().min(1)),
+  })
+  .strict();
+export type SensitivityAnalysis = z.infer<typeof SensitivityAnalysisSchema>;
+
+export const SelectionOutcomeStatusSchema = z.enum([
+  'SELECTED',
+  'SELECTED_WITH_CONDITIONS',
+  'NO_SELECTION_NO_VIABLE',
+  'NO_SELECTION_INSUFFICIENT_EVIDENCE',
+  'NO_SELECTION_CRITICAL_CONFLICT',
+  'NO_SELECTION_TIE_REQUIRES_APPROVAL',
+]);
+export type SelectionOutcomeStatus = z.infer<typeof SelectionOutcomeStatusSchema>;
+
+export const DirectionSelectionResultSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/direction-selection.json')
+      .default('https://schemas.uiforge.dev/v1/direction-selection.json'),
+    selectionVersion: z.literal('1.0.0').default('1.0.0'),
+    engineVersion: z.string().min(1),
+    outcome: SelectionOutcomeStatusSchema,
+    selectedCandidateId: z
+      .string()
+      .regex(/^VDC-\d{2}$/)
+      .optional(),
+    weights: SelectionWeightsSchema,
+    weightJustifications: z.record(SelectionCriterionKeySchema, z.string().min(10)),
+    evaluations: z.array(CandidateEvaluationSchema),
+    tieAnalysis: z
+      .object({
+        isTie: z.boolean(),
+        tieThreshold: z.number().min(0).max(2),
+        tiedCandidateIds: z.array(z.string().regex(/^VDC-\d{2}$/)),
+        resolution: z.string().min(1),
+      })
+      .strict(),
+    sensitivityAnalysis: SensitivityAnalysisSchema,
+    alternativeCandidateIds: z.array(z.string().regex(/^VDC-\d{2}$/)),
+    heuristicDisclaimer: z.string().min(20),
+    abstentionReason: z.string().min(1).optional(),
+    warnings: z.array(z.string().min(1)),
+  })
+  .strict();
+export type DirectionSelectionResult = z.infer<typeof DirectionSelectionResultSchema>;
+
+// ============================================================================
+// 37. DESIGN DECISION RECORD SCHEMA
+//     (uiforge.contract.design-decision-record.v1)
+// ============================================================================
+
+export const RejectedAlternativeRecordSchema = z
+  .object({
+    identifier: z.string().min(1),
+    title: z.string().min(1),
+    disposition: z.enum([
+      'HARD_CONSTRAINT_FAILURE',
+      'LOWER_WEIGHTED_SCORE',
+      'TIE_ABSTAINED',
+      'EXCLUDED_UPSTREAM',
+      'DEFERRED_ALTERNATIVE',
+    ]),
+    totalWeightedScore: z.number().min(0).max(10).optional(),
+    scoreDeltaFromSelected: z.number().optional(),
+    rationale: z.string().min(10),
+    evidenceRefs: z.array(z.string().min(1)),
+  })
+  .strict();
+export type RejectedAlternativeRecord = z.infer<typeof RejectedAlternativeRecordSchema>;
+
+export const DesignDecisionRecordSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/design-decision-record.json')
+      .default('https://schemas.uiforge.dev/v1/design-decision-record.json'),
+    recordVersion: z.literal('1.0.0').default('1.0.0'),
+    decisionId: z.string().regex(/^DDR-[A-F0-9]{12}$/),
+    decisionHash: z.string().regex(/^[a-f0-9]{64}$/),
+    engineVersion: z.string().min(1),
+    productName: z.string().min(1),
+    mode: z.enum(['GREENFIELD', 'BROWNFIELD']),
+    engagementMode: EngagementModeSchema,
+    outcome: SelectionOutcomeStatusSchema,
+    selectedCandidateId: z
+      .string()
+      .regex(/^VDC-\d{2}$/)
+      .optional(),
+    selectedTitle: z.string().min(1).optional(),
+    selectedDirectionIds: z.array(VisualDirectionIdSchema),
+    provenance: z
+      .object({
+        specificationRevision: z.number().int().positive(),
+        specificationHash: z.string().regex(/^[a-f0-9]{64}$/),
+        contextHash: z.string().regex(/^[a-f0-9]{64}$/),
+        candidateSetHash: z.string().regex(/^[a-f0-9]{64}$/),
+        referenceReportHash: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+      })
+      .strict(),
+    evaluation: DirectionSelectionResultSchema,
+    selectionRationale: z.array(z.string().min(1)).min(1),
+    rejectedOrDeferredAlternatives: z.array(RejectedAlternativeRecordSchema),
+    referenceInfluence: z
+      .object({
+        appliedMandatoryBrandRules: z.array(z.string().min(1)),
+        optionalInspirationsConsidered: z.array(z.string().min(1)),
+        conflictingReferenceSignals: z.array(z.string().min(1)),
+        originalityGuardrail: z.string().min(15),
+      })
+      .strict(),
+    constraintsAndAssumptions: z
+      .object({
+        hardConstraints: z.array(z.string().min(1)),
+        preservedExclusions: z.array(z.string().min(1)),
+        assumptions: z.array(z.string().min(1)),
+        brownfieldPreservationRequired: z.boolean(),
+      })
+      .strict(),
+    confidence: RequirementConfidenceSchema,
+    risksAndTradeOffs: z.array(z.string().min(1)),
+    requiredApprovals: z.array(z.string().min(1)),
+    unresolvedQuestions: z.array(z.string().min(1)),
+    limitations: z.array(z.string().min(1)),
+  })
+  .strict();
+export type DesignDecisionRecord = z.infer<typeof DesignDecisionRecordSchema>;
