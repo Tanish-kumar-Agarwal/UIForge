@@ -124,6 +124,19 @@ importers:
         specifier: ^5.7.3
         version: 5.9.3
 
+  packages/tokens:
+    dependencies:
+      '@uiforge/config':
+        specifier: workspace:*
+        version: link:../config
+      '@uiforge/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+    devDependencies:
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
 packages:
 
   '@ampproject/remapping@2.3.0':
