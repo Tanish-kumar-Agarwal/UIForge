@@ -26,6 +26,7 @@ Open the skill at `../<name>/SKILL.md` before you write the code it covers. Open
 | Add or change a Zod schema, a contract, or a shared type | **uiforge-contracts** |
 | Read, extend, compare, or assess visual directions (Phase 08.1+) | **uiforge-visual-directions** |
 | Analyze product context, constraints, or brownfield identity before selection (Phase 08.2+) | **uiforge-design-context** |
+| Generate, differentiate, or audit visual direction candidates (Phase 08.3+) | **uiforge-direction-generation** |
 | Throw, catch, or return an error | **uiforge-errors** |
 | Add or change an MCP tool, or its transport | **uiforge-mcp-tools** |
 | Read, scan, or write files in a user's project | **uiforge-project-safety** |
