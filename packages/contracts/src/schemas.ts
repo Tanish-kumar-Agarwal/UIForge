@@ -3289,6 +3289,7 @@ export const HardConstraintCheckSchema = z
     constraintId: z.string().regex(/^HC-[A-Z0-9-]+$/),
     description: z.string().min(1),
     passed: z.boolean(),
+    verificationStatus: z.enum(['VERIFIED', 'VIOLATED', 'UNVERIFIED']).optional(),
     nonCompensable: z.literal(true),
     evidence: z.string().min(1),
   })
@@ -3459,6 +3460,7 @@ export const DesignDecisionRecordSchema = z
         preservedExclusions: z.array(z.string().min(1)),
         assumptions: z.array(z.string().min(1)),
         brownfieldPreservationRequired: z.boolean(),
+        unverifiedMandatoryRules: z.array(z.string().min(1)).optional(),
       })
       .strict(),
     confidence: RequirementConfidenceSchema,
