@@ -1,6 +1,6 @@
 # Tokens
 
-`tokens.json` in Design Tokens Community Group (DTCG) 2025.10 format (community group specification/report, not a W3C Recommendation) is the source. CSS, the Tailwind theme, and the types are build output. The `tokens` package does not exist yet. `DtcgTokenSchema` already exists.
+`tokens.json` in Design Tokens Community Group (DTCG) 2025.10 format (community group specification/report, not a W3C Recommendation) is the source. CSS, the Tailwind theme, and the types are build output. `@uiforge/tokens` now exists for **Phase 09.1 token architecture, validation, contrast evaluation, DTCG interoperability, and brownfield preservation** (see **uiforge-design-tokens**). Style Dictionary v5.8.0 compilation, CSS/Tailwind emission, and computed-browser proofs remain deferred. `DtcgTokenSchema` (Contract 3) and `DesignTokenArchitectureSchema` (Contract 38) exist.
 
 - **Never edit output.** A wrong value in `globals.css` is fixed in `tokens.json`.
 - **Never invent a format.** Use `$value`, `$type`, and `$description`. Alias with `{color.primitive.blue.500}`.

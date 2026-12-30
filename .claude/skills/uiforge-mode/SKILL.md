@@ -12,7 +12,7 @@ UIForge tells coding agents the truth about a frontend codebase. It reads, measu
 - First message → restate the goal and the smallest change that meets it, then proceed.
 - A task prompt authorizes code and local checks. It never authorizes a commit or a push. See **uiforge-ship**.
 - Run `git status` before the first edit. Uncommitted work you did not write belongs to the user. Never reset, stash, or overwrite it.
-- Read the code before you trust a doc. Six packages exist today (`config`, `contracts`, `project-analyzer`, `design-engine`, `core`, `mcp-server`); most remaining ADR packages do not. `ls packages` is the truth.
+- Read the code before you trust a doc. Seven packages exist today (`config`, `contracts`, `project-analyzer`, `tokens`, `design-engine`, `core`, `mcp-server`); most remaining ADR packages do not. `ls packages` is the truth.
 - Never report a check you did not run. Paste the failing output when one fails.
 - Build a package only when the task is that package. No stubs, empty directories, or `tsconfig` references for later.
 
@@ -28,6 +28,7 @@ Open the skill at `../<name>/SKILL.md` before you write the code it covers. Open
 | Analyze product context, constraints, or brownfield identity before selection (Phase 08.2+) | **uiforge-design-context** |
 | Generate, differentiate, or audit visual direction candidates (Phase 08.3+) | **uiforge-direction-generation** |
 | Analyze references, score/select directions, or verify decision records (Phase 08.4–08.6) | **uiforge-design-decisions** |
+| Build, validate, or export design token architectures (Phase 09.1+) | **uiforge-design-tokens** |
 | Throw, catch, or return an error | **uiforge-errors** |
 | Add or change an MCP tool, or its transport | **uiforge-mcp-tools** |
 | Read, scan, or write files in a user's project | **uiforge-project-safety** |

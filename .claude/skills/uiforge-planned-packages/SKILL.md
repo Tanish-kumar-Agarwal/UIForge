@@ -12,7 +12,7 @@ Open only the reference you need.
 | Building | Read |
 | --- | --- |
 | Anything that persists under `.uiforge/` | [storage](references/storage.md) |
-| Token parsing, compiling, or theme output | [tokens](references/tokens.md) |
+| Token compiling or CSS/Tailwind output (`@uiforge/tokens` exists for Phase 09.1 architecture) | [tokens](references/tokens.md) |
 | Component search, ingest, or emit | [component-registry](references/component-registry.md) |
 | Rendering, pixel diffs, or accessibility audits | [browser-eval](references/browser-eval.md) |
 
