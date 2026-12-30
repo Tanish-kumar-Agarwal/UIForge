@@ -2863,3 +2863,263 @@ export const DesignContextSchema = z
   })
   .strict();
 export type DesignContext = z.infer<typeof DesignContextSchema>;
+
+// ============================================================================
+// 34. VISUAL DIRECTION CANDIDATES SCHEMA
+//     (uiforge.contract.visual-direction-candidates.v1)
+// ============================================================================
+
+export const CandidateGenerationStatusSchema = z.enum([
+  'CANDIDATES_GENERATED',
+  'LIMITED_VIABLE_CANDIDATES',
+  'NO_VIABLE_CANDIDATES',
+  'INSUFFICIENT_CONTEXT',
+]);
+export type CandidateGenerationStatus = z.infer<typeof CandidateGenerationStatusSchema>;
+
+const CandidateStrategyBaseFields = {
+  whatToDo: z.array(z.string().min(1)).min(2),
+  whyItSuitsProject: z.string().min(15),
+  governingConstraints: z.array(z.string().min(1)).min(1),
+  factStatus: DesignContextFactStatusSchema,
+  epistemicTier: EpistemicTierSchema,
+  evidenceIds: z.array(z.string().regex(/^EVID-[A-Z0-9]+-\d{3}$/)),
+};
+
+export const CandidateDesignPhilosophyStrategySchema = z
+  .object({
+    creativeIntent: z.string().min(10),
+    brandExpression: z.string().min(10),
+    emotionalCharacter: z.array(z.string().min(1)).min(2),
+    audienceSuitability: z.string().min(10),
+    contextualRationale: z.string().min(15),
+    ...CandidateStrategyBaseFields,
+  })
+  .strict();
+export type CandidateDesignPhilosophyStrategy = z.infer<
+  typeof CandidateDesignPhilosophyStrategySchema
+>;
+
+export const CandidateLayoutStrategySchema = z
+  .object({
+    composition: z.string().min(10),
+    gridSystem: z.string().min(5),
+    alignment: z.string().min(5),
+    spatialRelationships: z.string().min(10),
+    density: z.string().min(5),
+    whitespace: z.string().min(5),
+    recommendedPageStructures: z.array(z.string().min(1)).min(2),
+    ...CandidateStrategyBaseFields,
+  })
+  .strict();
+export type CandidateLayoutStrategy = z.infer<typeof CandidateLayoutStrategySchema>;
+
+export const CandidateTypographyStrategySchema = z
+  .object({
+    hierarchyApproach: z.string().min(10),
+    fontCharacteristics: z.array(z.string().min(1)).min(2),
+    weightStrategy: z.string().min(5),
+    pairingPrinciples: z.array(z.string().min(1)).min(2),
+    readabilityRules: z.array(z.string().min(1)).min(2),
+    contentSpecificBehavior: z.array(z.string().min(1)).min(1),
+    numeralTreatment: z.string().min(5),
+    ...CandidateStrategyBaseFields,
+  })
+  .strict();
+export type CandidateTypographyStrategy = z.infer<typeof CandidateTypographyStrategySchema>;
+
+export const CandidateColorStrategySchema = z
+  .object({
+    semanticRelationships: z.array(z.string().min(1)).min(2),
+    brandAlignment: z.string().min(10),
+    contrastFloor: z.string().min(10),
+    surfaceHierarchy: z.string().min(5),
+    accentDiscipline: z.string().min(5),
+    themeBehavior: z.string().min(5),
+    allowedThemeModes: z.array(DirectionThemeModeSchema).min(1),
+    ...CandidateStrategyBaseFields,
+  })
+  .strict();
+export type CandidateColorStrategy = z.infer<typeof CandidateColorStrategySchema>;
+
+export const CandidateComponentStrategySchema = z
+  .object({
+    selectionPrinciples: z.array(z.string().min(1)).min(2),
+    geometryAndElevation: z.string().min(10),
+    variantPrinciples: z.array(z.string().min(1)).min(2),
+    requiredStates: z.array(z.string().min(1)).min(2),
+    reuseStrategy: z.array(z.string().min(1)).min(1),
+    interactionPatterns: z.array(z.string().min(1)).min(2),
+    ...CandidateStrategyBaseFields,
+  })
+  .strict();
+export type CandidateComponentStrategy = z.infer<typeof CandidateComponentStrategySchema>;
+
+export const CandidateMotionStrategySchema = z
+  .object({
+    transitionPhilosophy: z.string().min(10),
+    feedbackPatterns: z.array(z.string().min(1)).min(2),
+    motionRestraint: z.string().min(10),
+    performanceConstraints: z.array(z.string().min(1)).min(1),
+    reducedMotionAlternative: z.string().min(10),
+    ...CandidateStrategyBaseFields,
+  })
+  .strict();
+export type CandidateMotionStrategy = z.infer<typeof CandidateMotionStrategySchema>;
+
+export const CandidateContentHierarchyStrategySchema = z
+  .object({
+    informationPrioritization: z.array(z.string().min(1)).min(2),
+    readingOrder: z.string().min(10),
+    progressiveDisclosure: z.array(z.string().min(1)).min(1),
+    primaryActionEmphasis: z.string().min(10),
+    taskOrientedEmphasis: z.array(z.string().min(1)).min(1),
+    ...CandidateStrategyBaseFields,
+  })
+  .strict();
+export type CandidateContentHierarchyStrategy = z.infer<
+  typeof CandidateContentHierarchyStrategySchema
+>;
+
+export const CandidateResponsiveStrategySchema = z
+  .object({
+    reflowStrategy: z.array(z.string().min(1)).min(2),
+    navigationAdaptation: z.string().min(10),
+    layoutTransformations: z.array(z.string().min(1)).min(2),
+    densityAdjustments: z.array(z.string().min(1)).min(1),
+    touchAndKeyboardUsability: z.array(z.string().min(1)).min(2),
+    ...CandidateStrategyBaseFields,
+  })
+  .strict();
+export type CandidateResponsiveStrategy = z.infer<typeof CandidateResponsiveStrategySchema>;
+
+export const CandidateRisksAndTradeOffsStrategySchema = z
+  .object({
+    usabilityRisks: z.array(z.string().min(1)).min(1),
+    implementationComplexity: z.enum(['LOW', 'MODERATE', 'HIGH', 'UNKNOWN']),
+    implementationNotes: z.string().min(10),
+    accessibilityConsiderations: z.array(z.string().min(1)).min(2),
+    brandConflicts: z.array(z.string().min(1)),
+    uncertainties: z.array(z.string().min(1)),
+    mitigations: z.array(z.string().min(1)).min(2),
+    ...CandidateStrategyBaseFields,
+  })
+  .strict();
+export type CandidateRisksAndTradeOffsStrategy = z.infer<
+  typeof CandidateRisksAndTradeOffsStrategySchema
+>;
+
+export const GeneratedVisualDirectionCandidateSchema = z
+  .object({
+    candidateId: z.string().regex(/^VDC-\d{2}$/),
+    title: z.string().min(3),
+    summary: z.string().min(15),
+    approach: z.enum(['SINGLE_DIRECTION', 'HYBRID_DIRECTION']),
+    primaryDirectionId: VisualDirectionIdSchema,
+    secondaryDirectionId: VisualDirectionIdSchema.optional(),
+    secondaryWeight: z.number().min(0.1).max(0.45).optional(),
+    hybridBalanceRule: z.string().min(1).optional(),
+    brownfieldPreservationMode: z.enum(['NONE', 'EVOLVE_EXISTING', 'EXPLICIT_REDESIGN']),
+    confidence: RequirementConfidenceSchema,
+    dimensions: DirectionDimensionProfileSchema,
+    strategies: z
+      .object({
+        designPhilosophy: CandidateDesignPhilosophyStrategySchema,
+        layoutStrategy: CandidateLayoutStrategySchema,
+        typographyStrategy: CandidateTypographyStrategySchema,
+        colorStrategy: CandidateColorStrategySchema,
+        componentStrategy: CandidateComponentStrategySchema,
+        motionStrategy: CandidateMotionStrategySchema,
+        contentHierarchy: CandidateContentHierarchyStrategySchema,
+        responsiveBehavior: CandidateResponsiveStrategySchema,
+        risksAndTradeOffs: CandidateRisksAndTradeOffsStrategySchema,
+      })
+      .strict(),
+    antiGenericGuardrails: z.array(z.string().min(1)).min(2),
+    traceability: z
+      .object({
+        userRequirementRefs: z.array(z.string().min(1)),
+        designContextDimensions: z.array(DesignContextDimensionKeySchema).min(1),
+        phase05EvidenceIds: z.array(z.string().regex(/^EVID-[A-Z0-9]+-\d{3}$/)),
+        phase05AntiPatternIds: z.array(z.string().regex(/^ANTI-[A-Z0-9]+-\d{3}$/)),
+        phase05PositivePatternIds: z.array(z.string().regex(/^PATT-[A-Z]+-\d{3}$/)),
+        phase08DirectionIds: z.array(VisualDirectionIdSchema).min(1),
+        preservedExclusions: z.array(z.string().min(1)),
+        unresolvedDependencies: z.array(z.string().min(1)),
+      })
+      .strict(),
+  })
+  .strict();
+export type GeneratedVisualDirectionCandidate = z.infer<
+  typeof GeneratedVisualDirectionCandidateSchema
+>;
+
+export const CandidatePairwiseDifferentiationSchema = z
+  .object({
+    leftCandidateId: z.string().regex(/^VDC-\d{2}$/),
+    rightCandidateId: z.string().regex(/^VDC-\d{2}$/),
+    normalizedAxisDistance: z.number().min(0).max(1),
+    distinctivenessLevel: z.enum(['HIGH', 'MODERATE', 'LOW_OVERLAP_RISK']),
+    compositionDelta: z.string().min(1),
+    densityDelta: z.string().min(1),
+    interactionDelta: z.string().min(1),
+    philosophyDelta: z.string().min(1),
+    structurallyDistinct: z.boolean(),
+    nonScoreDisclaimer: z.string().min(10),
+  })
+  .strict();
+export type CandidatePairwiseDifferentiation = z.infer<
+  typeof CandidatePairwiseDifferentiationSchema
+>;
+
+export const ExcludedDirectionNoteSchema = z
+  .object({
+    directionId: VisualDirectionIdSchema,
+    name: z.string().min(1),
+    fit: z.enum(['SUITABLE', 'CAUTION', 'UNSUITABLE', 'CONDITIONAL_BROWNFIELD']),
+    reason: z.string().min(1),
+  })
+  .strict();
+export type ExcludedDirectionNote = z.infer<typeof ExcludedDirectionNoteSchema>;
+
+export const VisualDirectionCandidateSetSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/visual-direction-candidates.json')
+      .default('https://schemas.uiforge.dev/v1/visual-direction-candidates.json'),
+    bundleVersion: z.literal('1.0.0').default('1.0.0'),
+    engineVersion: z.string().min(1),
+    sourceSpecificationRevision: z.number().int().positive(),
+    mode: z.enum(['GREENFIELD', 'BROWNFIELD']),
+    engagementMode: EngagementModeSchema,
+    productName: z.string().min(1),
+    status: CandidateGenerationStatusSchema,
+    targetCandidateCount: z.number().int().min(1).max(5),
+    generatedCount: z.number().int().nonnegative(),
+    phaseBoundaryNote: z.string().min(15),
+    candidates: z.array(GeneratedVisualDirectionCandidateSchema),
+    pairwiseDifferentiation: z.array(CandidatePairwiseDifferentiationSchema),
+    excludedOrDeferredDirections: z.array(ExcludedDirectionNoteSchema),
+    preservedConstraints: z
+      .object({
+        requiredConstraints: z.array(z.string().min(1)),
+        explicitExclusions: z.array(z.string().min(1)),
+        unresolvedItems: z.array(z.string().min(1)),
+        deferredDecisions: z.array(z.string().min(1)),
+        rejectedDecisions: z.array(z.string().min(1)),
+      })
+      .strict(),
+    insufficientInformation: z.array(z.string().min(1)),
+    conflictingConstraints: z.array(z.string().min(1)),
+    limitations: z.array(z.string().min(1)),
+    provenanceSummary: z
+      .object({
+        verifiedEvidenceIds: z.array(z.string().regex(/^EVID-[A-Z0-9]+-\d{3}$/)),
+        verifiedAntiPatternIds: z.array(z.string().regex(/^ANTI-[A-Z0-9]+-\d{3}$/)),
+        verifiedPositivePatternIds: z.array(z.string().regex(/^PATT-[A-Z]+-\d{3}$/)),
+        referencedDirectionIds: z.array(VisualDirectionIdSchema),
+      })
+      .strict(),
+  })
+  .strict();
+export type VisualDirectionCandidateSet = z.infer<typeof VisualDirectionCandidateSetSchema>;
