@@ -40,7 +40,10 @@ export const PHASE05_EVIDENCE = {
   MODAL_FOCUS_TRAP: 'EVID-DOM-003',
 } as const;
 
-export const NEGATIVE_VISUAL_REGEX = /^(?:avoid|no|never|exclude|without|do\s+not|don't)\b/i;
+import { classifySegmentIntent } from '../polarity.js';
+
+export const NEGATIVE_VISUAL_REGEX =
+  /^(?:avoid|no|never|neither|exclude|without|do\s+not|don't|forbid|prohibit|ban)\b/i;
 
 export interface AnalyzeDesignContextOptions {
   projectAnalysis?: ProjectAnalysisResult;
@@ -150,7 +153,10 @@ export function buildSpecCorpusText(spec: ProductSpecification): string {
 }
 
 export function isNegativeVisualStatement(statement: string): boolean {
-  return NEGATIVE_VISUAL_REGEX.test(statement.trim());
+  const trimmed = statement.trim();
+  if (!trimmed) return false;
+  if (NEGATIVE_VISUAL_REGEX.test(trimmed)) return true;
+  return classifySegmentIntent(trimmed) === 'PROHIBITED';
 }
 
 export function deepFreeze<T>(value: T): T {

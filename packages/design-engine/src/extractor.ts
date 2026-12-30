@@ -89,19 +89,19 @@ const CATEGORY_PATTERNS: Array<{
   {
     category: 'dashboards',
     regex:
-      /\b(?:dashboard|analytics|metrics|kpi|monitoring|telemetry|reporting\s+view|bi\s+tool|data\s+visualization)\b/i,
+      /\b(?:dashboards?|analytics|metrics|kpi|monitoring|telemetry|reporting\s+view|bi\s+tool|data\s+visualization)\b/i,
     label: 'analytics/dashboard cues',
   },
   {
     category: 'administration',
     regex:
-      /\b(?:admin\s+panel|administration|back-?office|internal\s+tool|rbac|audit\s+log|user\s+management|moderation\s+console)\b/i,
+      /\b(?:admin\s+panel|administration|back-?office|internal\s+tool|rbac|audit\s+log|user\s+management|moderation\s+console|control\s+(?:console|panel|room)|scada|power[- ]plant\s+control)\b/i,
     label: 'administration/back-office cues',
   },
   {
     category: 'editorial',
     regex:
-      /\b(?:editorial|magazine|publication|journalism|newspaper|blog|articles?|long-?form\s+reading|newsletter)\b/i,
+      /\b(?:editorial|magazine|journal|publication|journalism|newspaper|blog|articles?|long-?form\s+reading|newsletter)\b/i,
     label: 'editorial/publishing cues',
   },
   {
@@ -1848,7 +1848,6 @@ export function extractAllDimensions(
     segments,
     /\b(?:dark-?only|only\s+dark(?:\s+mode|\s+theme)?)\b/i,
   );
-  const noLightPol = /\bno\s+light\s+(?:mode|theme)\b/i.test(text);
   const lightEval = evaluatePatternIntent(
     segments,
     /\b(?:light\s+(?:mode|theme)|bright\s+(?:theme|ui))\b/i,
@@ -1860,7 +1859,8 @@ export function extractAllDimensions(
 
   // Only unconditional REQUIRED intent sets themeMode; OPTIONAL/PERMITTED/CONDITIONAL/UNRESOLVED stay unresolved
   const wantsDark = darkEval.intents.includes('REQUIRED');
-  const wantsDarkOnly = darkOnlyEval.intents.includes('REQUIRED') || noLightPol;
+  const wantsDarkOnly =
+    darkOnlyEval.intents.includes('REQUIRED') && !darkEval.intents.includes('PROHIBITED');
   const wantsLight = lightEval.intents.includes('REQUIRED');
   const wantsDual = dualEval.intents.includes('REQUIRED');
 
@@ -1969,6 +1969,28 @@ export function extractAllDimensions(
       binding: 'MANDATORY',
     },
   ];
+  // Capture explicit PROHIBITED mentions of any of the 12 canonical visual direction names
+  // verbatim (without adding extra positive visualItems on ordinary brand adjectives).
+  const directionAvoidRegex =
+    /\b(?:editorial|minimal(?:ist|ism)?|swiss(?:[\s-]inspired)?|brutal(?:ist|ism)?|corporate|luxury|technical|playful|data[\s-]dense|experimental|consumer[\s-]friendly|industrial)\b/i;
+  const dirAvoidEval = evaluatePatternIntent(segments, directionAvoidRegex);
+  if (dirAvoidEval.intents.includes('PROHIBITED')) {
+    const ev =
+      dirAvoidEval.evidenceByIntent['PROHIBITED'] ??
+      findSegmentEvidence(segments, directionAvoidRegex, 'style', 'PROHIBITED');
+    const statement = /^(?:avoid|no|never|neither|without|do\s+not|don'?t)\b/i.test(ev)
+      ? ev
+      : `Avoid: ${ev}`;
+    visualItems.push({
+      id: `VIS-AVOID-DIR-${visualItems.length + 1}`,
+      dimension: 'style',
+      statement,
+      bindingLevel: 'MANDATORY',
+      origin: 'USER_PREFERENCE',
+      confidence: 'HIGH',
+      sourceEvidence: ev,
+    });
+  }
   for (const r of visualRules) {
     const evaluated = evaluatePatternIntent(segments, r.regex);
     if (evaluated.intent === 'ABSENT') continue;

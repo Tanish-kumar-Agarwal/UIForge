@@ -25,20 +25,31 @@ export interface PolaritySegment {
 }
 
 const CONTRAST_SPLIT_REGEX =
-  /,\s*(?=(?:but|however|instead|rather|yet|while|although|use|build\s+with|build\s+an?|create|make|switch\s+to|stick\s+(?:to|with)|just|only(?!\s+(?:if|when)\b)|plus|add|include|show|require|prefer|keep|want|need|enable|disable|allow|disallow|permit|you\s+may|may\s+use|can\s+use|maybe|perhaps|possibly|no|not|without|never|avoid|skip|drop|exclude|remove|zero|do\s+not|don'?t|won'?t|must\s+not|should\s+not)\b)|\s+(?:but|however|instead\s+of|rather\s+than)\s+|\s+and\s+(?=(?:no|not|without|never|avoid|skip|drop|exclude|remove|prohibit|forbid|ban|don'?t|do\s+not|use|build\s+with|show|require|add|include|prefer|keep|want|need|enable|disable|allow|disallow|permit|maybe|perhaps|possibly)\b)/i;
+  /,\s*(?=(?:but|however|instead|rather|yet|while|although|use|build\s+with|build\s+an?|create|make|switch\s+to|stick\s+(?:to|with)|just|only(?!\s+(?:if|when)\b)|plus|add|include|show|require|prefer|keep|want|need|enable|disable|allow|disallow|permit|you\s+may|may\s+use|can\s+use|maybe|perhaps|possibly|no|not|without|never|neither|avoid|skip|drop|exclude|remove|zero|do\s+not|don'?t|won'?t|must\s+not|should\s+not)\b)|\s+(?:but|however|instead\s+of|rather\s+than)\s+|\s+and\s+(?=(?:no|not|without|never|neither|avoid|skip|drop|exclude|remove|prohibit|forbid|ban|don'?t|do\s+not|use|build\s+with|show|require|add|include|prefer|keep|want|need|enable|disable|allow|disallow|permit|maybe|perhaps|possibly)\b)/i;
 
 // Note: "do not need" / "don't need" / "not needed" are absence of necessity (OPTIONAL), NOT hard prohibition!
 const LEADING_OPTIONAL_REGEX =
   /^\s*(?:(?:we\s+|i\s+|they\s+|users?\s+)?(?:do\s+not|don'?t|doesn'?t|no\s+longer)\s+need|optionally|optional|nice[\s-]+to[\s-]+have)\b/i;
 
 const TRAILING_OPTIONAL_REGEX =
-  /\b(?:(?:is|are|was|were)\s+(?:not\s+(?:needed|required|necessary|mandatory|essential)|isn'?t\s+(?:needed|required|necessary)|aren'?t\s+(?:needed|required|necessary)|unnecessary|optional|non-?mandatory|non-?essential|nice[\s-]+to[\s-]+have)|not\s+(?:needed|required|necessary|mandatory|essential)|can\s+be\s+(?:omitted|skipped)|if\s+helpful)\s*[.!?]*$/i;
+  /\b(?:(?:is|are|was|were)\s+(?:not\s+(?:needed|required|necessary|mandatory|essential)|isn'?t\s+(?:needed|required|necessary)|aren'?t\s+(?:needed|required|necessary)|unnecessary|optional|non-?mandatory|non-?essential|nice[\s-]+to[\s-]+have)|not\s+(?:needed|required|necessary|mandatory|essential)|optional|non-?mandatory|non-?essential|nice[\s-]+to[\s-]+have|can\s+be\s+(?:omitted|skipped)|if\s+helpful)\s*[.!?]*$/i;
 
 const LEADING_PROHIBITION_REGEX =
-  /^\s*(?:(?:we\s+|i\s+|they\s+|users?\s+)?(?:do\s+not|don'?t|never|should\s+not|shouldn'?t|must\s+not|mustn'?t|cannot|can'?t|won'?t|will\s+not)\s+(?:want|use|build|create|include|add|have|make|support|require|enable|allow|expose|store|log)?|no(?!\s+longer\s+need\b)|not(?!\s+(?:only|just|needed|required|necessary|mandatory|essential|sure)\b)|without|avoid(?:ed)?|ban(?:ned)?|forbid(?:den)?|prohibit(?:ed)?|exclude[ds]?|skip(?:ped)?|drop(?:ped)?|remove[ds]?|disable[ds]?|disallow(?:ed)?|zero)\b/i;
+  /^\s*(?:(?:we\s+|i\s+|they\s+|users?\s+)?(?:do\s+not|don'?t|never|should\s+not|shouldn'?t|must\s+not|mustn'?t|cannot|can'?t|won'?t|will\s+not)\s+(?:want|use|build|create|include|add|have|make|support|require|enable|allow|expose|store|log)?|neither|no(?!\s+longer\s+need\b)|not(?!\s+(?:only|just|needed|required|necessary|mandatory|essential|sure)\b)|without|avoid(?:ed)?|ban(?:ned)?|forbid(?:den)?|prohibit(?:ed)?|exclude[ds]?|skip(?:ped)?|drop(?:ped)?|remove[ds]?|disable[ds]?|disallow(?:ed)?|zero)\b/i;
 
 const TRAILING_PROHIBITION_REGEX =
-  /\b(?:(?:is|are|was|were)\s+(?:not\s+(?:allowed|permitted|supported|included|used|in\s+scope)|excluded|prohibited|forbidden|banned|out\s+of\s+scope|disabled|disallowed|off)|out\s+of\s+scope)\s*[.!?]*$/i;
+  /\b(?:(?:is|are|was|were)\s+(?:not\s+(?:allowed|permitted|supported|included|used|in\s+scope)|excluded|prohibited|forbidden|banned|out\s+of\s+scope|disabled|disallowed|off)|prohibited|forbidden|banned|excluded|disallowed|disabled|not\s+allowed|not\s+permitted|out\s+of\s+scope)\s*[.!?]*$/i;
+
+// Avoid flipping affirmative moderation/inspection requirements with trailing relative clauses
+// (e.g., "Support viewing accounts that are banned." or "Review users whose accounts are banned.")
+const RELATIVE_CLAUSE_TRAILING_STATUS_REGEX =
+  /\b(?:that|which|who|whom|whose(?:\s+[a-z0-9_-]+){1,3})\s+(?:(?:is|are|was|were)\s+)?(?:banned|excluded|disabled|prohibited|forbidden|disallowed|not\s+allowed|not\s+permitted|off)\s*[.!?]*$/i;
+
+function hasTrailingProhibition(trimmed: string): boolean {
+  if (!TRAILING_PROHIBITION_REGEX.test(trimmed)) return false;
+  if (RELATIVE_CLAUSE_TRAILING_STATUS_REGEX.test(trimmed)) return false;
+  return true;
+}
 
 const PERMITTED_REGEX =
   /\b(?:you\s+may(?:\s+use|\s+include|\s+add)?|may\s+(?:use|include|add)|can\s+use|allow(?:ed|list(?:ed)?)?|permit(?:ted)?|acceptable|ok\s+to\s+use|fine\s+to\s+use|feel\s+free\s+to\s+use)\b/i;
@@ -164,8 +175,8 @@ export function classifySegmentIntent(segmentText: string): IntentClass {
     return 'CONDITIONAL';
   }
 
-  // Check explicit prohibition / exclusion / ban
-  if (LEADING_PROHIBITION_REGEX.test(trimmed) || TRAILING_PROHIBITION_REGEX.test(trimmed)) {
+  // Check explicit prohibition / exclusion / ban (guard relative clauses like "accounts that are banned")
+  if (LEADING_PROHIBITION_REGEX.test(trimmed) || hasTrailingProhibition(trimmed)) {
     return 'PROHIBITED';
   }
 
@@ -221,7 +232,11 @@ export function evaluatePatternIntent(
         matchIntent = 'OPTIONAL';
       } else if (/^\s+(?:is|are)?\s*not\s+(?:needed|required|necessary)/i.test(suffix)) {
         matchIntent = 'OPTIONAL';
-      } else if (/^\s+(?:is|are)?\s*not\s+(?:allowed|permitted|used|supported)/i.test(suffix)) {
+      } else if (
+        /^\s+(?:is|are)?\s*(?:not\s+(?:allowed|permitted|used|supported)|prohibited|forbidden|banned|disallowed|excluded)\b/i.test(
+          suffix,
+        )
+      ) {
         matchIntent = 'PROHIBITED';
       } else if (/^\s+(?:is|are)?\s*(?:allowed|permitted|ok|acceptable)\b/i.test(suffix)) {
         matchIntent = 'PERMITTED';

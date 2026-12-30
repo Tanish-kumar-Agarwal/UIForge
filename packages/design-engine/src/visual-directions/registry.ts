@@ -20,6 +20,7 @@ import {
   type VisualDirectionId,
   type VisualDirectionProfile,
 } from '@uiforge/contracts';
+import { classifySegmentIntent } from '../polarity.js';
 import { EDITORIAL_GROUP_DIRECTIONS } from './directions-editorial-group.js';
 import { PRODUCT_GROUP_DIRECTIONS } from './directions-product-group.js';
 import { SPECIALIZED_GROUP_DIRECTIONS } from './directions-specialized-group.js';
@@ -482,11 +483,11 @@ export class VisualDirectionRegistry {
       spec.visualConstraints.preserveExistingIdentity ||
       Boolean(options.projectAnalysis && spec.productContext.engagementMode !== 'REDESIGN');
     const avoidedText = spec.visualConstraints.items
-      .filter((v) => /^(?:avoid|no|never)\b/i.test(v.statement))
+      .filter((v) => classifySegmentIntent(v.statement) === 'PROHIBITED')
       .map((v) => v.statement.toLowerCase())
       .join(' | ');
     const preferredText = spec.visualConstraints.items
-      .filter((v) => !/^(?:avoid|no|never)\b/i.test(v.statement))
+      .filter((v) => classifySegmentIntent(v.statement) !== 'PROHIBITED')
       .map((v) => v.statement.toLowerCase())
       .join(' | ');
     const brandAttrSet = new Set(
@@ -646,11 +647,18 @@ function getDirectionMatchTerms(dir: VisualDirectionProfile): string[] {
     dir.name.toLowerCase(),
   ]);
   const primaryWord = dir.slug.toLowerCase().split('-')[0] ?? '';
-  if (primaryWord.length >= 5) {
+  const genericStems = new Set(['data', 'consumer', 'business', 'product', 'system']);
+  if (primaryWord.length >= 5 && !genericStems.has(primaryWord)) {
     terms.add(primaryWord);
   }
-  if (dir.slug === 'minimalist') terms.add('minimal');
-  if (dir.slug === 'brutalist') terms.add('brutal');
+  if (dir.slug === 'minimalist') {
+    terms.add('minimal');
+    terms.add('minimalism');
+  }
+  if (dir.slug === 'brutalist') {
+    terms.add('brutal');
+    terms.add('brutalism');
+  }
   return Array.from(terms).sort((a, b) => b.length - a.length);
 }
 
