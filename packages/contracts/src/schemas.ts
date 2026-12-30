@@ -2401,3 +2401,465 @@ export const DirectionCompatibilityAssessmentSchema = z
 export type DirectionCompatibilityAssessment = z.infer<
   typeof DirectionCompatibilityAssessmentSchema
 >;
+
+// ============================================================================
+// 33. DESIGN CONTEXT INTELLIGENCE SCHEMA (uiforge.contract.design-context.v1)
+// ============================================================================
+
+export const DesignContextFactStatusSchema = z.enum([
+  'VERIFIED_FACT',
+  'CONTEXTUAL_INFERENCE',
+  'RECOMMENDATION',
+  'UNKNOWN',
+]);
+export type DesignContextFactStatus = z.infer<typeof DesignContextFactStatusSchema>;
+
+export const DesignContextDimensionKeySchema = z.enum([
+  'industry',
+  'brandIdentity',
+  'audience',
+  'productMaturity',
+  'contentVolume',
+  'conversionGoal',
+  'interactionComplexity',
+  'accessibilityRequirements',
+  'existingVisualIdentity',
+]);
+export type DesignContextDimensionKey = z.infer<typeof DesignContextDimensionKeySchema>;
+
+export const ProductMaturityStageSchema = z.enum([
+  'PROTOTYPE',
+  'MVP',
+  'GROWING_PRODUCT',
+  'ESTABLISHED_SYSTEM',
+  'UNKNOWN',
+]);
+export type ProductMaturityStage = z.infer<typeof ProductMaturityStageSchema>;
+
+export const ContentVolumeTierSchema = z.enum([
+  'MINIMAL',
+  'MODERATE',
+  'HIGH',
+  'MASSIVE',
+  'UNKNOWN',
+]);
+export type ContentVolumeTier = z.infer<typeof ContentVolumeTierSchema>;
+
+export const InteractionComplexityTierSchema = z.enum([
+  'LOW',
+  'MODERATE',
+  'HIGH',
+  'CRITICAL',
+  'UNKNOWN',
+]);
+export type InteractionComplexityTier = z.infer<typeof InteractionComplexityTierSchema>;
+
+export const ExistingIdentityStatusSchema = z.enum([
+  'VERIFIED_PRESENT',
+  'PARTIAL_EVIDENCE',
+  'MINIMAL_DETECTED',
+  'NOT_APPLICABLE_GREENFIELD',
+  'UNKNOWN',
+]);
+export type ExistingIdentityStatus = z.infer<typeof ExistingIdentityStatusSchema>;
+
+export const DesignContextFindingSchema = z
+  .object({
+    id: z.string().regex(/^DCXF-[A-Z0-9]+-\d{2}$/),
+    statement: z.string().min(1),
+    factStatus: DesignContextFactStatusSchema,
+    epistemicTier: EpistemicTierSchema,
+    confidence: RequirementConfidenceSchema,
+    sourceEvidence: z.string().min(1),
+    evidenceIds: z.array(z.string().regex(/^EVID-[A-Z0-9]+-\d{3}$/)),
+    limitations: z.string().min(1).optional(),
+  })
+  .strict();
+export type DesignContextFinding = z.infer<typeof DesignContextFindingSchema>;
+
+export const DesignContextConstraintSchema = z
+  .object({
+    id: z.string().regex(/^DCXC-[A-Z0-9]+-\d{2}$/),
+    statement: z.string().min(1),
+    binding: z.boolean(),
+    source: z.string().min(1),
+    factStatus: DesignContextFactStatusSchema,
+    preservedFromId: z.string().min(1).optional(),
+  })
+  .strict();
+export type DesignContextConstraint = z.infer<typeof DesignContextConstraintSchema>;
+
+export const DesignContextImplicationSchema = z
+  .object({
+    id: z.string().regex(/^DCXI-[A-Z0-9]+-\d{2}$/),
+    implication: z.string().min(1),
+    reason: z.string().min(10),
+    affectedDimensions: z.array(DesignContextDimensionKeySchema).min(1),
+    factStatus: DesignContextFactStatusSchema,
+    directionGuidanceHint: z.string().min(1),
+  })
+  .strict();
+export type DesignContextImplication = z.infer<typeof DesignContextImplicationSchema>;
+
+const DesignContextDimensionBaseFields = {
+  summary: z.string().min(1),
+  confidence: RequirementConfidenceSchema,
+  origin: RequirementOriginSchema,
+  findings: z.array(DesignContextFindingSchema),
+  constraints: z.array(DesignContextConstraintSchema),
+  unresolvedQuestions: z.array(z.string().min(1)),
+  implications: z.array(DesignContextImplicationSchema).min(1),
+  downstreamDesignGuidance: z.array(z.string().min(1)).min(1),
+  limitations: z.array(z.string().min(1)),
+};
+
+export const IndustryContextDimensionSchema = z
+  .object({
+    dimension: z.literal('industry'),
+    status: z.enum(['STATED', 'MULTI_INDUSTRY', 'UNCONVENTIONAL', 'UNKNOWN']),
+    primaryIndustry: ProductCategoryEnumSchema,
+    secondaryIndustries: z.array(ProductCategoryEnumSchema),
+    productCategory: ProductCategoryEnumSchema.optional(),
+    interfaceType: WebsiteTypeEnumSchema.optional(),
+    businessModelSignals: z.array(z.string().min(1)).optional(),
+    classificationNote: z.string().min(1).optional(),
+    isMultiIndustry: z.boolean(),
+    isUnconventionalOrUnknown: z.boolean(),
+    domainConventions: z.array(z.string().min(1)),
+    regulatoryConsiderations: z.array(
+      z
+        .object({
+          regulation: z.string().min(1),
+          evidenceBasis: z.string().min(1),
+          factStatus: DesignContextFactStatusSchema,
+          applicabilityStatus: z
+            .enum([
+              'USER_STATED_REQUIRED',
+              'USER_STATED_EXCLUDED',
+              'CONDITIONAL_OR_TBD',
+              'INFERRED_CONSIDERATION',
+            ])
+            .optional(),
+        })
+        .strict(),
+    ),
+    userExpectations: z.array(z.string().min(1)),
+    trustRequirements: z.array(z.string().min(1)),
+    antiStereotypeGuard: z.string().min(10),
+    ...DesignContextDimensionBaseFields,
+  })
+  .strict();
+export type IndustryContextDimension = z.infer<typeof IndustryContextDimensionSchema>;
+
+export const BrandIdentityContextDimensionSchema = z
+  .object({
+    dimension: z.literal('brandIdentity'),
+    status: z.enum(['STATED', 'PARTIAL', 'UNKNOWN']),
+    personalityAttributes: z.array(z.string().min(1)),
+    explicitAvoidances: z.array(z.string().min(1)),
+    positioningSignals: z.array(z.string().min(1)),
+    differentiationSignals: z.array(z.string().min(1)),
+    visualExpressionNotes: z.array(z.string().min(1)),
+    brandRestrictions: z.array(z.string().min(1)),
+    antiStereotypeGuard: z.string().min(10),
+    ...DesignContextDimensionBaseFields,
+  })
+  .strict();
+export type BrandIdentityContextDimension = z.infer<typeof BrandIdentityContextDimensionSchema>;
+
+export const AudienceContextDimensionSchema = z
+  .object({
+    dimension: z.literal('audience'),
+    status: z.enum(['STATED', 'PARTIALLY_INFERRED', 'UNRESOLVED']),
+    segmentType: z.enum(['B2B', 'B2C', 'B2B_AND_B2C', 'INTERNAL', 'UNKNOWN']),
+    technicalFamiliarity: z.enum(['BEGINNER', 'INTERMEDIATE', 'TECHNICAL', 'MIXED', 'UNKNOWN']),
+    primaryRoles: z.array(z.string().min(1)),
+    secondaryRoles: z.array(z.string().min(1)),
+    accessibilityNeeds: z.array(z.string().min(1)),
+    behavioralExpectations: z.array(z.string().min(1)),
+    interactionPreferences: z.array(z.string().min(1)),
+    deviceContext: z.array(z.string().min(1)),
+    geographicOrLanguage: z.array(z.string().min(1)),
+    fabricationGuard: z.string().min(10),
+    ...DesignContextDimensionBaseFields,
+  })
+  .strict();
+export type AudienceContextDimension = z.infer<typeof AudienceContextDimensionSchema>;
+
+export const ProductMaturityContextDimensionSchema = z
+  .object({
+    dimension: z.literal('productMaturity'),
+    status: z.enum(['EVIDENCE_SUPPORTED', 'PARTIAL_EVIDENCE', 'UNKNOWN']),
+    stage: ProductMaturityStageSchema,
+    evidenceSignals: z.array(z.string().min(1)),
+    isUncertain: z.boolean(),
+    qualityIndependenceNote: z.string().min(10),
+    ...DesignContextDimensionBaseFields,
+  })
+  .strict();
+export type ProductMaturityContextDimension = z.infer<typeof ProductMaturityContextDimensionSchema>;
+
+export const ContentVolumeContextDimensionSchema = z
+  .object({
+    dimension: z.literal('contentVolume'),
+    status: z.enum(['EVIDENCE_SUPPORTED', 'PARTIAL_EVIDENCE', 'UNKNOWN']),
+    tier: ContentVolumeTierSchema,
+    estimatedPageCount: z.number().int().nonnegative(),
+    estimatedDataEntityCount: z.number().int().nonnegative(),
+    estimatedComponentCount: z.number().int().nonnegative(),
+    contentTypes: z.array(z.string().min(1)),
+    densityExpectation: z.enum(['SPACIOUS', 'BALANCED', 'DENSE', 'UNKNOWN']),
+    hierarchyNeeds: z.array(z.string().min(1)),
+    discoverabilityNeeds: z.array(z.string().min(1)),
+    scalabilityNotes: z.array(z.string().min(1)),
+    ...DesignContextDimensionBaseFields,
+  })
+  .strict();
+export type ContentVolumeContextDimension = z.infer<typeof ContentVolumeContextDimensionSchema>;
+
+export const ConversionGoalContextDimensionSchema = z
+  .object({
+    dimension: z.literal('conversionGoal'),
+    status: z.enum(['STATED', 'PARTIALLY_INFERRED', 'UNRESOLVED']),
+    primaryOutcomes: z.array(z.string().min(1)),
+    secondaryOutcomes: z.array(z.string().min(1)),
+    taskCompletionFlows: z.array(z.string().min(1)),
+    commercialObjectives: z.array(z.string().min(1)),
+    statedMeasurableCriteria: z.array(z.string().min(1)),
+    proposedEvaluationCriteria: z.array(z.string().min(1)),
+    fabricationGuard: z.string().min(10),
+    ...DesignContextDimensionBaseFields,
+  })
+  .strict();
+export type ConversionGoalContextDimension = z.infer<typeof ConversionGoalContextDimensionSchema>;
+
+export const InteractionComplexityContextDimensionSchema = z
+  .object({
+    dimension: z.literal('interactionComplexity'),
+    status: z.enum(['EVIDENCE_SUPPORTED', 'PARTIAL_EVIDENCE', 'UNKNOWN']),
+    tier: InteractionComplexityTierSchema,
+    activeRequirementCount: z.number().int().nonnegative(),
+    excludedRequirementCount: z.number().int().nonnegative(),
+    workflowDepth: z.enum(['SHALLOW', 'MULTI_STEP', 'DEEP_BRANCHING', 'UNKNOWN']),
+    navigationComplexity: z.enum([
+      'SINGLE_PAGE',
+      'FLAT',
+      'HIERARCHICAL',
+      'MULTI_WORKSPACE',
+      'UNKNOWN',
+    ]),
+    capabilities: z
+      .object({
+        hasForms: z.boolean(),
+        hasSearchOrFilter: z.boolean(),
+        hasCrud: z.boolean(),
+        hasAuthOrRbac: z.boolean(),
+        hasPayments: z.boolean(),
+        hasDataTablesOrCharts: z.boolean(),
+        hasRealTimeOrNotifications: z.boolean(),
+      })
+      .strict(),
+    requiredInteractionStates: z.array(z.string().min(1)),
+    dataDependencies: z.array(z.string().min(1)),
+    cognitiveLoadLevel: z.enum(['LOW', 'MODERATE', 'HIGH', 'UNKNOWN']),
+    ...DesignContextDimensionBaseFields,
+  })
+  .strict();
+export type InteractionComplexityContextDimension = z.infer<
+  typeof InteractionComplexityContextDimensionSchema
+>;
+
+export const AccessibilityContextRequirementSchema = z
+  .object({
+    statement: z.string().min(1),
+    criterion: z.string().min(1),
+    evidenceId: z.string().regex(/^EVID-[A-Z0-9]+-\d{3}$/),
+    epistemicTier: EpistemicTierSchema,
+  })
+  .strict();
+export type AccessibilityContextRequirement = z.infer<typeof AccessibilityContextRequirementSchema>;
+
+export const AccessibilityContextDimensionSchema = z
+  .object({
+    dimension: z.literal('accessibilityRequirements'),
+    status: z.enum(['BASELINE_AND_EXPLICIT', 'BASELINE_ONLY']),
+    baselineStandard: z.literal('WCAG_2_2_AA'),
+    normativeRequirements: z.array(AccessibilityContextRequirementSchema).min(3),
+    recommendedEnhancements: z.array(AccessibilityContextRequirementSchema).min(1),
+    explicitUserNeeds: z.array(z.string().min(1)),
+    knownBrownfieldSignals: z.array(z.string().min(1)),
+    inclusiveInteractionNotes: z.array(z.string().min(1)),
+    normativeVsRecommendationNote: z.string().min(10),
+    ...DesignContextDimensionBaseFields,
+  })
+  .strict();
+export type AccessibilityContextDimension = z.infer<typeof AccessibilityContextDimensionSchema>;
+
+export const ExistingVisualIdentityDimensionSchema = z
+  .object({
+    dimension: z.literal('existingVisualIdentity'),
+    status: ExistingIdentityStatusSchema,
+    preservationRequired: z.boolean(),
+    frameworkSummary: z.string().min(1).optional(),
+    stylingEngine: z.string().min(1).optional(),
+    tailwindVersion: z.enum(['v3', 'v4', 'none']).optional(),
+    declaredFonts: z.array(
+      z
+        .object({
+          family: z.string().min(1),
+          source: FontSourceSchema,
+          usageStatus: z.enum(['declared', 'imported', 'asset-only', 'referenced']),
+          confidence: FrameworkConfidenceSchema,
+        })
+        .strict(),
+    ),
+    tokensSummary: z
+      .object({
+        cssVariablesCount: z.number().int().nonnegative(),
+        tailwindThemeTokens: z.number().int().nonnegative(),
+        totalTokensDetected: z.number().int().nonnegative(),
+        tokenFileCount: z.number().int().nonnegative(),
+        hasDesignTokens: z.boolean(),
+        dtcgCompatibleFiles: z.number().int().nonnegative(),
+        byCategory: TokenCategoryCountsSchema.optional(),
+      })
+      .strict()
+      .optional(),
+    hardcodedValues: z
+      .object({
+        colorLiteralsCount: z.number().int().nonnegative(),
+        spacingLiteralsCount: z.number().int().nonnegative(),
+        typographyLiteralsCount: z.number().int().nonnegative().optional(),
+      })
+      .strict()
+      .optional(),
+    detectedDesignSystems: z.array(z.string().min(1)),
+    iconLibraries: z.array(z.string().min(1)),
+    componentCount: z.number().int().nonnegative(),
+    routeCount: z.number().int().nonnegative(),
+    layoutConventions: z.array(z.string().min(1)),
+    coverageStatus: z.enum(['SUCCESS', 'PARTIAL', 'FAILED']).optional(),
+    coverageWarning: z.string().min(1).optional(),
+    preservationRequirements: z.array(z.string().min(1)),
+    ...DesignContextDimensionBaseFields,
+  })
+  .strict();
+export type ExistingVisualIdentityDimension = z.infer<typeof ExistingVisualIdentityDimensionSchema>;
+
+export const CrossDimensionRelationshipSchema = z
+  .object({
+    id: z.string().regex(/^DCXR-\d{2}$/),
+    dimensions: z.array(DesignContextDimensionKeySchema).min(2),
+    kind: z.enum(['REINFORCES', 'CONSTRAINS', 'DEPENDS_ON', 'TRADEOFF']),
+    summary: z.string().min(1),
+    reason: z.string().min(10),
+  })
+  .strict();
+export type CrossDimensionRelationship = z.infer<typeof CrossDimensionRelationshipSchema>;
+
+export const CrossDimensionConflictSchema = z
+  .object({
+    id: z.string().regex(/^DCXK-\d{2}$/),
+    dimensions: z.array(DesignContextDimensionKeySchema).min(1),
+    severity: z.enum(['CRITICAL', 'HIGH', 'MEDIUM']),
+    summary: z.string().min(1),
+    leftSignal: z.string().min(1),
+    rightSignal: z.string().min(1),
+    consequence: z.string().min(1),
+    resolutionOptions: z.array(z.string().min(1)).min(1),
+    preservesExplicitRequirement: z.boolean(),
+  })
+  .strict();
+export type CrossDimensionConflict = z.infer<typeof CrossDimensionConflictSchema>;
+
+export const CrossDimensionTradeOffSchema = z
+  .object({
+    id: z.string().regex(/^DCXT-\d{2}$/),
+    dimensions: z.array(DesignContextDimensionKeySchema).min(2),
+    tension: z.string().min(1),
+    guidance: z.string().min(1),
+    reason: z.string().min(10),
+  })
+  .strict();
+export type CrossDimensionTradeOff = z.infer<typeof CrossDimensionTradeOffSchema>;
+
+export const DesignContextSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/design-context.json')
+      .default('https://schemas.uiforge.dev/v1/design-context.json'),
+    contextVersion: z.literal('1.0.0').default('1.0.0'),
+    engineVersion: z.string().min(1),
+    sourceSpecificationRevision: z.number().int().positive(),
+    mode: z.enum(['GREENFIELD', 'BROWNFIELD']),
+    engagementMode: EngagementModeSchema,
+    productName: z.string().min(1),
+    originalUserIntent: z.string().min(1),
+    dimensions: z
+      .object({
+        industry: IndustryContextDimensionSchema,
+        brandIdentity: BrandIdentityContextDimensionSchema,
+        audience: AudienceContextDimensionSchema,
+        productMaturity: ProductMaturityContextDimensionSchema,
+        contentVolume: ContentVolumeContextDimensionSchema,
+        conversionGoal: ConversionGoalContextDimensionSchema,
+        interactionComplexity: InteractionComplexityContextDimensionSchema,
+        accessibilityRequirements: AccessibilityContextDimensionSchema,
+        existingVisualIdentity: ExistingVisualIdentityDimensionSchema,
+      })
+      .strict(),
+    crossDimensionAnalysis: z
+      .object({
+        relationships: z.array(CrossDimensionRelationshipSchema),
+        conflicts: z.array(CrossDimensionConflictSchema),
+        tradeOffs: z.array(CrossDimensionTradeOffSchema),
+      })
+      .strict(),
+    directionPreparation: z
+      .object({
+        phaseBoundaryNote: z.string().min(10),
+        requiredConstraints: z.array(z.string().min(1)),
+        explicitAvoidances: z.array(z.string().min(1)),
+        preferredThemeMode: z.enum(['LIGHT', 'DARK', 'SYSTEM', 'DUAL', 'UNRESOLVED']),
+        brownfieldPreservationRequired: z.boolean(),
+        compatibleDirectionIds: z.array(VisualDirectionIdSchema),
+        conditionalBrownfieldDirectionIds: z.array(VisualDirectionIdSchema),
+        cautionedDirectionIds: z.array(VisualDirectionIdSchema),
+        unsuitableDirectionIds: z.array(VisualDirectionIdSchema),
+        contextSignalsForSelection: z.array(
+          z
+            .object({
+              dimension: DesignContextDimensionKeySchema,
+              signal: z.string().min(1),
+              reason: z.string().min(10),
+            })
+            .strict(),
+        ),
+      })
+      .strict(),
+    preservedConstraints: z
+      .object({
+        explicitRequirements: z.array(z.string().min(1)),
+        explicitExclusions: z.array(z.string().min(1)),
+        permittedItems: z.array(z.string().min(1)).optional(),
+        optionalItems: z.array(z.string().min(1)).optional(),
+        conditionalItems: z.array(z.string().min(1)).optional(),
+        unresolvedItems: z.array(z.string().min(1)),
+        deferredDecisions: z.array(z.string().min(1)),
+        rejectedDecisions: z.array(z.string().min(1)),
+      })
+      .strict(),
+    provenanceSummary: z
+      .object({
+        verifiedFactCount: z.number().int().nonnegative(),
+        contextualInferenceCount: z.number().int().nonnegative(),
+        recommendationCount: z.number().int().nonnegative(),
+        unknownCount: z.number().int().nonnegative(),
+        evidenceIds: z.array(z.string().regex(/^EVID-[A-Z0-9]+-\d{3}$/)),
+        phase05Patterns: z.array(z.string().min(1)),
+        limitations: z.array(z.string().min(1)),
+      })
+      .strict(),
+  })
+  .strict();
+export type DesignContext = z.infer<typeof DesignContextSchema>;
