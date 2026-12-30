@@ -391,7 +391,7 @@ const FEATURE_SPECS: Array<{
     title: 'Create, edit, and delete workflows',
     category: 'data-management',
     regex:
-      /\b(?:crud|create|edit|update|delete|manage\s+records|manage\s+users|manage\s+products|add\s+and\s+remove)\b/i,
+      /\b(?:crud|create|delete|manage\s+records|manage\s+users|manage\s+products|add\s+and\s+remove|(?:edit|update)(?!\s+(?:(?:the|our|my|a)\s+)?(?:footer|header|copyright|spacing|colou?rs?|fonts?|copy|text|labels?|margins?|padding|alignment|typo|heading|logo)\b))\b/i,
     actor: 'Authorized user',
     expectedBehavior:
       'Users can manage records with clear success feedback and safeguards on deletion.',
