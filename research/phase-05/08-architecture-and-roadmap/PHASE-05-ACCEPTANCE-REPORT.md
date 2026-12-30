@@ -78,10 +78,10 @@ Automated testing in `validate_phase05.js` validates that:
 | `ANTI-COL-003` | Pure Black (`#000000`) Glare in Dark Mode | color-intelligence | MEDIUM | HIGH | `EVID-SYS-001`, `EVID-SYS-002` |
 | `ANTI-COL-004` | Semantic Color Inversion (Green as Destructive) | color-intelligence | HIGH | HIGH | `EVID-SYS-003` |
 | `ANTI-COL-005` | Uncalibrated Color Tokens Across Modes | color-intelligence | MEDIUM | HIGH | `EVID-TOK-001` |
-| `ANTI-INT-001` | Sluggish Transition Timing (>400ms) | interaction-and-motion | HIGH | HIGH | `EVID-MOT-001`, `EVID-MOT-002` |
-| `ANTI-INT-002` | Outline None (`outline: none`) Focus Removal | interaction-and-motion | CRITICAL | HIGH | `EVID-A11Y-004` |
-| `ANTI-INT-003` | Blank Non-Interactive Dashboard Cards | interaction-and-motion | MEDIUM | MEDIUM | `EVID-DOM-002` |
-| `ANTI-INT-004` | Non-Dismissible Intrusive Modals & Interstitials | interaction-and-motion | HIGH | HIGH | `EVID-HCI-001` |
+| `ANTI-INT-001` | Invisible Keyboard Focus Indicators (Outline None) | interaction-and-motion | CRITICAL | MANDATORY | `EVID-A11Y-004` |
+| `ANTI-INT-002` | Sluggish & Excessive UI Animations (>400ms) | interaction-and-motion | MEDIUM | HIGH | `EVID-SYS-006` |
+| `ANTI-INT-003` | Missing Empty States (Dead-End Blank Canvas) | interaction-and-motion | HIGH | HIGH | `EVID-SYS-005` |
+| `ANTI-INT-004` | Destructive Actions Without Safeguards | interaction-and-motion | CRITICAL | MANDATORY | `EVID-DOM-003`, `EVID-SYS-004` |
 | `ANTI-COM-001` | Floating Pastel Blur Blobs (Mesh Degeneracy) | visual-fundamentals | MEDIUM | HIGH | `EVID-VIS-001` |
 | `ANTI-COM-002` | Glassmorphic Backdrops on Dynamic Content | visual-fundamentals | HIGH | HIGH | `EVID-A11Y-002` |
 | `ANTI-COM-003` | Pill Badge Overload Across Headers & Metadata | visual-fundamentals | LOW | MEDIUM | `EVID-HCI-002` |
