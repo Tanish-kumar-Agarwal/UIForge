@@ -15,6 +15,7 @@ import {
   type RequirementIntelligenceResult,
   type SecurityFlag,
   type SpecificationValidationReport,
+  type VisualDirectionCandidateSet,
 } from '@uiforge/contracts';
 import { sanitizeClarificationAnswers } from './clarifier.js';
 import { decomposeRequirements } from './decomposer.js';
@@ -39,6 +40,11 @@ import {
 } from './spec-validator.js';
 import { analyzeDesignContext, renderDesignContextMarkdown } from './design-context/index.js';
 import type { AnalyzeDesignContextOptions } from './design-context/shared.js';
+import {
+  generateVisualDirectionCandidates,
+  renderDirectionCandidatesMarkdown,
+  type GenerateDirectionCandidatesOptions,
+} from './direction-generation/index.js';
 import {
   StructuredRequirementInputSchema,
   type AnalyzeRequirementsOptions,
@@ -333,6 +339,24 @@ export class RequirementIntelligenceEngine {
    */
   public renderDesignContextMarkdown(context: DesignContext): string {
     return renderDesignContextMarkdown(context);
+  }
+
+  /**
+   * Generates unranked, structurally differentiated Phase 08.3 visual direction candidates
+   * across all nine mandatory strategy dimensions (Contract 34).
+   */
+  public generateVisualDirectionCandidates(
+    spec: ProductSpecification,
+    options?: GenerateDirectionCandidatesOptions,
+  ): VisualDirectionCandidateSet {
+    return generateVisualDirectionCandidates(spec, options);
+  }
+
+  /**
+   * Renders a readable Markdown summary matching a validated Contract 34 candidate set.
+   */
+  public renderDirectionCandidatesMarkdown(set: VisualDirectionCandidateSet): string {
+    return renderDirectionCandidatesMarkdown(set);
   }
 
   /**
