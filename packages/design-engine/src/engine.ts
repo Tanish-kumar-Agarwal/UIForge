@@ -284,7 +284,9 @@ export class RequirementIntelligenceEngine {
     const specification = buildProductSpecification(result, {
       originalUserIntent: options?.originalUserIntent,
     });
-    const validation = validateProductSpecification(specification);
+    const validation = validateProductSpecification(specification, {
+      decomposition: result.requirements.decomposition,
+    });
     const snapshot = createSpecificationSnapshot(
       specification,
       validation,

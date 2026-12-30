@@ -3,15 +3,17 @@ import {
   SpecificationValidationReportSchema,
   type ProductSpecification,
   type ProductSpecificationSnapshot,
+  type RequirementDecomposition,
   type SpecificationValidationReport,
   type ValidationIssue,
 } from '@uiforge/contracts';
-import { isHighRiskAssumptionTopic } from './clarifier.js';
-import { verifySnapshotIntegrity } from './spec-builder.js';
+import { isDecisionUnresolved, isHighRiskAssumptionTopic } from './clarifier.js';
+import { computeProvenanceCounts, verifySnapshotIntegrity } from './spec-builder.js';
 
 export interface ValidateSpecificationOptions {
   snapshot?: ProductSpecificationSnapshot;
   previousSnapshot?: ProductSpecificationSnapshot;
+  decomposition?: RequirementDecomposition;
 }
 
 /**
@@ -106,7 +108,7 @@ export function validateProductSpecification(
     ...spec.openQuestions.rejectedDecisions.map((d) => d.id),
   ]);
 
-  // Check provenance/approval semantic coherence
+  // Check provenance/approval semantic coherence across ALL specification sections
   const checkSemanticTag = (
     path: string,
     id: string,
@@ -125,19 +127,23 @@ export function validateProductSpecification(
         remediation: 'Resolve origin evidence before marking item confirmed/user-stated.',
       });
     }
-    if (provenanceTag === 'CONFIRMED' && origin === 'RECOMMENDATION') {
+    if (
+      origin === 'RECOMMENDATION' &&
+      (provenanceTag === 'CONFIRMED' || approval === 'CONFIRMED' || approval === 'USER_STATED')
+    ) {
       semanticsValid = false;
       pushIssue({
         check: 'REQUIRED_SEMANTIC',
         severity: 'ERROR',
         path,
-        message: `Item '${id}' cannot be tagged 'CONFIRMED' when origin is 'RECOMMENDATION'.`,
+        message: `Item '${id}' cannot be marked '${provenanceTag}'/'${approval}' when origin is 'RECOMMENDATION'.`,
         relatedIds: [id],
         remediation: 'Keep recommendations tagged PROPOSED until explicitly approved by the user.',
       });
     }
   };
 
+  // Validate classification integrity across ALL 4 requiredPages buckets
   for (const p of spec.requiredPages.confirmed) {
     if (p.classification !== 'REQUIRED') {
       semanticsValid = false;
@@ -151,6 +157,46 @@ export function validateProductSpecification(
       });
     }
   }
+  for (const p of spec.requiredPages.proposed) {
+    if (p.classification !== 'RECOMMENDED') {
+      semanticsValid = false;
+      pushIssue({
+        check: 'REQUIRED_SEMANTIC',
+        severity: 'ERROR',
+        path: `requiredPages.proposed.${p.id}`,
+        message: `Page '${p.id}' in requiredPages.proposed has non-RECOMMENDED classification '${p.classification}'.`,
+        relatedIds: [p.id],
+        remediation: 'Only RECOMMENDED pages may appear in requiredPages.proposed.',
+      });
+    }
+  }
+  for (const p of spec.requiredPages.outOfScope) {
+    if (p.classification !== 'OUT_OF_SCOPE') {
+      semanticsValid = false;
+      pushIssue({
+        check: 'REQUIRED_SEMANTIC',
+        severity: 'ERROR',
+        path: `requiredPages.outOfScope.${p.id}`,
+        message: `Page '${p.id}' in requiredPages.outOfScope has non-OUT_OF_SCOPE classification '${p.classification}'.`,
+        relatedIds: [p.id],
+        remediation: 'Only OUT_OF_SCOPE pages may appear in requiredPages.outOfScope.',
+      });
+    }
+  }
+  for (const p of spec.requiredPages.unresolved) {
+    if (p.classification !== 'UNRESOLVED' && p.classification !== 'OPTIONAL') {
+      semanticsValid = false;
+      pushIssue({
+        check: 'REQUIRED_SEMANTIC',
+        severity: 'ERROR',
+        path: `requiredPages.unresolved.${p.id}`,
+        message: `Page '${p.id}' in requiredPages.unresolved has invalid classification '${p.classification}'.`,
+        relatedIds: [p.id],
+        remediation: 'Only UNRESOLVED or OPTIONAL pages may appear in requiredPages.unresolved.',
+      });
+    }
+  }
+
   for (const p of allPages) {
     checkSemanticTag(`requiredPages.${p.id}`, p.id, p.origin, p.approvalStatus, p.provenanceTag);
   }
@@ -161,6 +207,39 @@ export function validateProductSpecification(
       r.origin,
       r.approvalStatus,
       r.provenanceTag,
+    );
+  }
+  for (const nfr of spec.nonFunctionalRequirements.items) {
+    checkSemanticTag(
+      `nonFunctionalRequirements.${nfr.id}`,
+      nfr.id,
+      nfr.origin,
+      nfr.approvalStatus,
+      nfr.provenanceTag,
+    );
+  }
+  for (const per of spec.userPersonas.items) {
+    checkSemanticTag(
+      `userPersonas.${per.id}`,
+      per.id,
+      per.origin,
+      per.approvalStatus,
+      per.provenanceTag,
+    );
+  }
+  for (const g of spec.businessGoals.goals) {
+    checkSemanticTag(`businessGoals.${g.id}`, g.id, g.origin, g.approvalStatus, g.provenanceTag);
+  }
+  for (const j of spec.userJourneys.items) {
+    checkSemanticTag(`userJourneys.${j.id}`, j.id, j.origin, j.approvalStatus, j.provenanceTag);
+  }
+  for (const ac of spec.acceptanceCriteria.items) {
+    checkSemanticTag(
+      `acceptanceCriteria.${ac.id}`,
+      ac.id,
+      ac.origin,
+      ac.approvalStatus,
+      ac.provenanceTag,
     );
   }
 
@@ -204,6 +283,26 @@ export function validateProductSpecification(
     }
   }
 
+  // Direct cross-reference integrity for AcceptanceCriteria.linkedTestIds and FunctionalRequirements decomposition IDs
+  const decomp = options.decomposition;
+  const knownDecompTestIds = decomp ? new Set(decomp.tests.map((t) => t.id)) : undefined;
+  const knownDecompComponentIds = decomp ? new Set(decomp.components.map((c) => c.id)) : undefined;
+  const knownDecompInteractionIds = decomp
+    ? new Set(decomp.interactions.map((i) => i.id))
+    : undefined;
+
+  const chainTestIds = new Set(
+    spec.provenanceSummary.traceabilityChains.flatMap((tc) => tc.testIds),
+  );
+  const chainComponentIds = new Set(
+    spec.provenanceSummary.traceabilityChains.flatMap((tc) => tc.componentIds),
+  );
+  const chainInteractionIds = new Set(
+    spec.provenanceSummary.traceabilityChains.flatMap((tc) => tc.interactionIds),
+  );
+  const reqTestIds = new Set(spec.functionalRequirements.items.flatMap((r) => r.testIds));
+  const knownAcLinkedTestIds = new Set<string>([...reqTestIds, ...chainTestIds]);
+
   // Zero orphaned references in AcceptanceCriteria
   for (const ac of spec.acceptanceCriteria.items) {
     for (const reqId of ac.linkedRequirementIds) {
@@ -216,6 +315,76 @@ export function validateProductSpecification(
           message: `AcceptanceCriterion '${ac.id}' links unknown requirementId '${reqId}'.`,
           relatedIds: [ac.id, reqId],
           remediation: 'Remove or remap orphaned requirement references.',
+        });
+      }
+    }
+    for (const testId of ac.linkedTestIds) {
+      const valid = knownDecompTestIds
+        ? knownDecompTestIds.has(testId)
+        : ac.category === 'BROWNFIELD_REGRESSION' ||
+          knownAcLinkedTestIds.size === 0 ||
+          knownAcLinkedTestIds.has(testId);
+      if (!valid) {
+        traceabilityComplete = false;
+        pushIssue({
+          check: 'TRACEABILITY',
+          severity: 'ERROR',
+          path: `acceptanceCriteria.${ac.id}.linkedTestIds`,
+          message: `AcceptanceCriterion '${ac.id}' references orphaned testId '${testId}'.`,
+          relatedIds: [ac.id, testId],
+          remediation: 'Link acceptance criteria only to valid decomposed test IDs.',
+        });
+      }
+    }
+  }
+
+  // Zero orphaned references in functionalRequirements.{testIds, decomposedComponentIds, decomposedInteractionIds}
+  for (const req of spec.functionalRequirements.items) {
+    for (const testId of req.testIds) {
+      const valid =
+        (knownDecompTestIds ? knownDecompTestIds.has(testId) : true) && validTestIds.has(testId);
+      if (!valid) {
+        traceabilityComplete = false;
+        pushIssue({
+          check: 'TRACEABILITY',
+          severity: 'ERROR',
+          path: `functionalRequirements.${req.id}.testIds`,
+          message: `Functional requirement '${req.id}' references orphaned testId '${testId}'.`,
+          relatedIds: [req.id, testId],
+          remediation:
+            'Ensure every functional requirement testId exists in acceptanceCriteria/decomposition.',
+        });
+      }
+    }
+    for (const compId of req.decomposedComponentIds) {
+      const valid = knownDecompComponentIds
+        ? knownDecompComponentIds.has(compId)
+        : spec.provenanceSummary.traceabilityChains.length === 0 || chainComponentIds.has(compId);
+      if (!valid) {
+        traceabilityComplete = false;
+        pushIssue({
+          check: 'TRACEABILITY',
+          severity: 'ERROR',
+          path: `functionalRequirements.${req.id}.decomposedComponentIds`,
+          message: `Functional requirement '${req.id}' references orphaned componentId '${compId}'.`,
+          relatedIds: [req.id, compId],
+          remediation: 'Link functional requirements only to existing decomposed component IDs.',
+        });
+      }
+    }
+    for (const intId of req.decomposedInteractionIds) {
+      const valid = knownDecompInteractionIds
+        ? knownDecompInteractionIds.has(intId)
+        : spec.provenanceSummary.traceabilityChains.length === 0 || chainInteractionIds.has(intId);
+      if (!valid) {
+        traceabilityComplete = false;
+        pushIssue({
+          check: 'TRACEABILITY',
+          severity: 'ERROR',
+          path: `functionalRequirements.${req.id}.decomposedInteractionIds`,
+          message: `Functional requirement '${req.id}' references orphaned interactionId '${intId}'.`,
+          relatedIds: [req.id, intId],
+          remediation: 'Link functional requirements only to existing decomposed interaction IDs.',
         });
       }
     }
@@ -280,23 +449,67 @@ export function validateProductSpecification(
     });
   }
 
-  // Page listed in BOTH confirmed and outOfScope
-  const confirmedPageNames = new Set(spec.requiredPages.confirmed.map((p) => p.name.toLowerCase()));
+  // Page listed in BOTH confirmed/proposed and outOfScope
+  const activePageNames = new Set(
+    [...spec.requiredPages.confirmed, ...spec.requiredPages.proposed].map((p) =>
+      p.name.toLowerCase(),
+    ),
+  );
   for (const outPage of spec.requiredPages.outOfScope) {
-    if (confirmedPageNames.has(outPage.name.toLowerCase())) {
+    if (activePageNames.has(outPage.name.toLowerCase())) {
       contradictionsDetected = true;
       pushIssue({
         check: 'CONTRADICTION',
         severity: 'ERROR',
         path: `requiredPages.outOfScope.${outPage.id}`,
-        message: `Page '${outPage.name}' is marked both REQUIRED/confirmed and OUT_OF_SCOPE.`,
+        message: `Page '${outPage.name}' is marked both active (confirmed/proposed) and OUT_OF_SCOPE.`,
         relatedIds: [outPage.id],
         remediation: 'Confirm whether this page is in scope or excluded.',
       });
     }
   }
 
-  // Journey referencing an outOfScope page
+  // Enforce excluded features: PROHIBITED requirements must never be decomposed into active UI or contradicted by active REQ
+  const prohibitedReqIds = new Set(
+    spec.functionalRequirements.items.filter((r) => r.priority === 'PROHIBITED').map((r) => r.id),
+  );
+  for (const req of spec.functionalRequirements.items) {
+    if (req.priority === 'PROHIBITED') {
+      if (req.decomposedComponentIds.length > 0 || req.decomposedInteractionIds.length > 0) {
+        contradictionsDetected = true;
+        pushIssue({
+          check: 'CONTRADICTION',
+          severity: 'ERROR',
+          path: `functionalRequirements.${req.id}`,
+          message: `Excluded PROHIBITED requirement '${req.id}' must not link active decomposed components or interactions.`,
+          relatedIds: [req.id, ...req.decomposedComponentIds, ...req.decomposedInteractionIds],
+          remediation: 'Remove active UI/interaction specs for explicitly excluded requirements.',
+        });
+      }
+      if (req.id.endsWith('-OFF')) {
+        const activeCounterpart = req.id.slice(0, -4);
+        if (
+          spec.functionalRequirements.items.some(
+            (other) =>
+              other.id === activeCounterpart &&
+              (other.priority === 'MANDATORY' || other.priority === 'PREFERRED'),
+          )
+        ) {
+          contradictionsDetected = true;
+          pushIssue({
+            check: 'CONTRADICTION',
+            severity: 'ERROR',
+            path: `functionalRequirements.${req.id}`,
+            message: `Requirement '${activeCounterpart}' is simultaneously active and excluded ('${req.id}').`,
+            relatedIds: [activeCounterpart, req.id],
+            remediation: 'Resolve exclusion conflict before approving specification.',
+          });
+        }
+      }
+    }
+  }
+
+  // Journey referencing an outOfScope page or PROHIBITED requirement step
   for (const j of spec.userJourneys.items) {
     if (outOfScopePageIds.has(j.entryPageId)) {
       contradictionsDetected = true;
@@ -308,6 +521,30 @@ export function validateProductSpecification(
         relatedIds: [j.id, j.entryPageId],
         remediation: 'Remove journey or re-approve entry page into active scope.',
       });
+    }
+    for (const step of j.steps) {
+      if (step.pageId && outOfScopePageIds.has(step.pageId)) {
+        contradictionsDetected = true;
+        pushIssue({
+          check: 'CONTRADICTION',
+          severity: 'ERROR',
+          path: `userJourneys.${j.id}.steps[${step.order}].pageId`,
+          message: `UserJourney '${j.id}' step ${step.order} navigates to OUT_OF_SCOPE page '${step.pageId}'.`,
+          relatedIds: [j.id, step.pageId],
+          remediation: 'Remove navigation step targeting an excluded page.',
+        });
+      }
+      if (step.requirementId && prohibitedReqIds.has(step.requirementId)) {
+        contradictionsDetected = true;
+        pushIssue({
+          check: 'CONTRADICTION',
+          severity: 'ERROR',
+          path: `userJourneys.${j.id}.steps[${step.order}].requirementId`,
+          message: `UserJourney '${j.id}' step ${step.order} executes PROHIBITED requirement '${step.requirementId}'.`,
+          relatedIds: [j.id, step.requirementId],
+          remediation: 'Remove workflow step executing an explicitly excluded requirement.',
+        });
+      }
     }
   }
 
@@ -325,22 +562,58 @@ export function validateProductSpecification(
     });
   }
 
-  // Readiness consistency check (prevents premature READY!)
+  // Readiness consistency check (prevents premature READY or READY_WITH_ASSUMPTIONS!)
   const hasCriticalConflict = spec.openQuestions.conflicts.some((c) => c.impact === 'CRITICAL');
   const hasBlockingQuestion = spec.openQuestions.questions.some((q) => q.blocking);
-  if (spec.readiness.status === 'READY' && (hasCriticalConflict || hasBlockingQuestion)) {
+  const confirmedDecisions = spec.provenanceSummary.confirmedDecisions;
+  const unresolvedDeferred = spec.openQuestions.deferredDecisions.filter((d) =>
+    isDecisionUnresolved(d, confirmedDecisions),
+  );
+  const unresolvedRejected = spec.openQuestions.rejectedDecisions.filter((d) =>
+    isDecisionUnresolved(d, confirmedDecisions),
+  );
+  const securityOrBlockingGaps = spec.openQuestions.missingDetails.filter(
+    (g) => g.category === 'security' || g.impact === 'BLOCKING',
+  );
+
+  if (
+    (spec.readiness.status === 'READY' || spec.readiness.status === 'READY_WITH_ASSUMPTIONS') &&
+    (hasCriticalConflict || hasBlockingQuestion)
+  ) {
+    readinessConsistent = false;
+    pushIssue({
+      check: 'READINESS',
+      severity: 'ERROR',
+      path: 'readiness.status',
+      message: `Premature '${spec.readiness.status}' status: unresolved critical conflicts or blocking clarification questions remain.`,
+      relatedIds: [
+        ...spec.openQuestions.conflicts.filter((c) => c.impact === 'CRITICAL').map((c) => c.id),
+        ...spec.openQuestions.questions.filter((q) => q.blocking).map((q) => q.id),
+      ],
+      remediation: 'Downgrade readiness to BLOCKED or CLARIFICATION_REQUIRED until resolved.',
+    });
+  } else if (
+    spec.readiness.status === 'READY' &&
+    (spec.openQuestions.assumptions.length > 0 ||
+      unresolvedDeferred.length > 0 ||
+      unresolvedRejected.length > 0 ||
+      securityOrBlockingGaps.length > 0)
+  ) {
     readinessConsistent = false;
     pushIssue({
       check: 'READINESS',
       severity: 'ERROR',
       path: 'readiness.status',
       message:
-        "Premature 'READY' status: unresolved critical conflicts or blocking clarification questions remain.",
+        "Premature 'READY' status: unresolved assumptions, deferred/rejected decisions, or security/blocking gaps remain.",
       relatedIds: [
-        ...spec.openQuestions.conflicts.filter((c) => c.impact === 'CRITICAL').map((c) => c.id),
-        ...spec.openQuestions.questions.filter((q) => q.blocking).map((q) => q.id),
+        ...spec.openQuestions.assumptions.map((a) => a.id),
+        ...unresolvedDeferred.map((d) => d.id),
+        ...unresolvedRejected.map((d) => d.id),
+        ...securityOrBlockingGaps.map((g) => g.id),
       ],
-      remediation: 'Downgrade readiness to BLOCKED or CLARIFICATION_REQUIRED until resolved.',
+      remediation:
+        'Downgrade readiness to READY_WITH_ASSUMPTIONS (or CLARIFICATION_REQUIRED) until all open items are resolved.',
     });
   }
 
@@ -422,6 +695,26 @@ export function validateProductSpecification(
   // ------------------------------------------------------------------
   let provenanceVerified = true;
   let assumptionsSafe = true;
+
+  // Independently recompute provenance summary counts rather than trusting supplied values
+  const recomputedCounts = computeProvenanceCounts(spec);
+  if (
+    spec.provenanceSummary.confirmedCount !== recomputedCounts.confirmedCount ||
+    spec.provenanceSummary.inferredCount !== recomputedCounts.inferredCount ||
+    spec.provenanceSummary.proposedCount !== recomputedCounts.proposedCount ||
+    spec.provenanceSummary.unresolvedCount !== recomputedCounts.unresolvedCount
+  ) {
+    provenanceVerified = false;
+    pushIssue({
+      check: 'PROVENANCE_ASSUMPTION',
+      severity: 'ERROR',
+      path: 'provenanceSummary',
+      message: `Supplied provenanceSummary counts (confirmed=${spec.provenanceSummary.confirmedCount}, inferred=${spec.provenanceSummary.inferredCount}, proposed=${spec.provenanceSummary.proposedCount}, unresolved=${spec.provenanceSummary.unresolvedCount}) do not match recomputed counts (confirmed=${recomputedCounts.confirmedCount}, inferred=${recomputedCounts.inferredCount}, proposed=${recomputedCounts.proposedCount}, unresolved=${recomputedCounts.unresolvedCount}).`,
+      relatedIds: [],
+      remediation:
+        'Recompute provenanceSummary counts from specification items; never hand-edit summary totals.',
+    });
+  }
 
   for (const asm of spec.openQuestions.assumptions) {
     if (!asm.reversible || asm.riskLevel !== 'LOW' || isHighRiskAssumptionTopic(asm.statement)) {
@@ -515,10 +808,10 @@ export function validateProductSpecification(
       errorCount,
       warningCount,
       infoCount,
-      confirmedItems: spec.provenanceSummary.confirmedCount,
-      inferredItems: spec.provenanceSummary.inferredCount,
-      proposedItems: spec.provenanceSummary.proposedCount,
-      unresolvedItems: spec.provenanceSummary.unresolvedCount,
+      confirmedItems: recomputedCounts.confirmedCount,
+      inferredItems: recomputedCounts.inferredCount,
+      proposedItems: recomputedCounts.proposedCount,
+      unresolvedItems: recomputedCounts.unresolvedCount,
     },
     checks: {
       schemaValid: true,
