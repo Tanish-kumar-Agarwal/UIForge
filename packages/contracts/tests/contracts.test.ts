@@ -39,6 +39,9 @@ import {
   VisualDirectionProfileSchema,
   DesignContextSchema,
   VisualDirectionCandidateSetSchema,
+  ReferenceIntelligenceReportSchema,
+  DirectionSelectionResultSchema,
+  DesignDecisionRecordSchema,
   UIForgeError,
   ErrorCode,
   ErrorCategory,
@@ -1678,6 +1681,117 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
         candidates: [{ ...validSet.candidates[0]!, secondaryWeight: 0.9 }],
       }),
     ).toThrow();
+  });
+
+  it('35-37: validates ReferenceIntelligenceReport, DirectionSelectionResult, and DesignDecisionRecord contracts', () => {
+    const refReport = ReferenceIntelligenceReportSchema.parse({
+      $schema: 'https://schemas.uiforge.dev/v1/reference-intelligence.json',
+      reportVersion: '1.0.0',
+      engineVersion: '0.1.0',
+      references: [],
+      mandatoryBrandRules: [],
+      optionalInspirationGuidance: [],
+      inferredCharacteristicsSummary: [],
+      conflicts: [],
+      originalityGuardrail: 'Translate principles into original designs without copying.',
+      attributionNotes: [],
+      securityFlags: [],
+      unavailableCapabilities: [],
+      limitations: [],
+    });
+    expect(refReport.reportVersion).toBe('1.0.0');
+    expect(() => ReferenceIntelligenceReportSchema.parse({ ...refReport, extra: 1 })).toThrow();
+
+    const weights = {
+      brandFit: 0.15,
+      audienceFit: 0.14,
+      readability: 0.13,
+      contentFit: 0.12,
+      usability: 0.14,
+      distinctiveness: 0.08,
+      technicalFeasibility: 0.1,
+      accessibility: 0.14,
+    };
+    const sel = DirectionSelectionResultSchema.parse({
+      $schema: 'https://schemas.uiforge.dev/v1/direction-selection.json',
+      selectionVersion: '1.0.0',
+      engineVersion: '0.1.0',
+      outcome: 'NO_SELECTION_INSUFFICIENT_EVIDENCE',
+      weights,
+      weightJustifications: {
+        brandFit: 'Default brand fit justification.',
+        audienceFit: 'Default audience fit justification.',
+        readability: 'Default readability justification.',
+        contentFit: 'Default content fit justification.',
+        usability: 'Default usability justification.',
+        distinctiveness: 'Default distinctiveness justification.',
+        technicalFeasibility: 'Default feasibility justification.',
+        accessibility: 'Default accessibility justification.',
+      },
+      evaluations: [],
+      tieAnalysis: {
+        isTie: false,
+        tieThreshold: 0.15,
+        tiedCandidateIds: [],
+        resolution: 'Insufficient context.',
+      },
+      sensitivityAnalysis: {
+        perturbationDelta: 0.1,
+        stableTopCandidate: true,
+        flipTriggers: [],
+        notes: [],
+      },
+      alternativeCandidateIds: [],
+      heuristicDisclaimer: 'Heuristic comparative scores are NOT objective aesthetic truth.',
+      abstentionReason: 'Insufficient context.',
+      warnings: [],
+    });
+    expect(sel.outcome).toBe('NO_SELECTION_INSUFFICIENT_EVIDENCE');
+    expect(() =>
+      DirectionSelectionResultSchema.parse({ ...sel, weights: { ...weights, brandFit: 2 } }),
+    ).toThrow();
+
+    const ddr = DesignDecisionRecordSchema.parse({
+      $schema: 'https://schemas.uiforge.dev/v1/design-decision-record.json',
+      recordVersion: '1.0.0',
+      decisionId: 'DDR-ABCDEF012345',
+      decisionHash: sha256,
+      engineVersion: '0.1.0',
+      productName: 'Sample',
+      mode: 'GREENFIELD',
+      engagementMode: 'NEW_PROJECT',
+      outcome: 'NO_SELECTION_INSUFFICIENT_EVIDENCE',
+      selectedDirectionIds: [],
+      provenance: {
+        specificationRevision: 1,
+        specificationHash: sha256,
+        contextHash: sha256,
+        candidateSetHash: sha256,
+      },
+      evaluation: sel,
+      selectionRationale: ['Abstained due to insufficient evidence.'],
+      rejectedOrDeferredAlternatives: [],
+      referenceInfluence: {
+        appliedMandatoryBrandRules: [],
+        optionalInspirationsConsidered: [],
+        conflictingReferenceSignals: [],
+        originalityGuardrail: 'Never clone proprietary layouts or brand assets.',
+      },
+      constraintsAndAssumptions: {
+        hardConstraints: ['WCAG 2.2 AA'],
+        preservedExclusions: [],
+        assumptions: [],
+        brownfieldPreservationRequired: false,
+      },
+      confidence: 'LOW',
+      risksAndTradeOffs: [],
+      requiredApprovals: [],
+      unresolvedQuestions: [],
+      limitations: [],
+    });
+    expect(ddr.decisionId).toBe('DDR-ABCDEF012345');
+    expect(() => DesignDecisionRecordSchema.parse({ ...ddr, decisionId: 'BAD' })).toThrow();
+    expect(() => DesignDecisionRecordSchema.parse({ ...ddr, sneaky: true })).toThrow();
   });
 
   it('instantiates and serializes UIForgeError with correct taxonomy', () => {
