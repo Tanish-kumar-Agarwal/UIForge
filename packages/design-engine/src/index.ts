@@ -6,6 +6,7 @@
 
 export * from './types.js';
 export * from './normalizer.js';
+export * from './polarity.js';
 export * from './extractor.js';
 export * from './clarifier.js';
 export * from './reconciler.js';
