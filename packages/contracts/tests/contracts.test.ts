@@ -41,6 +41,7 @@ import {
   VisualDirectionCandidateSetSchema,
   ReferenceIntelligenceReportSchema,
   DirectionSelectionResultSchema,
+  HardConstraintCheckSchema,
   DesignDecisionRecordSchema,
   UIForgeError,
   ErrorCode,
@@ -1792,6 +1793,56 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
     expect(ddr.decisionId).toBe('DDR-ABCDEF012345');
     expect(() => DesignDecisionRecordSchema.parse({ ...ddr, decisionId: 'BAD' })).toThrow();
     expect(() => DesignDecisionRecordSchema.parse({ ...ddr, sneaky: true })).toThrow();
+
+    // Additive v1 optional fields: backward-compatible omission + positive/negative validation
+    for (const status of ['VERIFIED', 'VIOLATED', 'UNVERIFIED'] as const) {
+      expect(
+        HardConstraintCheckSchema.parse({
+          constraintId: 'HC-BRAND-MANDATE',
+          description: 'Brand mandate check',
+          passed: status !== 'VIOLATED',
+          verificationStatus: status,
+          nonCompensable: true,
+          evidence: `Status: ${status}`,
+        }).verificationStatus,
+      ).toBe(status);
+    }
+    expect(
+      HardConstraintCheckSchema.parse({
+        constraintId: 'HC-BRAND-MANDATE',
+        description: 'Legacy v1 check without verificationStatus',
+        passed: true,
+        nonCompensable: true,
+        evidence: 'Legacy payload remains valid.',
+      }).verificationStatus,
+    ).toBeUndefined();
+    expect(() =>
+      HardConstraintCheckSchema.parse({
+        constraintId: 'HC-BRAND-MANDATE',
+        description: 'Invalid status',
+        passed: true,
+        verificationStatus: 'BOGUS',
+        nonCompensable: true,
+        evidence: 'Should fail.',
+      }),
+    ).toThrow();
+    const ddrWithUnverified = DesignDecisionRecordSchema.parse({
+      ...ddr,
+      constraintsAndAssumptions: {
+        ...ddr.constraintsAndAssumptions,
+        unverifiedMandatoryRules: ['[HC-BRAND-MANDATE] Never use serif fonts.'],
+      },
+    });
+    expect(ddrWithUnverified.constraintsAndAssumptions.unverifiedMandatoryRules).toHaveLength(1);
+    expect(() =>
+      DesignDecisionRecordSchema.parse({
+        ...ddr,
+        constraintsAndAssumptions: {
+          ...ddr.constraintsAndAssumptions,
+          unverifiedMandatoryRules: [''],
+        },
+      }),
+    ).toThrow();
   });
 
   it('instantiates and serializes UIForgeError with correct taxonomy', () => {
