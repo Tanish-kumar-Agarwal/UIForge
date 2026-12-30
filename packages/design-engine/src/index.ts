@@ -15,3 +15,4 @@ export * from './spec-builder.js';
 export * from './spec-validator.js';
 export * from './reporter.js';
 export * from './engine.js';
+export * from './visual-directions/index.js';
