@@ -63,6 +63,58 @@ export function computeSpecificationHash(spec: ProductSpecification): string {
   return createHash('sha256').update(canonicalStringify(spec)).digest('hex');
 }
 
+/**
+ * Independently computes provenance tag counts across all core ProductSpecification items.
+ * Shared by both buildProductSpecification() and validateProductSpecification() so counts never drift.
+ */
+export function computeProvenanceCounts(spec: {
+  productContext: { provenanceTag: SpecProvenanceTag };
+  targetAudience: { provenanceTag: SpecProvenanceTag };
+  userPersonas: { items: Array<{ provenanceTag: SpecProvenanceTag }> };
+  businessGoals: { goals: Array<{ provenanceTag: SpecProvenanceTag }> };
+  requiredPages: {
+    confirmed: Array<{ provenanceTag: SpecProvenanceTag }>;
+    proposed: Array<{ provenanceTag: SpecProvenanceTag }>;
+    outOfScope: Array<{ provenanceTag: SpecProvenanceTag }>;
+    unresolved: Array<{ provenanceTag: SpecProvenanceTag }>;
+  };
+  userJourneys: { items: Array<{ provenanceTag: SpecProvenanceTag }> };
+  functionalRequirements: { items: Array<{ provenanceTag: SpecProvenanceTag }> };
+  nonFunctionalRequirements: { items: Array<{ provenanceTag: SpecProvenanceTag }> };
+  visualConstraints: { provenanceTag: SpecProvenanceTag };
+  technicalConstraints: { provenanceTag: SpecProvenanceTag };
+  acceptanceCriteria: { items: Array<{ provenanceTag: SpecProvenanceTag }> };
+}): {
+  confirmedCount: number;
+  inferredCount: number;
+  proposedCount: number;
+  unresolvedCount: number;
+} {
+  const tags: SpecProvenanceTag[] = [
+    spec.productContext.provenanceTag,
+    spec.targetAudience.provenanceTag,
+    ...spec.userPersonas.items.map((x) => x.provenanceTag),
+    ...spec.businessGoals.goals.map((x) => x.provenanceTag),
+    ...spec.requiredPages.confirmed.map((x) => x.provenanceTag),
+    ...spec.requiredPages.proposed.map((x) => x.provenanceTag),
+    ...spec.requiredPages.outOfScope.map((x) => x.provenanceTag),
+    ...spec.requiredPages.unresolved.map((x) => x.provenanceTag),
+    ...spec.userJourneys.items.map((x) => x.provenanceTag),
+    ...spec.functionalRequirements.items.map((x) => x.provenanceTag),
+    ...spec.nonFunctionalRequirements.items.map((x) => x.provenanceTag),
+    spec.visualConstraints.provenanceTag,
+    spec.technicalConstraints.provenanceTag,
+    ...spec.acceptanceCriteria.items.map((x) => x.provenanceTag),
+  ];
+
+  return {
+    confirmedCount: tags.filter((t) => t === 'CONFIRMED').length,
+    inferredCount: tags.filter((t) => t === 'INFERRED').length,
+    proposedCount: tags.filter((t) => t === 'PROPOSED').length,
+    unresolvedCount: tags.filter((t) => t === 'UNRESOLVED').length,
+  };
+}
+
 function deepFreeze<T>(obj: T): T {
   if (obj === null || typeof obj !== 'object') {
     return obj;
@@ -286,7 +338,9 @@ export function buildProductSpecification(
       provenanceTag: allConfirmed ? 'INFERRED' : 'PROPOSED',
     });
 
-    for (const req of r.functionalRequirements) {
+    for (const req of r.functionalRequirements.filter(
+      (item) => item.priority !== 'PROHIBITED' && item.priority !== 'OPTIONAL',
+    )) {
       const targetPage =
         activePages.find((p) =>
           req.id === 'REQ-CART'
@@ -514,19 +568,19 @@ export function buildProductSpecification(
   // ------------------------------------------------------------------
   // Provenance summary counts across core specification items
   // ------------------------------------------------------------------
-  const tags: SpecProvenanceTag[] = [
-    productContext.provenanceTag,
-    targetAudience.provenanceTag,
-    ...personaItems.map((x) => x.provenanceTag),
-    ...businessGoals.goals.map((x) => x.provenanceTag),
-    ...allSpecPages.map((x) => x.provenanceTag),
-    ...journeyItems.map((x) => x.provenanceTag),
-    ...functionalItems.map((x) => x.provenanceTag),
-    ...nfrItems.map((x) => x.provenanceTag),
-    visualConstraints.provenanceTag,
-    technicalConstraints.provenanceTag,
-    ...acItems.map((x) => x.provenanceTag),
-  ];
+  const provenanceCounts = computeProvenanceCounts({
+    productContext,
+    targetAudience,
+    userPersonas,
+    businessGoals,
+    requiredPages,
+    userJourneys,
+    functionalRequirements,
+    nonFunctionalRequirements: { items: nfrItems },
+    visualConstraints,
+    technicalConstraints,
+    acceptanceCriteria: { items: acItems },
+  });
 
   const spec: ProductSpecification = {
     $schema: 'https://schemas.uiforge.dev/v1/product-specification.json',
@@ -546,10 +600,7 @@ export function buildProductSpecification(
     openQuestions,
     readiness: r.readiness,
     provenanceSummary: {
-      confirmedCount: tags.filter((t) => t === 'CONFIRMED').length,
-      inferredCount: tags.filter((t) => t === 'INFERRED').length,
-      proposedCount: tags.filter((t) => t === 'PROPOSED').length,
-      unresolvedCount: tags.filter((t) => t === 'UNRESOLVED').length,
+      ...provenanceCounts,
       confirmedDecisions: decisions.filter((d) => d.status === 'CONFIRMED'),
       supersededDecisions: decisions.filter((d) => d.status === 'SUPERSEDED'),
       traceabilityChains: decomp?.traceabilityChains ?? [],
