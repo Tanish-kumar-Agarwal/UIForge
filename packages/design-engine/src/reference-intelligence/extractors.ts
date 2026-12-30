@@ -253,6 +253,8 @@ function walkFigmaJson(
     colors: number;
     components: Set<string>;
     hasEffects: boolean;
+    cycleDetected: boolean;
+    seen: WeakSet<object>;
   },
   depth: number,
 ): void {
@@ -264,6 +266,11 @@ function walkFigmaJson(
   ) {
     return;
   }
+  if (state.seen.has(node)) {
+    state.cycleDetected = true;
+    return;
+  }
+  state.seen.add(node);
   state.count++;
 
   if (Array.isArray(node)) {
@@ -706,6 +713,11 @@ export async function analyzeSingleReference(
       securityFlags,
       limitations: [
         ...limitations,
+        ...(!adapterUsed && snapshotText
+          ? [
+              'Analyzed caller-supplied HTML/CSS snapshot text directly (no live HTTP network retrieval performed).',
+            ]
+          : []),
         'Website references are strictly OPTIONAL_INSPIRATION; extract structural ideas only and never clone proprietary branding or markup.',
       ],
       metadata: {
@@ -770,6 +782,8 @@ export async function analyzeSingleReference(
       colors: 0,
       components: new Set<string>(),
       hasEffects: false,
+      cycleDetected: false,
+      seen: new WeakSet<object>(),
     };
     walkFigmaJson(parsedJson, chars, securityFlags, state, 0);
     if (state.spacing.size > 0) {
@@ -807,6 +821,11 @@ export async function analyzeSingleReference(
       chars.componentCharacteristics.push('Elevation/effect layers present in Figma export.');
     }
     const extracted = extractCuesFromText(annotationClean.join('\n'), chars);
+    if (state.cycleDetected) {
+      limitations.push(
+        'Circular object reference detected and skipped to prevent infinite recursion.',
+      );
+    }
     if (state.count >= MAX_JSON_NODES) {
       limitations.push(`Figma export traversal capped at ${MAX_JSON_NODES} nodes to stay bounded.`);
     }

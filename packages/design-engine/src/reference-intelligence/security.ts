@@ -3,10 +3,14 @@ import { sanitizeUntrustedText } from '../normalizer.js';
 
 export const MAX_REFERENCE_COUNT = 20;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_IMAGE_DIMENSION = 16_384;
+export const MAX_IMAGE_PIXELS = 64_000_000;
 export const MAX_TEXT_BYTES = 200_000;
 export const MAX_REDIRECT_HOPS = 5;
 export const MAX_JSON_NODES = 500;
 export const MAX_JSON_DEPTH = 12;
+
+export const ALLOWED_WEB_PORTS = new Set(['', '80', '443']);
 
 export const ALLOWED_WEB_CONTENT_TYPES = new Set([
   'text/html',
@@ -20,7 +24,7 @@ export const ALLOWED_WEB_CONTENT_TYPES = new Set([
  * CGNAT, and reserved ranges to defend against DNS-rebinding targets.
  */
 export function validateResolvedIpAddress(rawIp: string): string {
-  const ip = rawIp.trim();
+  const ip = rawIp.trim().replace(/\.+$/, '');
   if (!ip || isBlockedIpv4(ip) || isBlockedIpv6(ip)) {
     throw new UIForgeError({
       code: ErrorCode.ERR_SECURITY_PATH_TRAVERSAL,
@@ -47,33 +51,61 @@ const BLOCKED_HOSTNAMES = new Set([
 ]);
 
 function isBlockedIpv4(host: string): boolean {
+  const normalized = host.replace(/\.+$/, '');
   // Block decimal/hex single-integer IP tricks (e.g. 2130706433 or 0x7f000001)
-  if (/^\d+$/.test(host) || /^0x[0-9a-f]+$/i.test(host)) {
+  if (/^\d+$/.test(normalized) || /^0x[0-9a-f]+$/i.test(normalized)) {
     return true;
   }
   // Block octal or short-form dotted IPv4 like 127.1 or 0177.0.0.1
-  if (/^0\d+\./.test(host)) {
+  if (/^0\d+\./.test(normalized)) {
     return true;
   }
-  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(normalized);
   if (!m) return false;
   const octets = m.slice(1).map((n) => Number(n));
   if (octets.some((o) => !Number.isInteger(o) || o < 0 || o > 255)) return true;
-  const [a, b] = octets as [number, number, number, number];
+  const [a, b, c] = octets as [number, number, number, number];
   if (a === 0 || a === 10 || a === 127) return true;
   if (a === 169 && b === 254) return true;
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
   if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  if (a === 192 && b === 0 && c === 2) return true;
+  if (a === 198 && b === 51 && c === 100) return true;
+  if (a === 203 && b === 0 && c === 113) return true;
   if (a >= 224) return true;
   return false;
 }
 
 function isBlockedIpv6(rawHost: string): boolean {
-  const host = rawHost.replace(/^\[|\]$/g, '').toLowerCase();
+  const host = rawHost
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.+$/, '')
+    .toLowerCase();
   if (!host.includes(':')) return false;
   if (host === '::' || host === '::1') return true;
   if (host.startsWith('fc') || host.startsWith('fd')) return true;
+  // Block NAT64 (64:ff9b::/96, 64:ff9b:1::/48), 6to4 (2002::/16), Teredo (2001:0000::/32),
+  // documentation (2001:db8::/32), discard-only (100::/64), multicast (ff00::/8),
+  // IPv4-translated (::ffff:0:0:0/96), and deprecated IPv4-compatible IPv6 (::/96).
+  if (
+    host.startsWith('64:ff9b:') ||
+    host.startsWith('0064:ff9b:') ||
+    host.startsWith('2002:') ||
+    host.startsWith('2001:0:') ||
+    host.startsWith('2001:0000:') ||
+    host.startsWith('2001:db8:') ||
+    host.startsWith('2001:0db8:') ||
+    host.startsWith('100::') ||
+    host.startsWith('0100::') ||
+    host.startsWith('::ffff:0:') ||
+    /^ff[0-9a-f]{2}:/.test(host) ||
+    /^::(?:\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|[0-9a-f]{1,4}(?::[0-9a-f]{1,4})?)$/.test(host) ||
+    /^(?:0{1,4}:){6}/.test(host)
+  ) {
+    return true;
+  }
   if (
     host.startsWith('fe80:') ||
     host.startsWith('fe8') ||
@@ -97,7 +129,8 @@ function isBlockedIpv6(rawHost: string): boolean {
         a === 127 ||
         (a === 169 && b === 254) ||
         (a === 172 && b >= 16 && b <= 31) ||
-        (a === 192 && b === 168)
+        (a === 192 && b === 168) ||
+        (a === 100 && b >= 64 && b <= 127)
       ) {
         return true;
       }
@@ -108,7 +141,8 @@ function isBlockedIpv6(rawHost: string): boolean {
 
 /**
  * Strictly validates an untrusted external reference URL against SSRF, local/private
- * network targets, unsafe schemes, embedded credentials, and metadata hosts.
+ * network targets, unsafe schemes, non-web ports, trailing-dot FQDN tricks, embedded
+ * credentials, NAT64/6to4/Teredo IPv6 embeddings, and metadata hosts.
  */
 export function validateSafeReferenceUrl(rawUrl: string): string {
   let parsed: URL;
@@ -130,6 +164,14 @@ export function validateSafeReferenceUrl(rawUrl: string): string {
     });
   }
 
+  if (!ALLOWED_WEB_PORTS.has(parsed.port)) {
+    throw new UIForgeError({
+      code: ErrorCode.ERR_SECURITY_PATH_TRAVERSAL,
+      category: ErrorCategory.SECURITY,
+      message: `Non-web reference port ':${parsed.port}' rejected; only standard HTTP/HTTPS ports (80/443) are permitted.`,
+    });
+  }
+
   if (parsed.username || parsed.password) {
     throw new UIForgeError({
       code: ErrorCode.ERR_SECURITY_PATH_TRAVERSAL,
@@ -138,7 +180,7 @@ export function validateSafeReferenceUrl(rawUrl: string): string {
     });
   }
 
-  const host = parsed.hostname.toLowerCase();
+  const host = parsed.hostname.toLowerCase().replace(/\.+$/, '');
   if (
     !host ||
     BLOCKED_HOSTNAMES.has(host) ||
@@ -196,6 +238,40 @@ export function inspectSafeImageBase64(contentBase64: string): SafeImageInfo {
     });
   }
 
+  const assertSafeDimensions = (
+    format: SafeImageInfo['format'],
+    widthPx: number | undefined,
+    heightPx: number | undefined,
+  ): SafeImageInfo => {
+    if (widthPx !== undefined && widthPx > MAX_IMAGE_DIMENSION) {
+      throw new UIForgeError({
+        code: ErrorCode.ERR_VALIDATION_SCHEMA_MISMATCH,
+        category: ErrorCategory.SECURITY,
+        message: `Image width (${widthPx}px) exceeds maximum allowed dimension (${MAX_IMAGE_DIMENSION}px).`,
+      });
+    }
+    if (heightPx !== undefined && heightPx > MAX_IMAGE_DIMENSION) {
+      throw new UIForgeError({
+        code: ErrorCode.ERR_VALIDATION_SCHEMA_MISMATCH,
+        category: ErrorCategory.SECURITY,
+        message: `Image height (${heightPx}px) exceeds maximum allowed dimension (${MAX_IMAGE_DIMENSION}px).`,
+      });
+    }
+    if (widthPx && heightPx && widthPx * heightPx > MAX_IMAGE_PIXELS) {
+      throw new UIForgeError({
+        code: ErrorCode.ERR_VALIDATION_SCHEMA_MISMATCH,
+        category: ErrorCategory.SECURITY,
+        message: `Image decoded pixel count (${widthPx * heightPx}) exceeds maximum allowed budget (${MAX_IMAGE_PIXELS} pixels).`,
+      });
+    }
+    return {
+      format,
+      byteSize: buf.byteLength,
+      widthPx: widthPx && widthPx > 0 ? widthPx : undefined,
+      heightPx: heightPx && heightPx > 0 ? heightPx : undefined,
+    };
+  };
+
   // PNG: 89 50 4E 47 0D 0A 1A 0A + IHDR
   if (
     buf.byteLength >= 24 &&
@@ -210,12 +286,11 @@ export function inspectSafeImageBase64(contentBase64: string): SafeImageInfo {
   ) {
     const widthPx = buf.readUInt32BE(16);
     const heightPx = buf.readUInt32BE(20);
-    return {
-      format: 'png',
-      byteSize: buf.byteLength,
-      widthPx: widthPx > 0 ? widthPx : undefined,
-      heightPx: heightPx > 0 ? heightPx : undefined,
-    };
+    return assertSafeDimensions(
+      'png',
+      widthPx > 0 ? widthPx : undefined,
+      heightPx > 0 ? heightPx : undefined,
+    );
   }
 
   // GIF: GIF87a / GIF89a
@@ -228,12 +303,11 @@ export function inspectSafeImageBase64(contentBase64: string): SafeImageInfo {
   ) {
     const widthPx = buf.readUInt16LE(6);
     const heightPx = buf.readUInt16LE(8);
-    return {
-      format: 'gif',
-      byteSize: buf.byteLength,
-      widthPx: widthPx > 0 ? widthPx : undefined,
-      heightPx: heightPx > 0 ? heightPx : undefined,
-    };
+    return assertSafeDimensions(
+      'gif',
+      widthPx > 0 ? widthPx : undefined,
+      heightPx > 0 ? heightPx : undefined,
+    );
   }
 
   // JPEG: FF D8 FF + scan SOF0/SOF2 safely
@@ -259,12 +333,7 @@ export function inspectSafeImageBase64(contentBase64: string): SafeImageInfo {
       }
       offset += segLen;
     }
-    return {
-      format: 'jpeg',
-      byteSize: buf.byteLength,
-      widthPx: widthPx && widthPx > 0 ? widthPx : undefined,
-      heightPx: heightPx && heightPx > 0 ? heightPx : undefined,
-    };
+    return assertSafeDimensions('jpeg', widthPx, heightPx);
   }
 
   // WebP: RIFF....WEBP
@@ -280,12 +349,7 @@ export function inspectSafeImageBase64(contentBase64: string): SafeImageInfo {
       widthPx = 1 + buf.readUIntLE(24, 3);
       heightPx = 1 + buf.readUIntLE(27, 3);
     }
-    return {
-      format: 'webp',
-      byteSize: buf.byteLength,
-      widthPx: widthPx && widthPx > 0 ? widthPx : undefined,
-      heightPx: heightPx && heightPx > 0 ? heightPx : undefined,
-    };
+    return assertSafeDimensions('webp', widthPx, heightPx);
   }
 
   throw new UIForgeError({
