@@ -33,6 +33,7 @@ import {
   ProductSpecificationSchema,
   ProductSpecificationSnapshotSchema,
   SpecificationValidationReportSchema,
+  TechRestrictionStatusSchema,
   UIForgeError,
   ErrorCode,
   ErrorCategory,
@@ -984,6 +985,21 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
     expect(() =>
       ProductSpecificationSnapshotSchema.parse({ ...validSnap, contentHash: 'not-a-sha256' }),
     ).toThrow();
+  });
+
+  it('supports additive v1 TechRestrictionStatus intent values without breaking existing shapes', () => {
+    for (const status of [
+      'USER_REQUIRED',
+      'USER_PROHIBITED',
+      'USER_PERMITTED',
+      'USER_OPTIONAL',
+      'USER_CONDITIONAL',
+      'USER_UNRESOLVED',
+      'PROJECT_EXISTING',
+    ] as const) {
+      expect(TechRestrictionStatusSchema.parse(status)).toBe(status);
+    }
+    expect(() => TechRestrictionStatusSchema.parse('USER_INVALID_STATUS')).toThrow();
   });
 
   it('instantiates and serializes UIForgeError with correct taxonomy', () => {

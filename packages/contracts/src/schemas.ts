@@ -1054,6 +1054,10 @@ export type ContentClassification = z.infer<typeof ContentClassificationSchema>;
 export const TechRestrictionStatusSchema = z.enum([
   'USER_REQUIRED',
   'USER_PROHIBITED',
+  'USER_PERMITTED',
+  'USER_OPTIONAL',
+  'USER_CONDITIONAL',
+  'USER_UNRESOLVED',
   'PROJECT_EXISTING',
   'PROJECT_COMPATIBLE',
   'RECOMMENDED',
