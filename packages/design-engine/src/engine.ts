@@ -7,9 +7,13 @@ import {
   UIForgeError,
   type DesignBrief,
   type DesignContext,
+  type DesignDecisionRecord,
+  type DirectionSelectionResult,
   type ProductSpecification,
   type ProductSpecificationSnapshot,
   type ProjectAnalysisResult,
+  type ReferenceInput,
+  type ReferenceIntelligenceReport,
   type RequirementDecomposition,
   type RequirementIntelligenceContent,
   type RequirementIntelligenceResult,
@@ -45,6 +49,20 @@ import {
   renderDirectionCandidatesMarkdown,
   type GenerateDirectionCandidatesOptions,
 } from './direction-generation/index.js';
+import {
+  analyzeDesignReferences,
+  type AnalyzeReferencesOptions,
+} from './reference-intelligence/index.js';
+import {
+  evaluateAndSelectDirection,
+  type EvaluateCandidatesOptions,
+} from './direction-selection/index.js';
+import {
+  renderDesignDecisionMarkdown,
+  selectDirectionAndRecordDecision,
+  verifyDecisionRecordIntegrity,
+  type SelectAndRecordDecisionOptions,
+} from './decision-record/index.js';
 import {
   StructuredRequirementInputSchema,
   type AnalyzeRequirementsOptions,
@@ -357,6 +375,57 @@ export class RequirementIntelligenceEngine {
    */
   public renderDirectionCandidatesMarkdown(set: VisualDirectionCandidateSet): string {
     return renderDirectionCandidatesMarkdown(set);
+  }
+
+  /**
+   * Analyzes untrusted design references across all five Phase 08.5 source types (Contract 35).
+   */
+  public async analyzeDesignReferences(
+    inputs: ReadonlyArray<ReferenceInput>,
+    options?: AnalyzeReferencesOptions,
+  ): Promise<ReferenceIntelligenceReport> {
+    return analyzeDesignReferences(inputs, options);
+  }
+
+  /**
+   * Evaluates candidates across all 8 Phase 08.4 criteria with non-compensable hard constraints (Contract 36).
+   */
+  public evaluateAndSelectDirection(
+    candidateSet: VisualDirectionCandidateSet,
+    context: DesignContext,
+    options?: EvaluateCandidatesOptions,
+  ): DirectionSelectionResult {
+    return evaluateAndSelectDirection(candidateSet, context, options);
+  }
+
+  /**
+   * Executes the full Phase 08.2 -> 08.3 -> 08.5 -> 08.4 -> 08.6 workflow and produces an
+   * immutable, SHA-256 tamper-evident Contract 37 DesignDecisionRecord.
+   */
+  public async selectDirectionAndRecordDecision(
+    spec: ProductSpecification,
+    options?: SelectAndRecordDecisionOptions,
+  ): Promise<{
+    context: DesignContext;
+    candidateSet: VisualDirectionCandidateSet;
+    referenceReport?: ReferenceIntelligenceReport;
+    decision: DesignDecisionRecord;
+  }> {
+    return selectDirectionAndRecordDecision(spec, options);
+  }
+
+  /**
+   * Verifies SHA-256 integrity and Contract 37 schema validity of a DesignDecisionRecord.
+   */
+  public verifyDecisionRecordIntegrity(record: unknown): { valid: boolean; reason?: string } {
+    return verifyDecisionRecordIntegrity(record);
+  }
+
+  /**
+   * Renders a readable Markdown summary matching a validated Contract 37 DesignDecisionRecord.
+   */
+  public renderDesignDecisionMarkdown(record: DesignDecisionRecord): string {
+    return renderDesignDecisionMarkdown(record);
   }
 
   /**

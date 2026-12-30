@@ -18,3 +18,6 @@ export * from './engine.js';
 export * from './visual-directions/index.js';
 export * from './design-context/index.js';
 export * from './direction-generation/index.js';
+export * from './reference-intelligence/index.js';
+export * from './direction-selection/index.js';
+export * from './decision-record/index.js';
