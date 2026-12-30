@@ -37,6 +37,7 @@ import {
   VisualDirectionComparisonSchema,
   VisualDirectionHybridSchema,
   VisualDirectionProfileSchema,
+  DesignContextSchema,
   UIForgeError,
   ErrorCode,
   ErrorCategory,
@@ -1221,6 +1222,274 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
         conflictNotes: [],
         accessibilityFloor: 'WCAG 2.2 AA',
         balanceRule: 'Primary leads.',
+      }),
+    ).toThrow();
+  });
+
+  it('33: validates DesignContext contract (uiforge.contract.design-context.v1)', () => {
+    const baseDim = {
+      summary: 'Test dimension summary.',
+      confidence: 'HIGH' as const,
+      origin: 'EXPLICIT_USER_REQUIREMENT' as const,
+      findings: [
+        {
+          id: 'DCXF-TST-01',
+          statement: 'Verified test fact.',
+          factStatus: 'VERIFIED_FACT' as const,
+          epistemicTier: 'NORMATIVE_STANDARD' as const,
+          confidence: 'HIGH' as const,
+          sourceEvidence: 'test-fixture',
+          evidenceIds: ['EVID-A11Y-001'],
+        },
+      ],
+      constraints: [],
+      unresolvedQuestions: [],
+      implications: [
+        {
+          id: 'DCXI-TST-01',
+          implication: 'Keep contrast compliant.',
+          reason: 'WCAG 2.2 AA requires 4.5:1 normal text contrast.',
+          affectedDimensions: ['accessibilityRequirements' as const],
+          factStatus: 'VERIFIED_FACT' as const,
+          directionGuidanceHint: 'Filter non-compliant contrast styles.',
+        },
+      ],
+      downstreamDesignGuidance: ['Preserve 4.5:1 contrast floor.'],
+      limitations: [],
+    };
+
+    const validContext = {
+      $schema: 'https://schemas.uiforge.dev/v1/design-context.json' as const,
+      contextVersion: '1.0.0' as const,
+      engineVersion: '0.1.0',
+      sourceSpecificationRevision: 1,
+      mode: 'GREENFIELD' as const,
+      engagementMode: 'NEW_PROJECT' as const,
+      productName: 'Sample Context App',
+      originalUserIntent: 'Build a clear sample app.',
+      dimensions: {
+        industry: {
+          ...baseDim,
+          dimension: 'industry' as const,
+          status: 'STATED' as const,
+          primaryIndustry: 'fintech' as const,
+          secondaryIndustries: [],
+          isMultiIndustry: false,
+          isUnconventionalOrUnknown: false,
+          domainConventions: ['Tabular numerals'],
+          regulatoryConsiderations: [],
+          userExpectations: ['Clear state feedback'],
+          trustRequirements: ['Explicit confirmation'],
+          antiStereotypeGuard: 'Fintech does not mandate corporate blue palettes.',
+        },
+        brandIdentity: {
+          ...baseDim,
+          dimension: 'brandIdentity' as const,
+          status: 'UNKNOWN' as const,
+          personalityAttributes: [],
+          explicitAvoidances: [],
+          positioningSignals: [],
+          differentiationSignals: [],
+          visualExpressionNotes: [],
+          brandRestrictions: [],
+          antiStereotypeGuard: 'Never reduce brand tone to fixed color templates.',
+        },
+        audience: {
+          ...baseDim,
+          dimension: 'audience' as const,
+          status: 'UNRESOLVED' as const,
+          segmentType: 'UNKNOWN' as const,
+          technicalFamiliarity: 'UNKNOWN' as const,
+          primaryRoles: [],
+          secondaryRoles: [],
+          accessibilityNeeds: [],
+          behavioralExpectations: [],
+          interactionPreferences: [],
+          deviceContext: [],
+          geographicOrLanguage: [],
+          fabricationGuard: 'Zero fabricated demographics allowed in audience analysis.',
+        },
+        productMaturity: {
+          ...baseDim,
+          dimension: 'productMaturity' as const,
+          status: 'UNKNOWN' as const,
+          stage: 'UNKNOWN' as const,
+          evidenceSignals: [],
+          isUncertain: true,
+          qualityIndependenceNote: 'Maturity reflects lifecycle scale only, never visual quality.',
+        },
+        contentVolume: {
+          ...baseDim,
+          dimension: 'contentVolume' as const,
+          status: 'UNKNOWN' as const,
+          tier: 'UNKNOWN' as const,
+          estimatedPageCount: 0,
+          estimatedDataEntityCount: 0,
+          estimatedComponentCount: 0,
+          contentTypes: [],
+          densityExpectation: 'UNKNOWN' as const,
+          hierarchyNeeds: [],
+          discoverabilityNeeds: [],
+          scalabilityNotes: [],
+        },
+        conversionGoal: {
+          ...baseDim,
+          dimension: 'conversionGoal' as const,
+          status: 'UNRESOLVED' as const,
+          primaryOutcomes: [],
+          secondaryOutcomes: [],
+          taskCompletionFlows: [],
+          commercialObjectives: [],
+          statedMeasurableCriteria: [],
+          proposedEvaluationCriteria: [],
+          fabricationGuard: 'Zero fabricated KPI targets allowed in conversion analysis.',
+        },
+        interactionComplexity: {
+          ...baseDim,
+          dimension: 'interactionComplexity' as const,
+          status: 'UNKNOWN' as const,
+          tier: 'UNKNOWN' as const,
+          activeRequirementCount: 0,
+          excludedRequirementCount: 0,
+          workflowDepth: 'UNKNOWN' as const,
+          navigationComplexity: 'UNKNOWN' as const,
+          capabilities: {
+            hasForms: false,
+            hasSearchOrFilter: false,
+            hasCrud: false,
+            hasAuthOrRbac: false,
+            hasPayments: false,
+            hasDataTablesOrCharts: false,
+            hasRealTimeOrNotifications: false,
+          },
+          requiredInteractionStates: ['default'],
+          dataDependencies: [],
+          cognitiveLoadLevel: 'UNKNOWN' as const,
+        },
+        accessibilityRequirements: {
+          ...baseDim,
+          dimension: 'accessibilityRequirements' as const,
+          status: 'BASELINE_ONLY' as const,
+          baselineStandard: 'WCAG_2_2_AA' as const,
+          normativeRequirements: [
+            {
+              statement: '4.5:1 normal text contrast',
+              criterion: 'WCAG 2.2 SC 1.4.3',
+              evidenceId: 'EVID-A11Y-001',
+              epistemicTier: 'NORMATIVE_STANDARD' as const,
+            },
+            {
+              statement: '3:1 non-text contrast',
+              criterion: 'WCAG 2.2 SC 1.4.11',
+              evidenceId: 'EVID-A11Y-002',
+              epistemicTier: 'NORMATIVE_STANDARD' as const,
+            },
+            {
+              statement: '24x24 CSS px target size',
+              criterion: 'WCAG 2.2 SC 2.5.8',
+              evidenceId: 'EVID-A11Y-003',
+              epistemicTier: 'NORMATIVE_STANDARD' as const,
+            },
+          ],
+          recommendedEnhancements: [
+            {
+              statement: '44x44px touch targets',
+              criterion: 'WCAG 2.2 SC 2.5.5 AAA / Apple HIG',
+              evidenceId: 'EVID-SYS-003',
+              epistemicTier: 'EVIDENCE_SUPPORTED_HEURISTIC' as const,
+            },
+          ],
+          explicitUserNeeds: [],
+          knownBrownfieldSignals: [],
+          inclusiveInteractionNotes: ['Never encode status with color alone.'],
+          normativeVsRecommendationNote:
+            'WCAG 2.2 AA normative floor is distinct from AAA heuristics.',
+        },
+        existingVisualIdentity: {
+          ...baseDim,
+          dimension: 'existingVisualIdentity' as const,
+          status: 'NOT_APPLICABLE_GREENFIELD' as const,
+          preservationRequired: false,
+          declaredFonts: [],
+          detectedDesignSystems: [],
+          iconLibraries: [],
+          componentCount: 0,
+          routeCount: 0,
+          layoutConventions: [],
+          preservationRequirements: [],
+        },
+      },
+      crossDimensionAnalysis: {
+        relationships: [],
+        conflicts: [],
+        tradeOffs: [],
+      },
+      directionPreparation: {
+        phaseBoundaryNote: 'Prepares compatibility constraints only; does not pick a winner.',
+        requiredConstraints: ['WCAG 2.2 AA'],
+        explicitAvoidances: [],
+        preferredThemeMode: 'UNRESOLVED' as const,
+        brownfieldPreservationRequired: false,
+        compatibleDirectionIds: ['VDIR-SWISS'],
+        conditionalBrownfieldDirectionIds: [],
+        cautionedDirectionIds: [],
+        unsuitableDirectionIds: [],
+        contextSignalsForSelection: [],
+      },
+      preservedConstraints: {
+        explicitRequirements: [],
+        explicitExclusions: [],
+        unresolvedItems: [],
+        deferredDecisions: [],
+        rejectedDecisions: [],
+      },
+      provenanceSummary: {
+        verifiedFactCount: 9,
+        contextualInferenceCount: 0,
+        recommendationCount: 0,
+        unknownCount: 0,
+        evidenceIds: ['EVID-A11Y-001', 'EVID-A11Y-002', 'EVID-A11Y-003', 'EVID-SYS-003'],
+        phase05Patterns: [],
+        limitations: [],
+      },
+    };
+
+    const parsed = DesignContextSchema.parse(validContext);
+    expect(parsed.contextVersion).toBe('1.0.0');
+    expect(parsed.dimensions.accessibilityRequirements.baselineStandard).toBe('WCAG_2_2_AA');
+
+    // Negative: reject unknown top-level key, invalid factStatus, missing normative floor (<3),
+    // invalid evidenceId format, and non-boolean maturity uncertainty.
+    expect(() => DesignContextSchema.parse({ ...validContext, sneaky: true })).toThrow();
+    expect(() =>
+      DesignContextSchema.parse({
+        ...validContext,
+        dimensions: {
+          ...validContext.dimensions,
+          industry: { ...validContext.dimensions.industry, primaryIndustry: 'crypto-magic' },
+        },
+      }),
+    ).toThrow();
+    expect(() =>
+      DesignContextSchema.parse({
+        ...validContext,
+        dimensions: {
+          ...validContext.dimensions,
+          accessibilityRequirements: {
+            ...validContext.dimensions.accessibilityRequirements,
+            normativeRequirements:
+              validContext.dimensions.accessibilityRequirements.normativeRequirements.slice(0, 2),
+          },
+        },
+      }),
+    ).toThrow();
+    expect(() =>
+      DesignContextSchema.parse({
+        ...validContext,
+        provenanceSummary: {
+          ...validContext.provenanceSummary,
+          evidenceIds: ['FAKE-999'],
+        },
       }),
     ).toThrow();
   });
