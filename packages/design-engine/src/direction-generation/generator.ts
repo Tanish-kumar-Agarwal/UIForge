@@ -225,7 +225,7 @@ export function generateVisualDirectionCandidates(
       : []),
   ]);
 
-  const payload = VisualDirectionCandidateSetSchema.parse({
+  const parsedPayload = VisualDirectionCandidateSetSchema.safeParse({
     $schema: 'https://schemas.uiforge.dev/v1/visual-direction-candidates.json',
     bundleVersion: '1.0.0',
     engineVersion: options.engineVersion ?? '0.1.0',
@@ -258,8 +258,19 @@ export function generateVisualDirectionCandidates(
       referencedDirectionIds,
     },
   });
+  if (!parsedPayload.success) {
+    throw new UIForgeError({
+      code: ErrorCode.ERR_VALIDATION_SCHEMA_MISMATCH,
+      category: ErrorCategory.VALIDATION,
+      message: 'Generated VisualDirectionCandidateSet failed Contract 34 schema validation.',
+      fieldErrors: parsedPayload.error.issues.map((issue) => ({
+        path: issue.path.join('.') || 'candidateSet',
+        issue: issue.message,
+      })),
+    });
+  }
 
-  return deepFreeze(payload);
+  return deepFreeze(parsedPayload.data);
 }
 
 /**

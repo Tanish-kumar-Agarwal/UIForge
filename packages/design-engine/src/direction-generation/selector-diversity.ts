@@ -212,8 +212,49 @@ export function selectDiverseCandidateBlueprints(params: {
   );
   const conflictingConstraints = criticalConflicts.map((c) => `[${c.id}] ${c.summary}`);
 
+  // Detect mutually exclusive dual-theme prohibitions cleanly before blueprint synthesis
+  const avoidCorpus = [
+    ...context.dimensions.brandIdentity.explicitAvoidances,
+    ...context.preservedConstraints.explicitExclusions,
+  ]
+    .join(' | ')
+    .toLowerCase();
+  const intentLower = spec.productContext.originalUserIntent.toLowerCase();
+  const prohibitsDark =
+    /\bdark(?:\s+mode|\s+theme)?\b/.test(avoidCorpus) ||
+    /\b(?:no|never|neither|avoid|forbid|prohibit|exclude|without)\b[^|.]{0,25}\bdark(?:\s+mode|\s+theme)?\b|\bdark(?:\s+mode|\s+theme)?\s+(?:prohibited|forbidden|banned|excluded|not\s+allowed)\b/.test(
+      intentLower,
+    );
+  const prohibitsLight =
+    /\blight(?:\s+mode|\s+theme)?\b/.test(avoidCorpus) ||
+    /\b(?:no|never|neither|avoid|forbid|prohibit|exclude|without)\b[^|.]{0,25}\blight(?:\s+mode|\s+theme)?\b|\blight(?:\s+mode|\s+theme)?\s+(?:prohibited|forbidden|banned|excluded|not\s+allowed)\b/.test(
+      intentLower,
+    );
+
   const assessments = registry.assessCompatibility(spec, { projectAnalysis });
   const excludedOrDeferred: ExcludedDirectionNote[] = [];
+
+  if (prohibitsDark && prohibitsLight) {
+    for (const a of assessments) {
+      excludedOrDeferred.push({
+        directionId: a.directionId,
+        name: a.name,
+        fit: a.fit,
+        reason:
+          'Blocked by contradictory theme exclusions: both dark mode and light mode are prohibited, leaving zero valid theme modes.',
+      });
+    }
+    return {
+      gateStatus: 'NO_VIABLE_CANDIDATES',
+      blueprints: [],
+      excludedOrDeferred,
+      insufficientInformation,
+      conflictingConstraints: [
+        ...conflictingConstraints,
+        'Contradictory theme exclusions: both dark mode and light mode are prohibited, leaving zero valid theme modes.',
+      ],
+    };
+  }
 
   // Hard gate 1: FAILED or 0-file brownfield scan leaves visual context unusable
   if (

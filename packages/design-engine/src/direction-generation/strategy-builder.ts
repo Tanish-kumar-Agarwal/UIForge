@@ -65,9 +65,12 @@ export function buildCandidateFromBlueprint(params: {
   const isDataFocused =
     caps.hasDataTablesOrCharts ||
     d.contentVolume.densityExpectation === 'DENSE' ||
-    d.industry.primaryIndustry === 'fintech' ||
+    d.contentVolume.estimatedDataEntityCount >= 2 ||
     d.industry.primaryIndustry === 'dashboards' ||
-    d.industry.secondaryIndustries.includes('dashboards');
+    d.industry.secondaryIndustries.includes('dashboards') ||
+    /\b(?:ledger|reconciliation|cashflow|telemetry|multi[- ]currency|audit\s+log|metrics?\s+table)\b/i.test(
+      spec.productContext.originalUserIntent,
+    );
   const isHighStakes =
     ['healthcare', 'fintech', 'administration'].includes(d.industry.primaryIndustry) ||
     d.industry.secondaryIndustries.some((s) =>
@@ -89,8 +92,16 @@ export function buildCandidateFromBlueprint(params: {
   ]
     .join(' | ')
     .toLowerCase();
-  const avoidsDark = /\b(?:dark(?:\s+mode|\s+theme)?)\b/.test(avoidanceCorpus);
-  const avoidsLight = /\b(?:light(?:\s+mode|\s+theme)?)\b/.test(avoidanceCorpus);
+  const avoidsDark =
+    /\b(?:dark(?:\s+mode|\s+theme)?)\b/.test(avoidanceCorpus) ||
+    /\b(?:no|never|avoid|forbid|prohibit|exclude|without)\b[^|.]{0,20}\bdark(?:\s+mode|\s+theme)?\b|\bdark(?:\s+mode|\s+theme)?\s+(?:prohibited|forbidden|banned|excluded|not\s+allowed)\b/i.test(
+      spec.productContext.originalUserIntent,
+    );
+  const avoidsLight =
+    /\b(?:light(?:\s+mode|\s+theme)?)\b/.test(avoidanceCorpus) ||
+    /\b(?:no|never|avoid|forbid|prohibit|exclude|without)\b[^|.]{0,20}\blight(?:\s+mode|\s+theme)?\b|\blight(?:\s+mode|\s+theme)?\s+(?:prohibited|forbidden|banned|excluded|not\s+allowed)\b/i.test(
+      spec.productContext.originalUserIntent,
+    );
   const intentCorpus = [
     spec.productContext.originalUserIntent,
     ...context.dimensions.brandIdentity.explicitAvoidances,
@@ -99,15 +110,22 @@ export function buildCandidateFromBlueprint(params: {
     .join(' | ')
     .toLowerCase();
   const motionProhibited =
-    /\b(?:no\s+animations?|avoid\s+motion|zero\s+motion|no\s+motion|static\s+(?:ui|interface)\s+only|disable\s+animations?|without\s+animations?)\b/.test(
+    /\b(?:(?:no|avoid|zero|disable|without)\s+(?:any\s+)?(?:animations?|motion)|static\s+(?:ui|interface)\s+only|(?:animations?|motion)\s+(?:prohibited|forbidden|banned|disabled))\b/.test(
       intentCorpus,
     );
-  const harshEnvironment = /\b(?:gloved|rugged\s+tablets?|dusty|low[- ]light\s+control)\b/.test(
-    intentCorpus,
-  );
+  // General operating-environment ergonomic cues (protective handwear, harsh outdoor/industrial lighting, field conditions)
+  const harshEnvironment =
+    /\b(?:gloves?|gloved|mittens?|protective\s+gear|rugged|field\s+(?:engineers?|operators?|technicians?|screens?|terminals?)|warehouse|outdoor\s+glare|bright\s+sunlight|extreme\s+cold|wet\s+hands|low[- ]light\s+control|control\s+room|plant\s+floor)\b/.test(
+      intentCorpus,
+    );
+  // General emotional-tone tension between empathetic/calm framing and stark/aggressive styling
   const sereneVsStarkTension =
-    /\b(?:serene|dignified|compassionate|gentle|calm|memorial|funeral)\b/.test(intentCorpus) &&
-    /\b(?:brutal|brutalist|brutally\s+stark|aggressive|chaotic)\b/.test(intentCorpus);
+    /\b(?:serene|dignified|compassionate|gentle|calm|empathetic|supportive|reassuring|grief|bereavement|memorial|funeral|clinical)\b/.test(
+      intentCorpus,
+    ) &&
+    /\b(?:brutal|brutalist|brutally\s+stark|aggressive|abrasive|chaotic|confrontational)\b/.test(
+      intentCorpus,
+    );
 
   const baseThemeCompat: DirectionThemeMode[] =
     isHybrid && secondary
@@ -115,18 +133,18 @@ export function buildCandidateFromBlueprint(params: {
           secondary.color.themeCompatibility.includes(t),
         )
       : [...primary.color.themeCompatibility];
+  // Strictly exclude DUAL and SYSTEM whenever dark or light mode is prohibited, because
+  // both modes can activate the prohibited appearance.
   const filteredThemeModes = baseThemeCompat.filter((mode) => {
-    if (avoidsDark && mode === 'DARK') return false;
-    if (avoidsLight && mode === 'LIGHT') return false;
+    if (avoidsDark && (mode === 'DARK' || mode === 'DUAL' || mode === 'SYSTEM')) return false;
+    if (avoidsLight && (mode === 'LIGHT' || mode === 'DUAL' || mode === 'SYSTEM')) return false;
     return true;
   });
   const allowedThemeModes: DirectionThemeMode[] =
     preferredTheme !== 'UNRESOLVED' &&
     filteredThemeModes.includes(preferredTheme as DirectionThemeMode)
       ? [preferredTheme as DirectionThemeMode]
-      : filteredThemeModes.length > 0
-        ? filteredThemeModes
-        : [...baseThemeCompat];
+      : filteredThemeModes;
 
   const candidateConfidence: GeneratedVisualDirectionCandidate['confidence'] =
     d.industry.isUnconventionalOrUnknown ||
@@ -175,14 +193,29 @@ export function buildCandidateFromBlueprint(params: {
     ]),
   };
 
-  // 2. Layout strategy
+  // 2. Layout strategy (genuine semantic synthesis for HYBRID_DIRECTION)
   const layoutStrategy = {
-    composition: primary.composition.hierarchyStrategy,
-    gridSystem: primary.composition.gridSystem,
-    alignment: primary.composition.alignmentDiscipline,
+    composition:
+      isHybrid && secondary
+        ? `Synthesized ${primary.name} (${Math.round((1 - blueprint.hybrid!.secondaryWeight) * 100)}%) / ${secondary.name} (${Math.round(blueprint.hybrid!.secondaryWeight * 100)}%) composition: primary views apply "${primary.composition.hierarchyStrategy}" while secondary zones adopt "${secondary.composition.hierarchyStrategy}"`
+        : primary.composition.hierarchyStrategy,
+    gridSystem:
+      isHybrid && secondary
+        ? `Primary shell: ${primary.composition.gridSystem} | Secondary modules (${secondary.name}): ${secondary.composition.gridSystem}`
+        : primary.composition.gridSystem,
+    alignment:
+      isHybrid && secondary
+        ? `${primary.composition.alignmentDiscipline} Secondary ${secondary.name} slots preserve: ${secondary.composition.alignmentDiscipline}`
+        : primary.composition.alignmentDiscipline,
     spatialRelationships: `Density ${dims.informationDensity}/5 paired with whitespace ratio ${dims.whitespaceRatio}/5 and structural rigidity ${dims.structuralRigidity}/5${d.contentVolume.tier !== 'UNKNOWN' ? ` tuned for ${d.contentVolume.tier} content volume` : ''}.`,
-    density: primary.composition.densityGuidance,
-    whitespace: primary.composition.whitespaceStrategy,
+    density:
+      isHybrid && secondary
+        ? `Blended density (${dims.informationDensity}/5): ${primary.composition.densityGuidance} Secondary ${secondary.name} regions shift toward: ${secondary.composition.densityGuidance}`
+        : primary.composition.densityGuidance,
+    whitespace:
+      isHybrid && secondary
+        ? `Balanced negative space (${dims.whitespaceRatio}/5) combining ${primary.name} cadence (${primary.composition.whitespaceStrategy}) with ${secondary.name} framing (${secondary.composition.whitespaceStrategy})`
+        : primary.composition.whitespaceStrategy,
     recommendedPageStructures: dedupeStrings([
       ...primary.composition.layoutPatterns,
       ...(d.interactionComplexity.navigationComplexity === 'MULTI_WORKSPACE'
@@ -222,9 +255,12 @@ export function buildCandidateFromBlueprint(params: {
     ]),
   };
 
-  // 3. Typography strategy
+  // 3. Typography strategy (genuine semantic synthesis for HYBRID_DIRECTION)
   const typographyStrategy = {
-    hierarchyApproach: primary.typography.strategy,
+    hierarchyApproach:
+      isHybrid && secondary
+        ? `Dual-register hierarchy: primary copy and navigation follow ${primary.name} (${primary.typography.strategy}); secondary metadata, indices, or callouts adopt ${secondary.name} (${secondary.typography.strategy}).`
+        : primary.typography.strategy,
     fontCharacteristics: dedupeStrings([
       ...(preserveBrownfield && declaredFonts.length > 0
         ? [
@@ -307,7 +343,10 @@ export function buildCandidateFromBlueprint(params: {
         : `Align semantic accent intent with stated brand traits [${d.brandIdentity.personalityAttributes.join(', ')}] and palette modes [${primary.color.paletteModes.join(', ')}].`,
     contrastFloor: `${primary.color.contrastFloor} (WCAG 2.2 AA SC 1.4.3 >= 4.5:1 normal text, >= 3:1 large text; SC 1.4.11 >= 3:1 non-text UI boundaries).`,
     surfaceHierarchy: `${primary.surfacesAndGeometry.surfaceHierarchy} (color chroma level ${dims.colorChroma}/5).`,
-    accentDiscipline: primary.color.accentDiscipline,
+    accentDiscipline:
+      isHybrid && secondary
+        ? `Unified accent discipline combining ${primary.name} (${primary.color.accentDiscipline}) with restrained ${secondary.name} cueing (${secondary.color.accentDiscipline}) — never stacking competing brand hues.`
+        : primary.color.accentDiscipline,
     themeBehavior:
       preferredTheme === 'UNRESOLVED'
         ? `Theme mode is UNRESOLVED${avoidsDark ? ' (DARK explicitly excluded)' : avoidsLight ? ' (LIGHT explicitly excluded)' : ''}; compatible modes${isHybrid && secondary ? ` across ${primary.name} + ${secondary.name}` : ` for ${primary.name}`}: [${allowedThemeModes.join(', ')}].${harshEnvironment ? ' Support glare-safe / low-light control-room contrast parity.' : ''} Do not hardcode an unrequested mode.`
@@ -356,7 +395,10 @@ export function buildCandidateFromBlueprint(params: {
       `Prefer native semantic HTML controls (<button>, <a>, <input>, <dialog>) over clickable div/span elements (SC 2.1.1 / 4.1.2, EVID-A11Y-005).`,
       `Match ornamentation (${dims.ornamentation}/5) and corner geometry (${dims.cornerGeometry}/5) across interactive primitives.`,
     ]),
-    geometryAndElevation: `${primary.surfacesAndGeometry.componentGeometry} Elevation: ${primary.surfacesAndGeometry.elevationStyle} (${dims.surfaceElevation}/5). Borders: ${primary.surfacesAndGeometry.borderTreatment} Radii: ${primary.surfacesAndGeometry.cornerRadiusStrategy}`,
+    geometryAndElevation:
+      isHybrid && secondary
+        ? `Blended surfaces (elevation ${dims.surfaceElevation}/5, corner ${dims.cornerGeometry}/5): primary controls use ${primary.surfacesAndGeometry.elevationStyle} (${primary.surfacesAndGeometry.cornerRadiusStrategy}); scoped ${secondary.name} surfaces adapt ${secondary.surfacesAndGeometry.borderTreatment}`
+        : `${primary.surfacesAndGeometry.componentGeometry} Elevation: ${primary.surfacesAndGeometry.elevationStyle} (${dims.surfaceElevation}/5). Borders: ${primary.surfacesAndGeometry.borderTreatment} Radii: ${primary.surfacesAndGeometry.cornerRadiusStrategy}`,
     variantPrinciples: dedupeStrings([
       'Distinguish primary, secondary, subtle/ghost, and destructive actions unambiguously without relying on hue alone.',
       ...(isHighStakes
@@ -455,9 +497,12 @@ export function buildCandidateFromBlueprint(params: {
         evidenceIds: [PHASE05_EVIDENCE.MOTION_CURVES],
       }
     : {
-        transitionPhilosophy: isHighStakes
-          ? `Calm, functional ${primary.name} transitions prioritizing rapid state comprehension over decorative choreography.`
-          : primary.interactionAndMotion.motionPhilosophy,
+        transitionPhilosophy:
+          isHybrid && secondary
+            ? `Blended motion (expressiveness ${dims.motionExpressiveness}/5): primary navigation follows ${primary.name} (${primary.interactionAndMotion.motionPhilosophy}); secondary feedback incorporates ${secondary.name} pacing (${secondary.interactionAndMotion.motionPhilosophy}).`
+            : isHighStakes
+              ? `Calm, functional ${primary.name} transitions prioritizing rapid state comprehension over decorative choreography.`
+              : primary.interactionAndMotion.motionPhilosophy,
         feedbackPatterns: dedupeStrings([
           ...primary.interactionAndMotion.feedbackPatterns.slice(0, 2),
           'Keep asymmetric enter (decelerate 150–300ms) / exit (accelerate 100–200ms) motion heuristic (EVID-SYS-006).',
@@ -467,7 +512,10 @@ export function buildCandidateFromBlueprint(params: {
           'Animate compositor-friendly properties (transform, opacity) only; avoid animating layout width/height/top/left.',
           'Defer or disable non-essential transitions on low-power devices and large repeating lists.',
         ],
-        reducedMotionAlternative: `${primary.interactionAndMotion.reducedMotionBehavior} (Note: prefers-reduced-motion aligns with WCAG 2.2 SC 2.3.3 Level AAA heuristic enhancement, distinct from AA baseline.)`,
+        reducedMotionAlternative:
+          isHybrid && secondary
+            ? `${primary.interactionAndMotion.reducedMotionBehavior} Secondary ${secondary.name} states also honor static fallbacks (${secondary.interactionAndMotion.reducedMotionBehavior}) (SC 2.3.3 AAA heuristic).`
+            : `${primary.interactionAndMotion.reducedMotionBehavior} (Note: prefers-reduced-motion aligns with WCAG 2.2 SC 2.3.3 Level AAA heuristic enhancement, distinct from AA baseline.)`,
         whatToDo: [
           'Use motion strictly to clarify spatial continuity, state change, or action confirmation.',
           'Provide instant or opacity-only fallback whenever prefers-reduced-motion: reduce is active.',
@@ -482,15 +530,23 @@ export function buildCandidateFromBlueprint(params: {
         evidenceIds: [PHASE05_EVIDENCE.MOTION_CURVES],
       };
 
-  // 7. Content hierarchy
+  // 7. Content hierarchy (guarantee >= 2 honest entries to satisfy Contract 34 schema invariants)
+  const rawInfoPrioritization = dedupeStrings([
+    ...(primaryOutcome
+      ? [`1. Primary outcome cue: ${primaryOutcome}`]
+      : ['1. Clarify core value/task orientation immediately above the fold.']),
+    ...d.contentVolume.hierarchyNeeds.slice(0, 2),
+    ...d.industry.trustRequirements.slice(0, 1).map((t) => `Trust invariant: ${t}`),
+  ]);
+  const informationPrioritization =
+    rawInfoPrioritization.length >= 2
+      ? rawInfoPrioritization
+      : [
+          ...rawInfoPrioritization,
+          '2. Group supporting evidence and secondary actions progressively below the primary task or value cue (avoid unconfirmed filler sections).',
+        ];
   const contentHierarchy = {
-    informationPrioritization: dedupeStrings([
-      ...(primaryOutcome
-        ? [`1. Primary outcome cue: ${primaryOutcome}`]
-        : ['1. Clarify core value/task orientation immediately above the fold.']),
-      ...d.contentVolume.hierarchyNeeds.slice(0, 2),
-      ...d.industry.trustRequirements.slice(0, 1).map((t) => `Trust invariant: ${t}`),
-    ]),
+    informationPrioritization,
     readingOrder:
       primary.dimensions.contentScannabilityFocus === 'DATA_SCANNING'
         ? 'Summary KPI/anomaly strip -> scoped filter bar -> aligned tabular/detail inspection (preattentive cue priority, EVID-HCI-004).'
