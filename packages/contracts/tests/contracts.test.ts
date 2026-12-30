@@ -38,6 +38,7 @@ import {
   VisualDirectionHybridSchema,
   VisualDirectionProfileSchema,
   DesignContextSchema,
+  VisualDirectionCandidateSetSchema,
   UIForgeError,
   ErrorCode,
   ErrorCategory,
@@ -1490,6 +1491,191 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
           ...validContext.provenanceSummary,
           evidenceIds: ['FAKE-999'],
         },
+      }),
+    ).toThrow();
+  });
+
+  it('34: validates VisualDirectionCandidateSet contract (uiforge.contract.visual-direction-candidates.v1)', () => {
+    const baseStrategy = {
+      whatToDo: ['First concrete action.', 'Second concrete action.'],
+      whyItSuitsProject: 'Aligned with product reading and scanning priorities.',
+      governingConstraints: ['WCAG 2.2 AA contrast >= 4.5:1 text / >= 3:1 non-text.'],
+      factStatus: 'CONTEXTUAL_INFERENCE' as const,
+      epistemicTier: 'EVIDENCE_SUPPORTED_HEURISTIC' as const,
+      evidenceIds: ['EVID-A11Y-001'],
+    };
+
+    const validSet = {
+      $schema: 'https://schemas.uiforge.dev/v1/visual-direction-candidates.json' as const,
+      bundleVersion: '1.0.0' as const,
+      engineVersion: '0.1.0',
+      sourceSpecificationRevision: 1,
+      mode: 'GREENFIELD' as const,
+      engagementMode: 'NEW_PROJECT' as const,
+      productName: 'Editorial Test Site',
+      status: 'LIMITED_VIABLE_CANDIDATES' as const,
+      targetCandidateCount: 3,
+      generatedCount: 1,
+      phaseBoundaryNote:
+        'Unranked candidates only; no winner selection, ranking, or token compilation.',
+      candidates: [
+        {
+          candidateId: 'VDC-01',
+          title: 'Editorial Direction (Editorial)',
+          summary: 'Editorial single-direction candidate for reading clarity.',
+          approach: 'SINGLE_DIRECTION' as const,
+          primaryDirectionId: 'VDIR-EDITORIAL',
+          brownfieldPreservationMode: 'NONE' as const,
+          confidence: 'MEDIUM' as const,
+          dimensions: {
+            informationDensity: 2,
+            whitespaceRatio: 4,
+            typographicContrast: 5,
+            structuralRigidity: 3,
+            colorChroma: 2,
+            surfaceElevation: 1,
+            motionExpressiveness: 2,
+            cornerGeometry: 1,
+            ornamentation: 2,
+            contentScannabilityFocus: 'READING_IMMERSION' as const,
+          },
+          strategies: {
+            designPhilosophy: {
+              ...baseStrategy,
+              creativeIntent: 'Reading-first publication calm.',
+              brandExpression: 'Express restrained editorial authority.',
+              emotionalCharacter: ['Composed', 'Thoughtful'],
+              audienceSuitability: 'Long-form readers evaluating structured articles.',
+              contextualRationale: 'Publication goals reward pacing over boxed chrome.',
+            },
+            layoutStrategy: {
+              ...baseStrategy,
+              composition: 'Asymmetric column grid with bounded prose.',
+              gridSystem: '12-column publication grid',
+              alignment: 'Strict left-edge baseline',
+              spatialRelationships: 'Low density with calm section cadence.',
+              density: 'Low-to-moderate',
+              whitespace: 'Generous vertical separation',
+              recommendedPageStructures: ['65ch reading column', 'Ruled index list'],
+            },
+            typographyStrategy: {
+              ...baseStrategy,
+              hierarchyApproach: 'Display-to-body contrast leads structure.',
+              fontCharacteristics: ['Open counters', 'Clear optical rhythm'],
+              weightStrategy: 'Proportional scale before borders',
+              pairingPrinciples: ['Distinct display face', 'Fatigue-free body face'],
+              readabilityRules: ['45-75ch prose measure', 'Scaled leading'],
+              contentSpecificBehavior: ['Keep caption metadata clearly separated.'],
+              numeralTreatment: 'Oldstyle in prose, tabular in tables',
+            },
+            colorStrategy: {
+              ...baseStrategy,
+              semanticRelationships: ['Neutral text surface pair', 'Non-color-only status'],
+              brandAlignment: 'Semantic slots only without invented hex values.',
+              contrastFloor: 'WCAG 2.2 AA >= 4.5:1 normal text',
+              surfaceHierarchy: 'Flat hairline-ruled planes',
+              accentDiscipline: 'Restrained single accent',
+              themeBehavior: 'Honor dual or light reading themes.',
+              allowedThemeModes: ['LIGHT' as const, 'DUAL' as const],
+            },
+            componentStrategy: {
+              ...baseStrategy,
+              selectionPrinciples: ['Native semantic controls', 'Minimal chrome'],
+              geometryAndElevation: 'Hairline ruled flat surfaces.',
+              variantPrinciples: ['Primary action emphasis', 'Quiet secondary'],
+              requiredStates: ['default', 'focus-visible'],
+              reuseStrategy: ['Composable shared primitives'],
+              interactionPatterns: ['Inline disclosure', 'Subtle link underlines'],
+            },
+            motionStrategy: {
+              ...baseStrategy,
+              transitionPhilosophy: 'Restrained continuity transitions.',
+              feedbackPatterns: ['Opacity confirm', 'Subtle panel reveal'],
+              motionRestraint: 'No parallax or scroll hijacking.',
+              performanceConstraints: ['Transform and opacity only'],
+              reducedMotionAlternative: 'Clamp to instant/opacity under reduced motion.',
+            },
+            contentHierarchy: {
+              ...baseStrategy,
+              informationPrioritization: ['Headline orientation', 'Primary prose'],
+              readingOrder: 'Title -> prose -> caption -> cross-link.',
+              progressiveDisclosure: ['Collapse marginalia into disclosure on mobile.'],
+              primaryActionEmphasis: 'One unmistakable primary action per section.',
+              taskOrientedEmphasis: ['Keep navigation concise.'],
+            },
+            responsiveBehavior: {
+              ...baseStrategy,
+              reflowStrategy: ['Single-column prose', 'Container queries'],
+              navigationAdaptation: 'Collapse sticky index to top disclosure on narrow screens.',
+              layoutTransformations: ['Zero horizontal overflow at 320px', 'Stack splits cleanly'],
+              densityAdjustments: ['Relax mobile tap spacing'],
+              touchAndKeyboardUsability: ['24x24 CSS px minimum SC 2.5.8', 'Visible focus'],
+            },
+            risksAndTradeOffs: {
+              ...baseStrategy,
+              usabilityRisks: ['Avoid excessive whitespace pushing actions too far down.'],
+              implementationComplexity: 'LOW' as const,
+              implementationNotes: 'Straightforward single-direction implementation.',
+              accessibilityConsiderations: ['Maintain 4.5:1 contrast', 'Verify keyboard focus'],
+              brandConflicts: [],
+              uncertainties: ['Brand hue unconfirmed.'],
+              mitigations: ['Lock contrast before styling', 'Confirm brand voice'],
+            },
+          },
+          antiGenericGuardrails: [
+            'Avoid three identical teaser cards under a centered cover hero.',
+            'Allow uniform grids strictly when browsing uniform catalog indexes.',
+          ],
+          traceability: {
+            userRequirementRefs: ['REQ-01'],
+            designContextDimensions: ['industry', 'contentVolume'],
+            phase05EvidenceIds: ['EVID-A11Y-001'],
+            phase05AntiPatternIds: ['ANTI-LAY-001'],
+            phase05PositivePatternIds: ['PATT-EDT-001'],
+            phase08DirectionIds: ['VDIR-EDITORIAL'],
+            preservedExclusions: [],
+            unresolvedDependencies: [],
+          },
+        },
+      ],
+      pairwiseDifferentiation: [],
+      excludedOrDeferredDirections: [],
+      preservedConstraints: {
+        requiredConstraints: ['WCAG 2.2 AA'],
+        explicitExclusions: [],
+        unresolvedItems: [],
+        deferredDecisions: [],
+        rejectedDecisions: [],
+      },
+      insufficientInformation: [],
+      conflictingConstraints: [],
+      limitations: ['Unranked conceptual candidates only.'],
+      provenanceSummary: {
+        verifiedEvidenceIds: ['EVID-A11Y-001'],
+        verifiedAntiPatternIds: ['ANTI-LAY-001'],
+        verifiedPositivePatternIds: ['PATT-EDT-001'],
+        referencedDirectionIds: ['VDIR-EDITORIAL'],
+      },
+    };
+
+    const parsed = VisualDirectionCandidateSetSchema.parse(validSet);
+    expect(parsed.generatedCount).toBe(1);
+    expect(parsed.candidates[0]?.candidateId).toBe('VDC-01');
+
+    // Negative: reject unknown property (.strict()), bad candidateId, and out-of-range hybrid weight
+    expect(() =>
+      VisualDirectionCandidateSetSchema.parse({ ...validSet, winner: 'VDC-01' }),
+    ).toThrow();
+    expect(() =>
+      VisualDirectionCandidateSetSchema.parse({
+        ...validSet,
+        candidates: [{ ...validSet.candidates[0]!, candidateId: 'BAD' }],
+      }),
+    ).toThrow();
+    expect(() =>
+      VisualDirectionCandidateSetSchema.parse({
+        ...validSet,
+        candidates: [{ ...validSet.candidates[0]!, secondaryWeight: 0.9 }],
       }),
     ).toThrow();
   });
