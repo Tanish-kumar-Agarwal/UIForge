@@ -62,6 +62,9 @@ export function decomposeRequirements(
   const traceabilityChains: TraceabilityChain[] = [];
 
   const inScopePages = requirements.pages.items.filter((p) => p.classification !== 'OUT_OF_SCOPE');
+  const activeFunctionalReqs = requirements.functionalRequirements.filter(
+    (r) => r.priority !== 'PROHIBITED' && r.priority !== 'OPTIONAL',
+  );
   const audienceRoles =
     requirements.targetAudience.primaryUsers.length > 0
       ? requirements.targetAudience.primaryUsers.map((u) => u.value)
@@ -224,7 +227,7 @@ export function decomposeRequirements(
     }
   }
 
-  for (const req of requirements.functionalRequirements) {
+  for (const req of activeFunctionalReqs) {
     const linkedSections = sections.filter((s) =>
       matchesRequirementToSection(req.id, req.title, s.name),
     );
@@ -257,7 +260,7 @@ export function decomposeRequirements(
   // ------------------------------------------------------------------
   // 4. INTERACTION REQUIREMENTS (DINT-*)
   // ------------------------------------------------------------------
-  for (const req of requirements.functionalRequirements) {
+  for (const req of activeFunctionalReqs) {
     const linkedComponents = components
       .filter((c) => c.parentRequirementIds.includes(req.id))
       .map((c) => c.id);
@@ -270,7 +273,7 @@ export function decomposeRequirements(
       navigationTarget: req.id === 'REQ-CART' ? cartPageRoute : undefined,
       feedback: `Provides immediate, accessible visual and status confirmation for '${req.title}'.`,
       validationRules:
-        req.id === 'REQ-FORM' || req.id === 'REQ-AUTH' || req.id === 'REQ-SEARCH'
+        req.id === 'REQ-FORMS' || req.id === 'REQ-AUTH' || req.id === 'REQ-SEARCH'
           ? ['Validate required/format constraints before submission with inline error messaging.']
           : ['Guard against duplicate rapid triggers and invalid input values.'],
       states: {
@@ -345,9 +348,9 @@ export function decomposeRequirements(
     (r) => r.id === 'REQ-SEARCH' || r.id === 'REQ-FILTER' || r.id === 'REQ-SORT',
   );
   const hasContactOrForm =
-    requirements.functionalRequirements.some((r) => r.id === 'REQ-FORM') ||
+    activeFunctionalReqs.some((r) => r.id === 'REQ-FORMS') ||
     pages.some((p) => /contact/i.test(p.name));
-  const hasAuth = requirements.functionalRequirements.some((r) => r.id === 'REQ-AUTH');
+  const hasAuth = activeFunctionalReqs.some((r) => r.id === 'REQ-AUTH');
 
   addDataIf(hasCatalog, {
     entity: 'CatalogItem',
@@ -425,8 +428,8 @@ export function decomposeRequirements(
     validationRules: ['Validate required fields and email format; sanitize untrusted text.'],
     unresolvedIntegrationNote:
       'Submission destination (email relay, backend API, or external service) is not specified; do not invent backend endpoints.',
-    parentRequirementIds: requirements.functionalRequirements
-      .filter((r) => r.id === 'REQ-FORM')
+    parentRequirementIds: activeFunctionalReqs
+      .filter((r) => r.id === 'REQ-FORMS')
       .map((r) => r.id)
       .concat(pages.filter((p) => /contact/i.test(p.name)).flatMap((p) => p.parentRequirementIds)),
     priority: 'PREFERRED',
@@ -579,7 +582,7 @@ export function decomposeRequirements(
   // ------------------------------------------------------------------
   // 8. TESTING REQUIREMENTS (DTST-*)
   // ------------------------------------------------------------------
-  for (const req of requirements.functionalRequirements) {
+  for (const req of activeFunctionalReqs) {
     tests.push({
       id: `DTST-${String(tests.length + 1).padStart(2, '0')}`,
       targetIds: [
@@ -689,10 +692,7 @@ export function decomposeRequirements(
   // COMPLETE TRACEABILITY CHAINS (Requirement -> Decision -> Page -> Section -> Component -> Behavior -> Test)
   // ------------------------------------------------------------------
   const rootReqIds = Array.from(
-    new Set([
-      ...requirements.functionalRequirements.map((r) => r.id),
-      ...inScopePages.map((p) => p.id),
-    ]),
+    new Set([...activeFunctionalReqs.map((r) => r.id), ...inScopePages.map((p) => p.id)]),
   );
 
   for (const reqId of rootReqIds) {
@@ -940,7 +940,7 @@ function deriveComponentNameForRequirement(reqId: string, title: string): string
   if (reqId === 'REQ-FILTER') return 'FilterControls';
   if (reqId === 'REQ-SORT') return 'SortControl';
   if (reqId === 'REQ-CART') return 'CartDrawer';
-  if (reqId === 'REQ-FORM') return 'ValidatedForm';
+  if (reqId === 'REQ-FORMS') return 'ValidatedForm';
   if (reqId === 'REQ-AUTH') return 'AuthGate';
   if (reqId === 'REQ-RBAC') return 'PermissionGuard';
   const cleaned = title
