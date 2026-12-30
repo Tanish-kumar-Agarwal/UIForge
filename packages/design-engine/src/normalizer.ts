@@ -338,7 +338,7 @@ function stringifyStructuredInput(structured: StructuredRequirementInput): strin
     parts.push(`Visual preferences: ${structured.visualPreferences.join('; ')}`);
   }
   if (structured.dislikedStyles?.length) {
-    parts.push(`Avoid styles: ${structured.dislikedStyles.join('; ')}`);
+    parts.push(`Avoid styles: ${structured.dislikedStyles.join(', ')}`);
   }
   if (structured.constraints?.length) {
     parts.push(`Constraints: ${structured.constraints.join('; ')}`);
