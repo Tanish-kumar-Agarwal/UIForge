@@ -3,6 +3,7 @@ import type {
   ComponentCategoryId,
   ComponentVisualStyleTag,
   DiscoveryResponsiveRequirement,
+  ParsedNaturalLanguageQuery,
   VisualDirectionId,
 } from '@uiforge/contracts';
 
@@ -292,3 +293,376 @@ const STOPWORDS = new Set([
   'show',
   'me',
 ]);
+
+/**
+ * Bounded, deterministic natural-language parser supporting positive intents, explicit polarity
+ * exclusions, and negated prohibitions (e.g. "not excluding animation").
+ * Structured query fields always take precedence over parsed NL hints.
+ */
+export function parseNaturalLanguageQuery(rawQuery: string): ParsedNaturalLanguageQuery {
+  const normalizedQuery = normalizeDiscoveryText(rawQuery);
+  const detectedCategories = new Set<ComponentCategoryId>();
+  const detectedVisualDirections = new Set<VisualDirectionId>();
+  const detectedVisualStyles = new Set<ComponentVisualStyleTag>();
+  const detectedFrameworks = new Set<string>();
+  const detectedStylingSystems = new Set<string>();
+  const detectedA11yCapabilities = new Set<ComponentA11yCapabilityTag>();
+  const detectedResponsive = new Set<DiscoveryResponsiveRequirement>();
+  const detectedExclusions = new Set<string>();
+  const negatedProhibitions = new Set<string>();
+  const ambiguities: string[] = [];
+
+  // Polarity checks: distinguish negated prohibitions ("do not exclude / not excluding X")
+  // from explicit exclusions ("no X", "do not use X", "X is/are prohibited/forbidden").
+  const exclusionPatterns: ReadonlyArray<readonly [RegExp, RegExp | null, string]> = [
+    [
+      /\b(?:no|without|exclude|avoid|do\s+not\s+use|does\s+not\s+use|don't\s+use)\s+carousels?\b|\bcarousels?\s+(?:is|are)\s+(?:prohibited|forbidden|banned|disallowed|not\s+allowed)\b/i,
+      /\b(?:not|never|dont|don't|do\s+not|does\s+not)\s+(?:exclude|excluding|ban|banning|avoid|avoiding|prohibit|prohibiting|disable|disabling)\s+carousels?\b|\bcarousels?\s+(?:is|are)\s+(?:optional|allowed|permitted)\b/i,
+      'no-carousels',
+    ],
+    [
+      /\b(?:no|without|zero|do\s+not\s+(?:require|use|add|need)|does\s+not\s+(?:require|use|add|need)|don't\s+(?:require|use|add|need))\s+(?:additional\s+|extra\s+|new\s+)?(?:dependencies|deps|libraries|packages)\b|\bwithout\s+introducing\s+a?\s*new\s+\w+\s+dependency\b/i,
+      /\b(?:allow|permit|allowed|not\s+excluding|do\s+not\s+exclude)\s+(?:additional\s+|extra\s+|existing\s+|new\s+)?(?:dependencies|libraries|packages)\b|\bexisting\s+dependencies\s+are\s+allowed\b/i,
+      'zero-dependencies',
+    ],
+    [
+      /\b(?:no|without|zero|low[- ]|do\s+not\s+require|does\s+not\s+require|without\s+relying\s+on)\s*(?:automatic\s+)?(?:animations?|transitions?)\b|\bno animation requirement\b|\blow[- ]motion\b|\b(?:animations?|transitions?)\s+(?:is|are)\s+(?:prohibited|forbidden|banned|disallowed|not\s+allowed)\b/i,
+      /\b(?:not|never|do\s+not|don't|does\s+not)\s+(?:exclude|excluding|ban|banning|prohibit|prohibiting|avoid|avoiding|disable|disabling)\s+animations?\b|\banimations?\s+(?:is|are)\s+(?:not\s+required|optional|allowed|permitted)\b/i,
+      'no-animation-required',
+    ],
+    [
+      /\b(?:no|without|avoid|exclude)\s+dark[- ]only\b|\bdark[- ]only\s+(?:components?\s+)?(?:is|are)\s+(?:prohibited|forbidden|banned)\b/i,
+      /\b(?:not|never|do\s+not)\s+(?:exclude|excluding|avoid|avoiding)\s+dark[- ]only\b|\bdark\s+mode\s+(?:is|are)\s+(?:optional|allowed)\b/i,
+      'no-dark-only',
+    ],
+    [
+      /\b(?:no|without|exclude|avoid)\s+unverified(?:\s+source[s]?)?\b/i,
+      null,
+      'no-unverified-sources',
+    ],
+    [
+      /\b(?:no|without|exclude|avoid)\s+(?:externally[- ]hosted|external)\s+assets?\b/i,
+      null,
+      'no-external-assets',
+    ],
+  ];
+
+  // Strip negated-prohibition clauses and "keyboard navigation" before category/exclusion rules
+  // so "not excluding / do not exclude X" NEVER bans X and "keyboard navigation" NEVER selects nav category.
+  let sanitizedForCategories = rawQuery.replace(
+    /\bkeyboard\s+navigation\b/gi,
+    ' keyboard-operable ',
+  );
+  for (const [posRe, negRe, flag] of exclusionPatterns) {
+    if (negRe && negRe.test(rawQuery)) {
+      negatedProhibitions.add(flag);
+      sanitizedForCategories = sanitizedForCategories.replace(negRe, ' ');
+      continue;
+    }
+    if (posRe.test(sanitizedForCategories)) {
+      detectedExclusions.add(flag);
+      sanitizedForCategories = sanitizedForCategories.replace(posRe, ' ');
+    }
+  }
+
+  // Handle framework polarity explicitly: "without React", "neither React nor Vue", "do not exclude React", "React is optional"
+  const fwNames = ['react', 'vue', 'svelte', 'angular', 'nextjs', 'next.js', 'vanilla-js'];
+  for (const fwRaw of fwNames) {
+    const fwCanon = fwRaw === 'next.js' ? 'nextjs' : fwRaw;
+    const esc = fwRaw.replace('.', '\\.');
+    const negProhRe = new RegExp(
+      `\\b(?:do\\s+not|don't|not)\\s+(?:exclude|excluding|ban|banning|prohibit)\\s+${esc}\\b`,
+      'i',
+    );
+    const optFwRe = new RegExp(`\\b${esc}\\s+is\\s+optional\\b`, 'i');
+    const exclFwRe = new RegExp(
+      `\\b(?:without|no|exclude|avoid)\\s+${esc}(?:\\s+(?:dependencies|deps|code|hooks))?\\b|\\b${esc}\\s+(?:is|are)\\s+(?:prohibited|forbidden|banned)\\b`,
+      'i',
+    );
+    const neitherRe = new RegExp(`\\bneither\\s+[^.]*\\b${esc}\\b`, 'i');
+    if (negProhRe.test(sanitizedForCategories)) {
+      negatedProhibitions.add(`exclude-fw:${fwCanon}`);
+      sanitizedForCategories = sanitizedForCategories.replace(negProhRe, ' ');
+    } else if (optFwRe.test(sanitizedForCategories)) {
+      ambiguities.push(
+        `Framework '${fwCanon}' marked optional; keeping discovery framework-agnostic.`,
+      );
+      sanitizedForCategories = sanitizedForCategories.replace(optFwRe, ' ');
+    } else if (neitherRe.test(sanitizedForCategories) || exclFwRe.test(sanitizedForCategories)) {
+      detectedExclusions.add(`exclude-fw:${fwCanon}`);
+      sanitizedForCategories = sanitizedForCategories.replace(exclFwRe, ' ');
+    }
+  }
+  sanitizedForCategories = sanitizedForCategories.replace(/\bneither\b[^.]*\bnor\b\s+\w+/gi, ' ');
+
+  for (const [re, cat] of NL_CATEGORY_RULES) {
+    if (re.test(sanitizedForCategories)) detectedCategories.add(cat);
+  }
+  for (const [re, dir] of NL_DIRECTION_RULES) {
+    if (re.test(rawQuery)) detectedVisualDirections.add(dir);
+  }
+  for (const [re, style] of NL_STYLE_RULES) {
+    if (re.test(rawQuery)) detectedVisualStyles.add(style);
+  }
+  for (const [re, fw] of NL_FRAMEWORK_RULES) {
+    if (re.test(sanitizedForCategories) && !detectedExclusions.has(`exclude-fw:${fw}`)) {
+      detectedFrameworks.add(fw);
+    }
+  }
+  for (const [re, styling] of NL_STYLING_RULES) {
+    if (re.test(rawQuery)) detectedStylingSystems.add(styling);
+  }
+  for (const [re, a11y] of NL_A11Y_RULES) {
+    if (re.test(rawQuery)) detectedA11yCapabilities.add(a11y);
+  }
+  // Bounded paraphrase cues for realistic natural-language intents
+  if (/\b(?:keyboard[- ]operable|keyboard\s+navigation)\b/i.test(rawQuery)) {
+    detectedA11yCapabilities.add('keyboard-operable');
+  }
+  if (
+    /\b(?:without\s+(?:communicating\s+status\s+)?through\s+color|color\s+alone)\b/i.test(rawQuery)
+  ) {
+    detectedA11yCapabilities.add('non-color-status');
+  }
+  if (/\b(?:without\s+requiring\s+dragging|rearrangement)\b/i.test(rawQuery)) {
+    detectedA11yCapabilities.add('drag-drop-alternative');
+    detectedCategories.add('interactive');
+  }
+  for (const [re, resp] of NL_RESPONSIVE_RULES) {
+    if (re.test(rawQuery)) detectedResponsive.add(resp);
+  }
+  if (/\b(?:wearing\s+gloves|gloved)\b/i.test(rawQuery)) {
+    detectedResponsive.add('touch-friendly');
+    detectedA11yCapabilities.add('touch-friendly-target');
+  }
+  if (/\blocalized\s+scrolling\b/i.test(rawQuery)) {
+    detectedResponsive.add('localized-scroll-2d');
+  }
+  if (/\bfinancial\s+dataset\b/i.test(rawQuery)) detectedCategories.add('tables');
+  if (/\bcharting\b/i.test(rawQuery)) detectedCategories.add('charts');
+  if (/\b(?:forgetting\s+(?:their\s+)?password|restore\s+access)\b/i.test(rawQuery)) {
+    detectedCategories.add('authentication');
+  }
+  if (/\bpermanently\s+deleting\b/i.test(rawQuery)) detectedCategories.add('modals');
+  if (/\b(?:asynchronous\s+progress|async\s+progress)\b/i.test(rawQuery)) {
+    detectedCategories.add('data-display');
+  }
+  if (/\bcustomer\s+feedback\b/i.test(rawQuery)) detectedCategories.add('testimonials');
+  if (/\bproduct\s+availability\b/i.test(rawQuery)) detectedCategories.add('ecommerce');
+  if (/\blive\s+equipment\s+alarms?\b/i.test(rawQuery)) {
+    detectedCategories.add('dashboards');
+    detectedA11yCapabilities.add('live-region');
+  }
+
+  // Flag known ambiguities honestly
+  if (/\bbrownfield\b/i.test(rawQuery)) {
+    ambiguities.push(
+      'Brownfield project constraints referenced; verify projectContext fields (framework, installedDependencies, existingComponentNames) are supplied explicitly.',
+    );
+  }
+  if (/\b(?:modern|nice|clean|cool|professional|best|top)\b/i.test(rawQuery)) {
+    ambiguities.push(
+      'Subjective aesthetic adjective detected; specify visualDirectionIds or visualStyles for deterministic direction matching.',
+    );
+  }
+  if (
+    /\b(?:accessible|a11y)\b/i.test(rawQuery) &&
+    !/\b(?:keyboard|focus|screen[- ]reader|non[- ]color|reduced[- ]motion|touch)\b/i.test(rawQuery)
+  ) {
+    ambiguities.push(
+      'General accessibility requested; note static metadata cannot prove runtime WCAG conformance (set strictAccessibilityVerification only when verified implementations exist).',
+    );
+  }
+
+  // Detect meaningful functional terms & unparsed remainder tokens (do NOT duplicate phrases already handled by a11y rules!)
+  const functionalPhraseHits: string[] = [];
+  for (const phrase of [
+    'account recovery',
+    'password recovery',
+    'destructive action',
+    'destructive confirmation',
+    'confirmation modal',
+    'product filters',
+    'product cards',
+    'financial tables',
+    'subscription plans',
+    'time series',
+    'documentation navigation',
+    'empty state',
+    'loading state',
+    'error state',
+    'multi step',
+    'multiple steps',
+  ]) {
+    if (matchesDiscoveryPhrase(normalizedQuery, phrase)) {
+      functionalPhraseHits.push(phrase);
+    }
+  }
+
+  const recognizedWords = new Set<string>([
+    ...STOPWORDS,
+    ...functionalPhraseHits.flatMap((p) => p.split(' ')),
+    ...NL_CATEGORY_RULES.flatMap(([, c]) => normalizeDiscoveryText(c).split(' ')),
+    ...NL_DIRECTION_RULES.flatMap(([, d]) =>
+      normalizeDiscoveryText(d.replace(/^VDIR-/, '')).split(' '),
+    ),
+    ...NL_STYLE_RULES.flatMap(([, s]) => normalizeDiscoveryText(s).split(' ')),
+    ...NL_FRAMEWORK_RULES.flatMap(([, f]) => normalizeDiscoveryText(f).split(' ')),
+    ...NL_STYLING_RULES.flatMap(([, s]) => normalizeDiscoveryText(s).split(' ')),
+    ...NL_A11Y_RULES.flatMap(([, a]) => normalizeDiscoveryText(a).split(' ')),
+    ...NL_RESPONSIVE_RULES.flatMap(([, r]) => normalizeDiscoveryText(r).split(' ')),
+    'editorial',
+    'minimalist',
+    'minimal',
+    'compact',
+    'dense',
+    'financial',
+    'luxury',
+    'technical',
+    'industrial',
+    'consumer',
+    'playful',
+    'swiss',
+    'brutalist',
+    'corporate',
+    'experimental',
+    'vanilla',
+    'javascript',
+    'css',
+    'tailwind',
+    'modules',
+    'animation',
+    'animations',
+    'motion',
+    'low',
+    'carousels',
+    'carousel',
+    'dependencies',
+    'dependency',
+    'libraries',
+    'library',
+    'packages',
+    'zero',
+    'dark',
+    'only',
+    'unverified',
+    'sources',
+    'external',
+    'assets',
+    'narrow',
+    'screen',
+    'mobile',
+    'desktop',
+    'touch',
+    'interaction',
+    'keyboard',
+    'focus',
+    'restoration',
+    'non',
+    'color',
+    'communication',
+    'text',
+    'alternative',
+    'alternatives',
+    'visual',
+    'styling',
+    'restrained',
+    'navigation',
+    'documentation',
+    'docs',
+    'hero',
+    'form',
+    'forms',
+    'table',
+    'tables',
+    'chart',
+    'charts',
+    'visualization',
+    'card',
+    'cards',
+    'pricing',
+    'subscription',
+    'plans',
+    'modal',
+    'modals',
+    'dialog',
+    'confirmation',
+    'confirm',
+    'destructive',
+    'action',
+    'recovery',
+    'account',
+    'password',
+    'product',
+    'filters',
+    'filter',
+    'ecommerce',
+    'checkout',
+    'cart',
+    'console',
+    'dashboard',
+    'dashboards',
+    'brownfield',
+    'excluding',
+    'banning',
+    'avoiding',
+    'prohibiting',
+    'prohibited',
+    'forbidden',
+    'banned',
+    'disallowed',
+    'allowed',
+    'optional',
+    'mandatory',
+    'disable',
+    'exclude',
+    'use',
+    'is',
+    'are',
+    'it',
+    'make',
+    'modern',
+    'clean',
+    'professional',
+    'nice',
+    'cool',
+    'best',
+    'top',
+    'multiple',
+    'steps',
+    'step',
+    'multi',
+    'non',
+    'alternatives',
+    'neither',
+    'nor',
+    'preferred',
+    'but',
+    'mode',
+    'automatic',
+    'transitions',
+    'introducing',
+  ]);
+  const unparsedTerms = tokenizeNormalized(rawQuery).filter(
+    (tok) => tok.length > 1 && !recognizedWords.has(tok),
+  );
+
+  return {
+    rawQuery,
+    normalizedQuery,
+    detectedCategories: [...detectedCategories].sort(),
+    detectedFunctionalTerms: [...new Set(functionalPhraseHits)].sort(),
+    detectedVisualDirections: [...detectedVisualDirections].sort(),
+    detectedVisualStyles: [...detectedVisualStyles].sort(),
+    detectedFrameworks: [...detectedFrameworks].sort(),
+    detectedStylingSystems: [...detectedStylingSystems].sort(),
+    detectedA11yCapabilities: [...detectedA11yCapabilities].sort(),
+    detectedResponsive: [...detectedResponsive].sort(),
+    detectedExclusions: [...detectedExclusions].sort(),
+    negatedProhibitions: [...negatedProhibitions].sort(),
+    ambiguities,
+    unparsedTerms: [...new Set(unparsedTerms)].sort(),
+    limitations:
+      'Bounded deterministic rule-based parser (offline, zero LLM). Does not guarantee universal natural-language understanding; structured DiscoveryQuery fields remain authoritative.',
+  };
+}
