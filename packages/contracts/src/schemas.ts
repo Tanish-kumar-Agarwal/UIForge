@@ -6070,6 +6070,141 @@ export const ComponentLicenseInfoSchema = z
   .strict();
 export type ComponentLicenseInfo = z.infer<typeof ComponentLicenseInfoSchema>;
 
+// ============================================================================
+// 46. INTELLIGENT COMPONENT METADATA & DISCOVERY SCHEMAS (Part A — Metadata)
+//     (uiforge.contract.component-intelligence.v1)
+// ============================================================================
+
+export const ComponentIdentityNamespaceSchema = z.enum([
+  'canonical',
+  'external',
+  'project-discovered',
+]);
+export type ComponentIdentityNamespace = z.infer<typeof ComponentIdentityNamespaceSchema>;
+
+export const ComponentIdentityMetadataSchema = z
+  .object({
+    namespace: ComponentIdentityNamespaceSchema,
+    stable: z.literal(true),
+    categoryPrefix: z.enum([
+      'NAV',
+      'HERO',
+      'FORM',
+      'TBL',
+      'CHRT',
+      'CARD',
+      'PRIC',
+      'TEST',
+      'DASH',
+      'AUTH',
+      'ECOM',
+      'FOOT',
+      'MODL',
+      'OVRL',
+      'DATA',
+      'INT',
+    ]),
+    idPolicy: z.string().min(10).max(240),
+  })
+  .strict();
+export type ComponentIdentityMetadata = z.infer<typeof ComponentIdentityMetadataSchema>;
+
+export const ComponentNamingMetadataSchema = z
+  .object({
+    machineName: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+    functionalSynonyms: z.array(z.string().min(1).max(80)).min(1),
+    deprecatedNames: z.array(z.string().min(1).max(80)),
+  })
+  .strict();
+export type ComponentNamingMetadata = z.infer<typeof ComponentNamingMetadataSchema>;
+
+export const ComponentSourceClassificationSchema = z.enum([
+  'ORIGINAL_DESIGN_PATTERN',
+  'VERIFIED_PROJECT_COMPONENT',
+  'APPROVED_EXTERNAL_REFERENCE',
+  'REFERENCE_ONLY_PATTERN',
+  'REQUIRES_SOURCE_VERIFICATION',
+]);
+export type ComponentSourceClassification = z.infer<typeof ComponentSourceClassificationSchema>;
+
+export const ComponentSourceRecordSchema = z
+  .object({
+    classification: ComponentSourceClassificationSchema,
+    consumptionMode: z.enum([
+      'DESCRIPTOR_ONLY',
+      'SOURCE_COPY',
+      'DEPENDENCY',
+      'REFERENCE_ONLY',
+      'LOCAL_SOURCE',
+      'BLOCKED',
+    ]),
+    sourceReferences: z.array(z.string().min(1).max(240)).min(1),
+    verificationStatus: ComponentVerificationStatusSchema,
+    restrictions: z.array(z.string().min(1).max(300)),
+    executableCodeShipped: z.boolean(),
+  })
+  .strict();
+export type ComponentSourceRecord = z.infer<typeof ComponentSourceRecordSchema>;
+
+export const ComponentSourceVersionStatusSchema = z.enum([
+  'CATALOGUE_REVISION',
+  'VERIFIED_PINNED',
+  'VERIFIED_COMMIT',
+  'PROJECT_DECLARED',
+  'UNVERIFIED_LATEST',
+  'UNKNOWN',
+]);
+export type ComponentSourceVersionStatus = z.infer<typeof ComponentSourceVersionStatusSchema>;
+
+export const ComponentExternalSourceVersionSchema = z
+  .object({
+    candidateId: z.string().regex(/^OS-[A-Z0-9]+-\d{2}$/),
+    versionStatus: z.enum(['VERIFIED_PINNED', 'VERIFIED_COMMIT', 'UNVERIFIED_LATEST', 'UNKNOWN']),
+    recordedVersion: z.string().min(1).max(80).optional(),
+    note: z.string().min(1).max(240),
+  })
+  .strict();
+export type ComponentExternalSourceVersion = z.infer<typeof ComponentExternalSourceVersionSchema>;
+
+export const ComponentSourceVersionSchema = z
+  .object({
+    registrySchemaVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+    packageVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+    catalogueRevision: z.string().regex(/^\d+\.\d+\.\d+$/),
+    componentSourceVersion: z.string().min(1).max(80).optional(),
+    versionStatus: ComponentSourceVersionStatusSchema,
+    externalSourceVersions: z.array(ComponentExternalSourceVersionSchema),
+    notes: z.string().min(1).max(320),
+  })
+  .strict();
+export type ComponentSourceVersion = z.infer<typeof ComponentSourceVersionSchema>;
+
+export const ComponentLicensingClassificationSchema = z.enum([
+  'OWNED_ORIGINAL',
+  'PERMISSIVE_SOURCE',
+  'REFERENCE_ONLY',
+  'RESTRICTED_OPTIONAL',
+  'QUARANTINED',
+  'UNKNOWN',
+]);
+export type ComponentLicensingClassification = z.infer<
+  typeof ComponentLicensingClassificationSchema
+>;
+
+export const ComponentLicensingMetadataSchema = z
+  .object({
+    classification: ComponentLicensingClassificationSchema,
+    spdxId: z.string().min(1).max(80).optional(),
+    verificationStatus: z.enum(['VERIFIED', 'SNAPSHOT_VERIFIED', 'UNVERIFIED', 'BLOCKED']),
+    consumptionPermissions: z.array(z.string().min(1).max(200)).min(1),
+    attributionRequired: z.boolean(),
+    redistributionRestrictions: z.array(z.string().min(1).max(240)),
+    phase025Restrictions: z.array(z.string().min(1).max(300)),
+    scorecardPrecedence: z.literal('PHASE_02_5_FINAL'),
+  })
+  .strict();
+export type ComponentLicensingMetadata = z.infer<typeof ComponentLicensingMetadataSchema>;
+
 export const ComponentDescriptorSchema = z
   .object({
     $schema: z
