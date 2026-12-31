@@ -179,3 +179,16 @@ export function computeContrastRatio(foreground: string, background: string): nu
   const darker = Math.min(l1, l2);
   return Number(((lighter + 0.05) / (darker + 0.05)).toFixed(2));
 }
+
+/**
+ * Unrounded contrast ratio for strict threshold comparisons (never rounds 4.499 up to 4.50).
+ */
+export function computeExactContrastRatioLegacy(
+  foreground: string,
+  background: string,
+): number | null {
+  const l1 = relativeLuminance(foreground);
+  const l2 = relativeLuminance(background);
+  if (l1 === null || l2 === null) return null;
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}

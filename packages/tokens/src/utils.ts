@@ -279,6 +279,56 @@ export function isValidColorLiteral(raw: string): boolean {
     return true;
   }
 
+  const oklabMatch = /^oklab\(([^()]+)\)$/i.exec(trimmed);
+  if (oklabMatch) {
+    const parts = oklabMatch[1]!
+      .trim()
+      .replace(/\s*\/\s*/, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+    if (parts.length !== 3 && parts.length !== 4) return false;
+    const lRaw = parts[0]!;
+    const l = lRaw.endsWith('%')
+      ? Number.parseFloat(lRaw.slice(0, -1)) / 100
+      : Number.parseFloat(lRaw);
+    const a = Number.parseFloat(parts[1]!);
+    const b = Number.parseFloat(parts[2]!);
+    if (!Number.isFinite(l) || l < 0 || l > 1) return false;
+    if (!Number.isFinite(a) || Math.abs(a) > 0.6 || !Number.isFinite(b) || Math.abs(b) > 0.6) {
+      return false;
+    }
+    if (parts.length === 4) {
+      const al = parts[3]!;
+      const av = al.endsWith('%')
+        ? Number.parseFloat(al.slice(0, -1)) / 100
+        : Number.parseFloat(al);
+      if (!Number.isFinite(av) || av < 0 || av > 1) return false;
+    }
+    return true;
+  }
+
+  const p3Match = /^color\(\s*display-p3\s+([^()]+)\)$/i.exec(trimmed);
+  if (p3Match) {
+    const parts = p3Match[1]!
+      .trim()
+      .replace(/\s*\/\s*/, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+    if (parts.length !== 3 && parts.length !== 4) return false;
+    for (let i = 0; i < 3; i++) {
+      const v = Number.parseFloat(parts[i]!);
+      if (!Number.isFinite(v) || v < 0 || v > 1) return false;
+    }
+    if (parts.length === 4) {
+      const al = parts[3]!;
+      const av = al.endsWith('%')
+        ? Number.parseFloat(al.slice(0, -1)) / 100
+        : Number.parseFloat(al);
+      if (!Number.isFinite(av) || av < 0 || av > 1) return false;
+    }
+    return true;
+  }
+
   return false;
 }
 

@@ -6,6 +6,13 @@ import {
   type TokenValidationIssue,
   type TokenValue,
 } from '@uiforge/contracts';
+import {
+  gamutMapOklchToSrgb,
+  linearToSrgb,
+  normalizeHue,
+  parseColorStrict,
+  round4 as colorRound4,
+} from './color/science.js';
 import type {
   DtcgExportResult,
   DtcgValidationMode,
@@ -222,29 +229,52 @@ export function toDtcgColorObject(raw: string): Record<string, unknown> | null {
 
   const oklchMatch = /^oklch\(([^()]+)\)$/.exec(s);
   if (oklchMatch) {
-    const parts = oklchMatch[1]!
-      .trim()
-      .replace(/\s*\/\s*/, ' ')
-      .split(/\s+/)
-      .filter(Boolean);
-    if (parts.length !== 3 && parts.length !== 4) return null;
-    const l = parts[0]!.endsWith('%')
-      ? Number.parseFloat(parts[0]!.slice(0, -1)) / 100
-      : Number.parseFloat(parts[0]!);
-    const c = Number.parseFloat(parts[1]!);
-    const h = Number.parseFloat(parts[2]!);
-    if (!Number.isFinite(l) || !Number.isFinite(c) || !Number.isFinite(h)) return null;
-    const alpha =
-      parts.length === 4
-        ? parts[3]!.endsWith('%')
-          ? Number.parseFloat(parts[3]!.slice(0, -1)) / 100
-          : Number.parseFloat(parts[3]!)
-        : 1;
-    if (!Number.isFinite(alpha) || alpha < 0 || alpha > 1) return null;
+    const parsed = parseColorStrict(s);
+    if (!parsed) return null;
+    const mapped = gamutMapOklchToSrgb(parsed.oklch);
     return {
       colorSpace: 'oklch',
-      components: [round4(l), round4(c), round4(((h % 360) + 360) % 360)],
-      ...(alpha < 1 ? { alpha: round4(alpha) } : {}),
+      components: [
+        colorRound4(parsed.oklch.l),
+        colorRound4(parsed.oklch.c),
+        colorRound4(normalizeHue(parsed.oklch.h)),
+      ],
+      ...(parsed.alpha < 1 ? { alpha: colorRound4(parsed.alpha) } : {}),
+      hex: mapped.hex,
+    };
+  }
+
+  const oklabMatch = /^oklab\(([^()]+)\)$/.exec(s);
+  if (oklabMatch) {
+    const parsed = parseColorStrict(s);
+    if (!parsed) return null;
+    const mapped = gamutMapOklchToSrgb(parsed.oklch);
+    return {
+      colorSpace: 'oklab',
+      components: [
+        colorRound4(parsed.oklab.l),
+        colorRound4(parsed.oklab.a),
+        colorRound4(parsed.oklab.b),
+      ],
+      ...(parsed.alpha < 1 ? { alpha: colorRound4(parsed.alpha) } : {}),
+      hex: mapped.hex,
+    };
+  }
+
+  const p3Match = /^color\(\s*display-p3\s+([^()]+)\)$/.exec(s);
+  if (p3Match) {
+    const parsed = parseColorStrict(s);
+    if (!parsed) return null;
+    const mapped = gamutMapOklchToSrgb(parsed.oklch);
+    return {
+      colorSpace: 'display-p3',
+      components: [
+        colorRound4(linearToSrgb(parsed.linearDisplayP3.r)),
+        colorRound4(linearToSrgb(parsed.linearDisplayP3.g)),
+        colorRound4(linearToSrgb(parsed.linearDisplayP3.b)),
+      ],
+      ...(parsed.alpha < 1 ? { alpha: colorRound4(parsed.alpha) } : {}),
+      hex: mapped.hex,
     };
   }
 
