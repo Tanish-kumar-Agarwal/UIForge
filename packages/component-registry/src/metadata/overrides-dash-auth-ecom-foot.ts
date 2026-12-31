@@ -303,4 +303,371 @@ export const OVERRIDES_DASH_AUTH_ECOM_FOOT: Readonly<Record<string, ComponentMet
     ),
   },
 
+  // ---- AUTHENTICATION (7) ----
+  'CMP-AUTH-SIGN-IN': {
+    functionalSynonyms: ['login form', 'sign in screen', 'user login ui'],
+    visualCharacteristics: ['minimal', 'restrained', 'structured'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p(
+        'onSubmit',
+        '(credentials: { email: string; password: string }) => Promise<void>',
+        true,
+        'Host-app handler connecting real auth backend.',
+      ),
+      p(
+        'allowPaste',
+        'boolean',
+        false,
+        'WCAG 2.2 SC 3.3.8 forbids blocking password paste/managers.',
+        { defaultValue: 'true', allowedValues: ['true'] },
+      ),
+      p('showPasswordToggle', 'boolean', false, 'Accessible reveal toggle button.', {
+        defaultValue: 'true',
+        allowedValues: ['true', 'false'],
+      }),
+    ],
+    variantDimensions: {
+      layout: ['centered-card', 'split-brand', 'inside-modal'],
+      state: ['idle', 'submitting', 'invalid-credentials', 'rate-limited'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Full-width mobile inputs with proper autocomplete and keyboard type hints.',
+      overflowStrategy: 'Zero fixed heights that clip inline auth errors.',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'form-error-identification',
+      'accessible-naming',
+      'live-region',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('MEDIUM', 'MEDIUM', 'LOW', 'LOW', 'MEDIUM', 'HIGH', 'LOW'),
+    complexityRationale:
+      'Frontend UI only; autocomplete semantics, password manager/paste freedom (SC 3.3.8), and clear error feedback.',
+    usageExample: ex(
+      'Application sign-in UI shell',
+      'Collect user email and password to submit to an external identity provider.',
+      'Standard autocomplete="username"/"current-password", paste enabled, reveal toggle.',
+      { allowPaste: true, showPasswordToggle: true },
+      'Announces auth errors generically without leaking account existence; UI does NOT verify credentials.',
+      {
+        antiUse: 'Never claim this descriptor implements hashing, JWTs, CSRF, or session security.',
+      },
+    ),
+    compatibilityConstraints: [
+      cst(
+        'CMP-CST-AUTH-BACKEND',
+        'CAPABILITY',
+        'HARD_INCOMPATIBILITY',
+        'Requires backend identity provider',
+        'Frontend UI descriptor only; cannot authenticate users without real backend service.',
+        { ruleType: 'requires-backend-service' },
+      ),
+    ],
+  },
+  'CMP-AUTH-REGISTRATION': {
+    functionalSynonyms: ['signup form', 'create account ui', 'onboarding registration'],
+    visualCharacteristics: ['structured', 'restrained', 'spacious'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p('fields', 'ReadonlyArray<FieldSpec>', true, 'Minimal necessary registration fields only.'),
+      p('passwordGuidance', 'string', true, 'Plain-language requirements shown before typing.'),
+      p(
+        'consentLabel',
+        'string',
+        false,
+        'Unchecked explicit opt-in consent copy when legally required.',
+      ),
+    ],
+    variantDimensions: {
+      layout: ['single-column-card', 'split-context'],
+      state: ['idle', 'validating', 'submitting', 'email-exists', 'succeeded'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation: 'Stacks all fields vertically at 100% width.',
+      overflowStrategy: 'Inline password guidance wraps cleanly.',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'form-error-identification',
+      'accessible-naming',
+      'non-color-status',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('MEDIUM', 'MEDIUM', 'LOW', 'LOW', 'MEDIUM', 'HIGH', 'LOW'),
+    complexityRationale:
+      'Accessible password rule guidance, paste freedom (SC 3.3.8), and explicit unchecked consent patterns.',
+    usageExample: ex(
+      'Account creation form UI',
+      'Register a new user using minimal required inputs and upfront password guidance.',
+      'Email, password with autocomplete="new-password", and visible requirements.',
+      { allowPaste: true },
+      'Preserves entered values on validation error and delegates creation to backend.',
+      {
+        antiUse: 'Never pre-check marketing consent or hide password policy until after rejection.',
+      },
+    ),
+    compatibilityConstraints: [
+      cst(
+        'CMP-CST-REG-BACKEND',
+        'CAPABILITY',
+        'HARD_INCOMPATIBILITY',
+        'Requires backend identity service',
+        'Account persistence, hashing, and verification email delivery live outside UI.',
+        { ruleType: 'requires-backend-service' },
+      ),
+    ],
+  },
+  'CMP-AUTH-PASSWORD-RECOVERY': {
+    functionalSynonyms: [
+      'account recovery',
+      'forgot password',
+      'reset password form',
+      'password reset ui',
+    ],
+    visualCharacteristics: ['minimal', 'restrained', 'structured'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p(
+        'onRequestReset',
+        '(email: string) => Promise<void>',
+        true,
+        'Triggers backend recovery request handler.',
+      ),
+      p(
+        'confirmationCopy',
+        'string',
+        true,
+        'Non-enumerating generic confirmation message ("If an account exists...").',
+      ),
+      p('backToSignInHref', 'string', true, 'Clear navigation link returning to sign-in.'),
+    ],
+    variantDimensions: {
+      layout: ['request-email', 'set-new-password'],
+      state: ['idle', 'submitting', 'sent-generic', 'expired-token', 'error'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Clean centered single-column mobile form with generous submit touch target.',
+      overflowStrategy: 'Natural flow with zero external dependencies.',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'form-error-identification',
+      'accessible-naming',
+      'live-region',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'MEDIUM', 'LOW'),
+    complexityRationale:
+      'Focused single-field UI flow requiring zero extra dependencies and honest non-enumerating confirmation.',
+    usageExample: ex(
+      'Mobile-friendly account recovery form',
+      'Let users request a password reset link without extra dependencies or email enumeration.',
+      'Single email field (autocomplete="email"), Submit button, and generic confirmation banner.',
+      { layout: 'request-email' },
+      'Submits to host handler and displays neutral confirmation regardless of email existence.',
+      { antiUse: 'Never reveal "No account found with that email" (account enumeration risk).' },
+    ),
+    compatibilityConstraints: [
+      cst(
+        'CMP-CST-REC-BACKEND',
+        'CAPABILITY',
+        'HARD_INCOMPATIBILITY',
+        'Requires backend reset token service',
+        'Email dispatch and time-limited reset tokens must be implemented server-side.',
+        { ruleType: 'requires-backend-service' },
+      ),
+    ],
+  },
+  'CMP-AUTH-VERIFICATION': {
+    functionalSynonyms: ['email verification ui', 'otp confirmation screen', 'verify identity'],
+    visualCharacteristics: ['minimal', 'restrained', 'structured'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p('channelLabel', 'string', true, 'Masked destination description supplied by backend.'),
+      p('codeLength', 'number', false, 'Expected verification code length.', {
+        defaultValue: '6',
+        constraints: ['4 <= codeLength <= 10'],
+      }),
+      p('onResend', '() => Promise<void>', true, 'Requests new code with honest cooldown readout.'),
+    ],
+    variantDimensions: {
+      layout: ['link-pending', 'code-entry'],
+      state: ['awaiting', 'verifying', 'expired', 'invalid-code', 'verified'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Supports single autocomplete="one-time-code" input for reliable mobile paste/autofill.',
+      overflowStrategy: 'Wraps cooldown and support link cleanly.',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'form-error-identification',
+      'accessible-naming',
+      'live-region',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('MEDIUM', 'MEDIUM', 'LOW', 'LOW', 'MEDIUM', 'HIGH', 'LOW'),
+    complexityRationale:
+      'Single OTP input (avoiding fragile 6-box focus traps) plus accessible resend cooldown.',
+    usageExample: ex(
+      'Email verification code entry',
+      'Let users enter or paste a 6-digit verification code effortlessly on mobile.',
+      'Single input with inputMode="numeric", autocomplete="one-time-code".',
+      { codeLength: 6 },
+      'Accepts pasted codes directly without forcing digit-by-digit retyping.',
+      { antiUse: 'Do not block paste or auto-submit unexpectedly before review.' },
+    ),
+  },
+  'CMP-AUTH-MFA': {
+    functionalSynonyms: ['two factor auth ui', '2fa prompt', 'totp prompt', 'mfa challenge'],
+    visualCharacteristics: ['restrained', 'structured', 'high-contrast'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p('method', "'totp' | 'passkey' | 'recovery-code'", true, 'Selected second-factor UI path.', {
+        allowedValues: ['totp', 'passkey', 'recovery-code'],
+        defaultValue: 'totp',
+      }),
+      p(
+        'onVerify',
+        '(code: string) => Promise<void>',
+        true,
+        'Calls host server verification endpoint.',
+      ),
+      p(
+        'onSwitchMethod',
+        '() => void',
+        true,
+        'Exposes accessible fallback factor (e.g., recovery code).',
+      ),
+    ],
+    variantDimensions: {
+      interaction: ['totp-code', 'passkey-prompt', 'recovery-code'],
+      state: ['awaiting', 'verifying', 'invalid', 'locked-out'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Full-width input with clear switch-method link and paste support.',
+      overflowStrategy: 'Natural stack.',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'form-error-identification',
+      'accessible-naming',
+      'live-region',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('HIGH', 'HIGH', 'LOW', 'LOW', 'HIGH', 'HIGH', 'LOW'),
+    complexityRationale:
+      'Multi-method fallback switching, SC 3.3.8 cognitive/memory compliance, and backend security boundary.',
+    usageExample: ex(
+      '2FA authenticator prompt with recovery fallback',
+      'Prompt users for TOTP code while preserving paste and recovery-code access.',
+      'method="totp" with visible "Use a recovery code" action.',
+      { method: 'totp' },
+      'Supports password manager autofill and delegates cryptographic check to backend.',
+      {
+        antiUse: 'Never implement client-side TOTP verification secrets or disable MFA copy/paste.',
+      },
+    ),
+    compatibilityConstraints: [
+      cst(
+        'CMP-CST-MFA-BACKEND',
+        'CAPABILITY',
+        'HARD_INCOMPATIBILITY',
+        'Requires server-side MFA verification',
+        'Frontend prompt alone provides zero authentication assurance.',
+        { ruleType: 'requires-backend-service' },
+      ),
+    ],
+  },
+  'CMP-AUTH-ACCOUNT-SELECTION': {
+    functionalSynonyms: ['workspace switcher', 'account picker', 'org selector'],
+    visualCharacteristics: ['structured', 'minimal', 'restrained'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p(
+        'accounts',
+        'ReadonlyArray<{ id: string; label: string; roleLabel?: string }>',
+        true,
+        'Authenticated session accounts supplied by host app.',
+      ),
+      p('onSelect', '(accountId: string) => void', true, 'Selects active workspace/account.'),
+    ],
+    variantDimensions: {
+      layout: ['list-picker', 'menu-switcher'],
+      state: ['default', 'switching'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation: 'Generous full-width row buttons for touch selection.',
+      overflowStrategy: 'Scrollable list when user belongs to many workspaces.',
+      touchFriendly: true,
+    },
+    a11yCapabilities: ['keyboard-operable', 'accessible-naming', 'touch-friendly-target'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale:
+      'Simple semantic list of account selection buttons with optional role hint.',
+    usageExample: ex(
+      'Multi-tenant workspace chooser',
+      'Choose between personal and organization workspaces after sign-in.',
+      '3 account options with clear org names and role text.',
+      { accountCount: 3 },
+      'Marks current workspace clearly and announces selection change.',
+      { antiUse: 'Never expose internal tenant IDs unmasked or skip server permission checks.' },
+    ),
+  },
+  'CMP-AUTH-SESSION-EXPIRY': {
+    functionalSynonyms: ['session timeout notice', 'idle expiry dialog', 're-authenticate modal'],
+    visualCharacteristics: ['layered', 'high-contrast', 'restrained'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p('secondsRemaining', 'number', true, 'Real server-backed remaining session seconds.'),
+      p(
+        'onExtend',
+        '() => Promise<void>',
+        true,
+        'Extends active session when permitted by server.',
+      ),
+      p('onSignOut', '() => void', true, 'Exits cleanly to sign-in screen.'),
+    ],
+    variantDimensions: {
+      visual: ['inline-warning', 'alert-dialog'],
+      state: ['warning', 'expired'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Centered accessible dialog with clear stacked Extend / Sign out actions.',
+      overflowStrategy: 'Zero viewport clipping.',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'modal-focus-trap',
+      'focus-restoration',
+      'live-region',
+      'accessible-naming',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('MEDIUM', 'HIGH', 'LOW', 'LOW', 'MEDIUM', 'HIGH', 'LOW'),
+    complexityRationale:
+      'WCAG SC 2.2.1 timing adjustable control plus alertdialog focus discipline.',
+    usageExample: ex(
+      'Idle banking session expiry warning',
+      'Give users an accessible way to extend a real expiring session before losing form work.',
+      'Alert dialog with Extend Session and Sign Out controls.',
+      { secondsRemaining: 120 },
+      'Moves focus cleanly, throttles countdown announcements, and respects server session state.',
+      { antiUse: 'Never fake countdown timers disconnected from actual backend TTL.' },
+    ),
+  },
+
 };
