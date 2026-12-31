@@ -33,6 +33,8 @@ Open the skill at `../<name>/SKILL.md` before you write the code it covers. Open
 | Select brand/neutral/semantic palettes, OKLCH ramps, contrast matrices, themes, or DTCG 2025.10 colors (Phase 09.3+)                  | **uiforge-color**                |
 | Design or validate content widths, grids, spacing scales, breakpoints, containers, RTL alignment, or DTCG layout tokens (Phase 09.4+) | **uiforge-layout**               |
 | Design or validate motion durations, easings, transitions, reduced-motion policies, or DTCG motion tokens (Phase 09.5+)               | **uiforge-motion**               |
+| Export canonical design systems to CSS, Tailwind v4/v3, DTCG 2025.10 JSON, TypeScript, or themes (Phase 09.6+)                        | **uiforge-export**               |
+| Audit project CSS, Tailwind classes, inline styles, themes, or overrides for design-system consistency (Phase 09.7+)                  | **uiforge-consistency**          |
 | Throw, catch, or return an error                                                                                                      | **uiforge-errors**               |
 | Add or change an MCP tool, or its transport                                                                                           | **uiforge-mcp-tools**            |
 | Read, scan, or write files in a user's project                                                                                        | **uiforge-project-safety**       |
