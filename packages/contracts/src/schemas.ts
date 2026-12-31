@@ -6855,3 +6855,115 @@ export const ParsedNaturalLanguageQuerySchema = z
   .strict();
 export type ParsedNaturalLanguageQuery = z.infer<typeof ParsedNaturalLanguageQuerySchema>;
 
+export const DiscoveryScoreBreakdownSchema = z
+  .object({
+    totalScore: z.number().min(0).max(1),
+    activeDimensions: z.array(z.string().min(1)),
+    dimensionScores: z.record(z.string().min(1), z.number().min(0).max(1)),
+    exactIdentityTier: z.number().int().min(0).max(4),
+  })
+  .strict();
+export type DiscoveryScoreBreakdown = z.infer<typeof DiscoveryScoreBreakdownSchema>;
+
+export const DiscoveryResultExplanationSchema = z
+  .object({
+    matchedCapabilities: z.array(z.string()),
+    matchedCategories: z.array(z.string()),
+    matchedTerms: z.array(z.string()),
+    matchedVisualDirections: z.array(z.string()),
+    matchedVisualStyles: z.array(z.string()),
+    frameworkCompatibility: z.string().min(1),
+    dependencyStatus: ComponentAdoptionReadinessSchema,
+    dependencyDetails: z.string().min(1),
+    accessibilitySummary: z.string().min(1),
+    responsiveSummary: z.string().min(1),
+    sourceRestrictions: z.array(z.string()),
+    missingEvidence: z.array(z.string()),
+    warnings: z.array(z.string()),
+    tradeOffs: z.array(z.string()),
+    matchReasons: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+export type DiscoveryResultExplanation = z.infer<typeof DiscoveryResultExplanationSchema>;
+
+export const DiscoveryMatchSchema = z
+  .object({
+    descriptor: ComponentDescriptorSchema,
+    rank: z.number().int().positive(),
+    score: DiscoveryScoreBreakdownSchema,
+    explanation: DiscoveryResultExplanationSchema,
+  })
+  .strict();
+export type DiscoveryMatch = z.infer<typeof DiscoveryMatchSchema>;
+
+export const DiscoveryConstraintDiagnosticSchema = z
+  .object({
+    constraint: z.string().min(1),
+    eliminatedCount: z.number().int().nonnegative(),
+    reason: z.string().min(1),
+  })
+  .strict();
+export type DiscoveryConstraintDiagnostic = z.infer<typeof DiscoveryConstraintDiagnosticSchema>;
+
+export const DiscoveryAlternativeSuggestionSchema = z
+  .object({
+    strategy: z.string().min(1),
+    description: z.string().min(1),
+    relaxesMandatoryConstraint: z.boolean(),
+    requiresUserApproval: z.boolean(),
+  })
+  .strict();
+export type DiscoveryAlternativeSuggestion = z.infer<typeof DiscoveryAlternativeSuggestionSchema>;
+
+export const DiscoveryResultSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/component-discovery-result.json')
+      .default('https://schemas.uiforge.dev/v1/component-discovery-result.json'),
+    discoveryVersion: z.literal('1.0.0').default('1.0.0'),
+    status: DiscoveryStatusSchema,
+    registryId: z.string().regex(/^REG-[A-F0-9]{12}$/),
+    registryHash: z.string().regex(/^[a-f0-9]{64}$/),
+    totalCandidatesEvaluated: z.number().int().nonnegative(),
+    totalMatched: z.number().int().nonnegative(),
+    returnedCount: z.number().int().nonnegative(),
+    excludedCount: z.number().int().nonnegative(),
+    matches: z.array(DiscoveryMatchSchema),
+    eliminatedByConstraint: z.array(DiscoveryConstraintDiagnosticSchema),
+    conflicts: z.array(z.string().min(1)),
+    missingInformation: z.array(z.string().min(1)),
+    alternativeSuggestions: z.array(DiscoveryAlternativeSuggestionSchema),
+    queryWarnings: z.array(z.string().min(1)),
+    parsedNaturalLanguage: ParsedNaturalLanguageQuerySchema.optional(),
+    determinismNote: z.string().min(1),
+  })
+  .strict();
+export type DiscoveryResult = z.infer<typeof DiscoveryResultSchema>;
+
+export const MetadataCoverageReportSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/component-metadata-coverage.json')
+      .default('https://schemas.uiforge.dev/v1/component-metadata-coverage.json'),
+    totalComponents: z.number().int().nonnegative(),
+    structuralDimensionCoverage: z.record(z.string().min(1), z.number().int().nonnegative()),
+    fullyStructurallyCompleteCount: z.number().int().nonnegative(),
+    verifiedSourceCount: z.number().int().nonnegative(),
+    verifiedLicenseCount: z.number().int().nonnegative(),
+    externalRefsVerifiedCount: z.number().int().nonnegative(),
+    externalRefsUnverifiedVersionCount: z.number().int().nonnegative(),
+    frameworkAgnosticPatternCount: z.number().int().nonnegative(),
+    verifiedImplementationFrameworkCount: z.number().int().nonnegative(),
+    propsProposedCount: z.number().int().nonnegative(),
+    propsVerifiedExecutableCount: z.number().int().nonnegative(),
+    variantsStructuredCount: z.number().int().nonnegative(),
+    actualScreenshotCount: z.number().int().nonnegative(),
+    illustrativePreviewCount: z.number().int().nonnegative(),
+    unavailableScreenshotCount: z.number().int().nonnegative(),
+    executableExampleCount: z.number().int().nonnegative(),
+    frameworkNeutralExampleCount: z.number().int().nonnegative(),
+    runtimeA11yVerifiedCount: z.number().int().nonnegative(),
+    unknownValuesSummary: z.record(z.string().min(1), z.number().int().nonnegative()),
+  })
+  .strict();
+export type MetadataCoverageReport = z.infer<typeof MetadataCoverageReportSchema>;
