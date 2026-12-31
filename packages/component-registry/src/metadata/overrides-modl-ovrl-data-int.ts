@@ -298,4 +298,276 @@ export const OVERRIDES_MODL_OVRL_DATA_INT: Readonly<Record<string, ComponentMeta
     ),
   },
 
+  // ---- OVERLAYS (6) ----
+  'CMP-OVRL-TOOLTIP': {
+    functionalSynonyms: ['hover hint', 'icon label tooltip', 'info tooltip'],
+    visualCharacteristics: ['layered', 'minimal', 'high-contrast'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    motionRole: 'OPTIONAL_SUBTLE',
+    props: [
+      p(
+        'content',
+        'string',
+        true,
+        'Short plain-text supplementary label (never interactive controls).',
+      ),
+      p(
+        'placement',
+        "'top' | 'bottom' | 'start' | 'end'",
+        false,
+        'Preferred side with automatic viewport flip.',
+        { defaultValue: 'top', allowedValues: ['top', 'bottom', 'start', 'end'] },
+      ),
+    ],
+    variantDimensions: { layout: ['top', 'bottom', 'start', 'end'], state: ['hidden', 'visible'] },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation:
+        'Collision-flips inside viewport edges; never relies purely on hover for critical facts.',
+      overflowStrategy: 'Wraps short text neatly.',
+      pointerAssumptions: 'POINTER_WITH_KEYBOARD_ALT',
+    },
+    a11yCapabilities: ['keyboard-operable', 'accessible-naming', 'reduced-motion-safe'],
+    complexityDims: cx('MEDIUM', 'MEDIUM', 'LOW', 'LOW', 'LOW', 'HIGH', 'LOW'),
+    complexityRationale:
+      'WCAG SC 1.4.13 requires tooltips to be dismissible (Escape), hoverable, and persistent until dismissed.',
+    usageExample: ex(
+      'Collapsed icon-rail button tooltip',
+      'Clarify icon-only toolbar action on keyboard focus and pointer hover.',
+      'content="Toggle sidebar", triggered on focus/hover and dismissed via Escape.',
+      { placement: 'end' },
+      'Exposes text via aria-describedby without blocking clicks or trapping focus.',
+      {
+        antiUse:
+          'Never put links, buttons, or essential instructions inside a non-interactive tooltip (use popover).',
+      },
+    ),
+  },
+  'CMP-OVRL-POPOVER': {
+    functionalSynonyms: ['floating panel', 'anchored popover', 'interactive overlay'],
+    visualCharacteristics: ['layered', 'structured', 'high-contrast'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    motionRole: 'OVERLAY_DIALOG',
+    props: [
+      p('open', 'boolean', false, 'Controlled open state.', {
+        controlMode: 'DUAL',
+        allowedValues: ['true', 'false'],
+      }),
+      p('triggerLabel', 'string', true, 'Accessible trigger control label with aria-expanded.'),
+      p(
+        'placement',
+        "'top' | 'bottom' | 'start' | 'end'",
+        false,
+        'Collision-aware anchor placement.',
+        { defaultValue: 'bottom', allowedValues: ['top', 'bottom', 'start', 'end'] },
+      ),
+    ],
+    variantDimensions: { layout: ['anchored-bottom', 'anchored-top'], state: ['closed', 'open'] },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation:
+        'Clamps to viewport margins or converts to bottom sheet on very narrow screens.',
+      overflowStrategy: 'Internal max-height scroll.',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'focus-restoration',
+      'accessible-naming',
+      'reduced-motion-safe',
+    ],
+    complexityDims: cx('HIGH', 'HIGH', 'LOW', 'LOW', 'MEDIUM', 'HIGH', 'MEDIUM'),
+    complexityRationale:
+      'Non-modal anchored positioning, outside-click dismissal, Escape handling, and focus restoration.',
+    usageExample: ex(
+      'Date range filter popover',
+      'Open compact quick-select date controls anchored under toolbar button.',
+      'Button with aria-expanded + interactive radio/date inputs inside popover.',
+      { placement: 'bottom' },
+      'Moves focus cleanly inside popover, dismisses on Escape, and returns focus to trigger.',
+      { antiUse: 'Use a modal dialog instead for blocking irreversible confirmations.' },
+    ),
+  },
+  'CMP-OVRL-DROPDOWN-MENU': {
+    functionalSynonyms: ['action menu', 'menu button', 'dropdown actions'],
+    visualCharacteristics: ['layered', 'structured', 'restrained'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p('triggerLabel', 'string', true, 'Button label opening action list.'),
+      p(
+        'items',
+        'ReadonlyArray<{ id: string; label: string; destructive?: boolean; disabled?: boolean }>',
+        true,
+        'Discrete command menu items.',
+      ),
+      p('onAction', '(id: string) => void', true, 'Executes selected command and closes menu.'),
+    ],
+    variantDimensions: {
+      visual: ['default', 'with-separator'],
+      state: ['closed', 'open', 'item-focused'],
+    },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation:
+        'Flips upward/inward near viewport edge and preserves 44px touch rows on mobile.',
+      overflowStrategy: 'Scrollable menu container if items exceed viewport.',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'focus-restoration',
+      'accessible-naming',
+      'reduced-motion-safe',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('HIGH', 'HIGH', 'LOW', 'LOW', 'MEDIUM', 'HIGH', 'MEDIUM'),
+    complexityRationale:
+      'APG Menu Button roving arrow navigation, typeahead, Home/End, and Escape restoration.',
+    usageExample: ex(
+      'Table row contextual actions menu',
+      'Expose Edit, Duplicate, and Delete commands under an overflow button.',
+      'Row-specific trigger aria-label="Actions for Invoice #1042".',
+      { itemCount: 3 },
+      'Supports ArrowUp/Down navigation, Enter activation, and Escape focus return.',
+      { antiUse: 'Never use role="menu" for ordinary website navigation links.' },
+    ),
+  },
+  'CMP-OVRL-CONTEXT-MENU': {
+    functionalSynonyms: ['right-click menu', 'context actions menu', 'secondary click menu'],
+    visualCharacteristics: ['layered', 'high-density', 'restrained'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p('items', 'ReadonlyArray<MenuItem>', true, 'Context actions scoped to target node.'),
+      p(
+        'visibleButtonAlternative',
+        'boolean',
+        true,
+        'Guarantees touch/keyboard users reach identical actions without right-click.',
+        { allowedValues: ['true'] },
+      ),
+    ],
+    variantDimensions: { state: ['closed', 'open-at-pointer', 'open-at-element'] },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation: 'Pairs with visible "..." action button on touch devices.',
+      pointerAssumptions: 'POINTER_WITH_KEYBOARD_ALT',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'focus-restoration',
+      'accessible-naming',
+      'reduced-motion-safe',
+    ],
+    complexityDims: cx('HIGH', 'HIGH', 'LOW', 'LOW', 'MEDIUM', 'HIGH', 'MEDIUM'),
+    complexityRationale:
+      'Pointer-coordinate clamping plus Shift+F10/ContextMenu key and visible fallback trigger.',
+    usageExample: ex(
+      'Workspace file tree context menu',
+      'Provide Rename and Move actions on right-click plus visible keyboard menu button.',
+      'items and visibleButtonAlternative=true.',
+      { visibleButtonAlternative: true },
+      'Never hides unique actions exclusively behind right-click.',
+      { antiUse: 'Avoid overriding browser native right-click menu on ordinary text paragraphs.' },
+    ),
+  },
+  'CMP-OVRL-NOTIFICATION': {
+    functionalSynonyms: ['toast', 'snackbar', 'alert banner', 'status notification'],
+    visualCharacteristics: ['layered', 'high-contrast', 'minimal'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p('message', 'string', true, 'Concise factual notification message.'),
+      p(
+        'severity',
+        "'info' | 'success' | 'warning' | 'error'",
+        true,
+        'Semantic tone paired with icon + prefix text.',
+        { allowedValues: ['info', 'success', 'warning', 'error'], defaultValue: 'info' },
+      ),
+      p('persist', 'boolean', false, 'Prevents auto-dismiss on errors/actionable notices.', {
+        defaultValue: 'false',
+        allowedValues: ['true', 'false'],
+      }),
+    ],
+    variantDimensions: {
+      visual: ['inline-alert', 'floating-toast'],
+      state: ['entering', 'visible', 'dismissed'],
+    },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation:
+        'Full-width safe-area banner that never covers primary submit buttons.',
+      overflowStrategy: 'Wraps message text neatly.',
+    },
+    a11yCapabilities: [
+      'live-region',
+      'non-color-status',
+      'keyboard-operable',
+      'reduced-motion-safe',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('MEDIUM', 'MEDIUM', 'LOW', 'LOW', 'LOW', 'HIGH', 'LOW'),
+    complexityRationale:
+      'Polite vs assertive live-region selection, pause-on-hover/focus, and non-dismissing error persistence.',
+    usageExample: ex(
+      'Save-confirmed status toast',
+      'Notify user politely after settings save returns HTTP 200.',
+      'severity="success", message="Preferences saved", persist=false.',
+      { severity: 'success', persist: false },
+      'Uses role="status" polite announcement without stealing keyboard focus.',
+      {
+        antiUse:
+          'Never put critical form validation errors exclusively inside auto-dismissing toasts.',
+      },
+    ),
+  },
+  'CMP-OVRL-DRAWER-SHEET': {
+    functionalSynonyms: ['side sheet', 'slide-over drawer', 'bottom sheet', 'panel overlay'],
+    visualCharacteristics: ['layered', 'structured', 'spacious'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    motionRole: 'OVERLAY_DIALOG',
+    props: [
+      p('open', 'boolean', true, 'Drawer visibility state.', {
+        controlMode: 'CONTROLLED',
+        allowedValues: ['true', 'false'],
+      }),
+      p('side', "'start' | 'end' | 'bottom'", false, 'Logical slide edge respecting RTL.', {
+        defaultValue: 'end',
+        allowedValues: ['start', 'end', 'bottom'],
+      }),
+      p('modal', 'boolean', false, 'Toggles focus-trapped modal vs non-modal inspector sheet.', {
+        defaultValue: 'true',
+        allowedValues: ['true', 'false'],
+      }),
+    ],
+    variantDimensions: {
+      layout: ['side-sheet', 'bottom-sheet'],
+      interaction: ['modal', 'non-modal-inspector'],
+      state: ['closed', 'open'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Uses logical side properties and switches side drawers to full-width or bottom sheets on mobile.',
+      overflowStrategy: 'Scrollable body with fixed accessible close header.',
+      rtlSupport: 'DESIGNED_LOGICAL_PROPERTIES',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'modal-focus-trap',
+      'focus-restoration',
+      'accessible-naming',
+      'reduced-motion-safe',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('HIGH', 'HIGH', 'LOW', 'LOW', 'MEDIUM', 'HIGH', 'HIGH'),
+    complexityRationale:
+      'Logical RTL edges, optional modal/non-modal semantics, scroll locking, and focus return.',
+    usageExample: ex(
+      'Order details slide-over inspector',
+      'Inspect selected row details without losing table filter state.',
+      'side="end", modal=true, explicit Close button.',
+      { side: 'end', modal: true },
+      'Slides from inline-end (right in LTR, left in RTL) and restores row focus on close.',
+      { antiUse: 'Avoid using a narrow bottom sheet for dense multi-field data entry.' },
+    ),
+  },
+
 };
