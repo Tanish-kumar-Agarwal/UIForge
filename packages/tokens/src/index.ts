@@ -19,3 +19,5 @@ export * from './shared/polarity.js';
 export * from './shared/upstream-verify.js';
 export * from './layout/index.js';
 export * from './motion/index.js';
+export * from './export/index.js';
+export * from './consistency/index.js';
