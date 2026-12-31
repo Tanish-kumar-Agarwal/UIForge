@@ -4381,3 +4381,530 @@ export const TypographySystemSchema = z
   })
   .strict();
 export type TypographySystem = z.infer<typeof TypographySystemSchema>;
+
+// ============================================================================
+// 40. INTELLIGENT COLOR SYSTEM SCHEMA
+//     (uiforge.contract.color-system.v1)
+// ============================================================================
+
+export const ColorEpistemicCategorySchema = z.enum([
+  'NORMATIVE_STANDARD',
+  'EVIDENCE_HEURISTIC',
+  'ENGINEERING_POLICY',
+  'CONTEXTUAL_CONVENTION',
+  'SUBJECTIVE_PREFERENCE',
+]);
+export type ColorEpistemicCategory = z.infer<typeof ColorEpistemicCategorySchema>;
+
+export const ColorOklchSchema = z
+  .object({
+    l: z.number().min(0).max(1).finite(),
+    c: z.number().min(0).max(0.6).finite(),
+    h: z.number().min(0).lt(360).finite(),
+  })
+  .strict();
+export type ColorOklch = z.infer<typeof ColorOklchSchema>;
+
+export const ColorOklabSchema = z
+  .object({
+    l: z.number().min(0).max(1).finite(),
+    a: z.number().min(-0.6).max(0.6).finite(),
+    b: z.number().min(-0.6).max(0.6).finite(),
+  })
+  .strict();
+export type ColorOklab = z.infer<typeof ColorOklabSchema>;
+
+export const ColorSrgbTupleSchema = z
+  .object({
+    r: z.number().min(0).max(1).finite(),
+    g: z.number().min(0).max(1).finite(),
+    b: z.number().min(0).max(1).finite(),
+  })
+  .strict();
+export type ColorSrgbTuple = z.infer<typeof ColorSrgbTupleSchema>;
+
+export const ColorRepresentationSchema = z
+  .object({
+    raw: z.string().min(1),
+    oklch: ColorOklchSchema,
+    oklab: ColorOklabSchema,
+    srgb: ColorSrgbTupleSchema,
+    hex: z.string().regex(/^#[0-9a-f]{6}$/),
+    alpha: z.number().min(0).max(1).finite(),
+    relativeLuminance: z.number().min(0).max(1).finite(),
+    inSrgbGamut: z.boolean(),
+    gamutMappedToSrgb: z.boolean(),
+    deltaEFromIntended: z.number().min(0).finite(),
+    intendedOklch: ColorOklchSchema.optional(),
+    displayP3: z
+      .object({
+        r: z.number().finite(),
+        g: z.number().finite(),
+        b: z.number().finite(),
+        inGamut: z.boolean(),
+      })
+      .strict()
+      .optional(),
+    fallbackReason: z.string().min(1).optional(),
+  })
+  .strict();
+export type ColorRepresentation = z.infer<typeof ColorRepresentationSchema>;
+
+export const ColorRampStepNumberSchema = z.union([
+  z.literal(50),
+  z.literal(100),
+  z.literal(200),
+  z.literal(300),
+  z.literal(400),
+  z.literal(500),
+  z.literal(600),
+  z.literal(700),
+  z.literal(800),
+  z.literal(900),
+  z.literal(950),
+]);
+export type ColorRampStepNumber = z.infer<typeof ColorRampStepNumberSchema>;
+
+export const ColorRampStopSchema = z
+  .object({
+    step: ColorRampStepNumberSchema,
+    oklch: ColorOklchSchema,
+    hex: z.string().regex(/^#[0-9a-f]{6}$/),
+    relativeLuminance: z.number().min(0).max(1).finite(),
+    inSrgbGamut: z.boolean(),
+    gamutMapped: z.boolean(),
+    intendedOklch: ColorOklchSchema.optional(),
+  })
+  .strict();
+export type ColorRampStop = z.infer<typeof ColorRampStopSchema>;
+
+export const ColorSourceKindSchema = z.enum([
+  'USER_PROVIDED',
+  'BROWNFIELD_PRESERVED',
+  'DIRECTION_DERIVED',
+  'SEMANTIC_DERIVED',
+  'EXPLICIT_OVERRIDE',
+]);
+export type ColorSourceKind = z.infer<typeof ColorSourceKindSchema>;
+
+export const ColorRampSchema = z
+  .object({
+    role: z.string().min(1),
+    label: z.string().min(1),
+    source: ColorSourceKindSchema,
+    userApproved: z.boolean(),
+    baseHue: z.number().min(0).lt(360).finite(),
+    maxChroma: z.number().min(0).max(0.45).finite(),
+    stops: z.array(ColorRampStopSchema).min(2),
+  })
+  .strict();
+export type ColorRamp = z.infer<typeof ColorRampSchema>;
+
+export const AccessibleRoleAlternativeSchema = z
+  .object({
+    targetRole: z.string().min(1),
+    againstHex: z.string().regex(/^#[0-9a-f]{6}$/),
+    requiredRatio: z.number().positive(),
+    originalHex: z.string().regex(/^#[0-9a-f]{6}$/),
+    originalExactRatio: z.number().nonnegative(),
+    alternativeHex: z.string().regex(/^#[0-9a-f]{6}$/),
+    alternativeOklch: ColorOklchSchema,
+    alternativeExactRatio: z.number().nonnegative(),
+    reason: z.string().min(10),
+  })
+  .strict();
+export type AccessibleRoleAlternative = z.infer<typeof AccessibleRoleAlternativeSchema>;
+
+export const BrandPaletteEntrySchema = z
+  .object({
+    role: z.string().min(1),
+    originalColor: ColorRepresentationSchema.optional(),
+    originalPreserved: z.boolean(),
+    ramp: ColorRampSchema,
+    accessibleAlternatives: z.array(AccessibleRoleAlternativeSchema),
+    origin: ColorSourceKindSchema,
+    approvalStatus: z.enum([
+      'USER_APPROVED',
+      'BROWNFIELD_PRESERVED',
+      'GENERATED_PROPOSAL',
+      'CONFLICT_UNRESOLVED',
+    ]),
+    rationale: z.string().min(10),
+  })
+  .strict();
+export type BrandPaletteEntry = z.infer<typeof BrandPaletteEntrySchema>;
+
+export const NeutralPaletteSchema = z
+  .object({
+    temperature: z.enum(['cool', 'warm', 'achromatic', 'brand-tinted']),
+    chromaCap: z.number().min(0).max(0.05).finite(),
+    surfaceRationale: z.string().min(10),
+    ramp: ColorRampSchema,
+  })
+  .strict();
+export type NeutralPalette = z.infer<typeof NeutralPaletteSchema>;
+
+export const SemanticColorFamilySchema = z.enum([
+  'primary-action',
+  'secondary-action',
+  'success',
+  'error',
+  'warning',
+  'info',
+  'selected',
+  'disabled',
+  'link',
+  'link-visited',
+]);
+export type SemanticColorFamily = z.infer<typeof SemanticColorFamilySchema>;
+
+export const SemanticFamilyStateSetSchema = z
+  .object({
+    family: SemanticColorFamilySchema,
+    textFg: z.string().min(1),
+    iconFg: z.string().min(1),
+    subtleBg: z.string().min(1),
+    solidBg: z.string().min(1),
+    onSolidFg: z.string().min(1),
+    border: z.string().min(1),
+    hoverBg: z.string().min(1),
+    activeBg: z.string().min(1),
+    focusRing: z.string().min(1),
+    selectedBg: z.string().min(1).optional(),
+    nonColorCueRequired: z.boolean(),
+    supportingCues: z.array(z.string().min(1)),
+    culturalNote: z.string().min(1),
+    ramp: ColorRampSchema,
+  })
+  .strict();
+export type SemanticFamilyStateSet = z.infer<typeof SemanticFamilyStateSetSchema>;
+
+export const SurfaceRoleEntrySchema = z
+  .object({
+    role: z.string().min(1),
+    themeId: z.string().min(1),
+    color: ColorRepresentationSchema,
+    elevationStrategy: z.enum(['flat', 'tonal-step', 'lightened-dark-surface', 'scrim-overlay']),
+    isTranslucent: z.boolean(),
+    compositingBackground: z.string().min(1).optional(),
+    note: z.string().min(1),
+  })
+  .strict();
+export type SurfaceRoleEntry = z.infer<typeof SurfaceRoleEntrySchema>;
+
+export const ForegroundRoleEntrySchema = z
+  .object({
+    role: z.string().min(1),
+    themeId: z.string().min(1),
+    color: ColorRepresentationSchema,
+    typographyRole: z.string().min(1).optional(),
+    textClassification: z.enum([
+      'normal-text',
+      'large-text',
+      'non-text',
+      'inactive-exempt',
+      'unresolved-conservative',
+    ]),
+    isOpacityDerived: z.boolean(),
+    note: z.string().min(1),
+  })
+  .strict();
+export type ForegroundRoleEntry = z.infer<typeof ForegroundRoleEntrySchema>;
+
+export const BorderRoleEntrySchema = z
+  .object({
+    role: z.string().min(1),
+    themeId: z.string().min(1),
+    color: ColorRepresentationSchema,
+    isDecorative: z.boolean(),
+    wcagApplicable: z.boolean(),
+    note: z.string().min(1),
+  })
+  .strict();
+export type BorderRoleEntry = z.infer<typeof BorderRoleEntrySchema>;
+
+export const FocusIndicatorRoleSchema = z
+  .object({
+    role: z.string().min(1),
+    themeId: z.string().min(1),
+    primaryColor: ColorRepresentationSchema,
+    outerHaloColor: ColorRepresentationSchema.optional(),
+    dualColorRequired: z.boolean(),
+    ringArrangement: z.string().min(1).optional(),
+    perimeterWidthPx: z.number().min(2).finite(),
+    offsetPx: z.number().min(0).finite(),
+    againstSurfaces: z.array(z.string().min(1)).min(1),
+    wcagLevelClassification: z.enum([
+      'AA_FOCUS_VISIBLE_PLUS_AAA_FOCUS_APPEARANCE_TARGET',
+      'AA_FOCUS_VISIBLE',
+    ]),
+    runtimeVerificationRequired: z.literal(true),
+    note: z.string().min(1),
+  })
+  .strict();
+export type FocusIndicatorRole = z.infer<typeof FocusIndicatorRoleSchema>;
+
+export const ColorThemeVariantSchema = z
+  .object({
+    themeId: z.string().regex(/^[a-z][a-z0-9-]*$/),
+    label: z.string().min(1),
+    polarity: z.enum(['light', 'dark']),
+    mode: z.enum(['light', 'dark', 'high-contrast']),
+    isBase: z.boolean(),
+    designStrategy: z.string().min(10),
+    surfaces: z.array(SurfaceRoleEntrySchema).min(1),
+    foregrounds: z.array(ForegroundRoleEntrySchema).min(1),
+    borders: z.array(BorderRoleEntrySchema).min(1),
+    focusIndicators: z.array(FocusIndicatorRoleSchema).min(1),
+    semantics: z.array(SemanticFamilyStateSetSchema).min(1),
+    interactiveStateRules: z
+      .object({
+        hoverOverlayAlpha: z.number().min(0).max(0.3),
+        activeOverlayAlpha: z.number().min(0).max(0.35),
+        disabledStrategy: z.string().min(10),
+      })
+      .strict(),
+    parityExceptions: z.array(z.string().min(1)),
+  })
+  .strict();
+export type ColorThemeVariant = z.infer<typeof ColorThemeVariantSchema>;
+
+export const ColorWcagCriterionSchema = z.enum([
+  'SC 1.4.1',
+  'SC 1.4.3',
+  'SC 1.4.6',
+  'SC 1.4.11',
+  'SC 2.4.7',
+  'SC 2.4.11',
+  'SC 2.4.13',
+]);
+export type ColorWcagCriterion = z.infer<typeof ColorWcagCriterionSchema>;
+
+export const ColorContrastStatusSchema = z.enum([
+  'VERIFIED',
+  'VIOLATED',
+  'UNVERIFIED',
+  'NOT_APPLICABLE',
+]);
+export type ColorContrastStatus = z.infer<typeof ColorContrastStatusSchema>;
+
+export const ColorContrastMatrixEntrySchema = z
+  .object({
+    pairId: z.string().regex(/^CLRCTR-[A-Z0-9-]+$/),
+    themeId: z.string().min(1),
+    foregroundRole: z.string().min(1),
+    resolvedForeground: z.string().min(1),
+    backgroundRole: z.string().min(1),
+    resolvedBackground: z.string().min(1),
+    interactionState: z.enum(['default', 'hover', 'active', 'focus', 'selected', 'disabled']),
+    classification: z.enum([
+      'normal-text',
+      'large-text',
+      'non-text-ui',
+      'focus-indicator',
+      'decorative-exempt',
+      'inactive-exempt',
+      'unresolved-conservative',
+    ]),
+    wcagCriterion: ColorWcagCriterionSchema,
+    epistemicCategory: ColorEpistemicCategorySchema,
+    requiredRatio: z.number().nonnegative().optional(),
+    exactRatio: z.number().nonnegative().optional(),
+    displayRatio: z.number().nonnegative().optional(),
+    compositingContext: z.enum(['opaque', 'composited-known-bg', 'unknown-translucent']),
+    status: ColorContrastStatusSchema,
+    repairApplied: z.boolean(),
+    failureReason: z.string().min(1).optional(),
+    remediation: z.string().min(1).optional(),
+    assumptions: z.array(z.string().min(1)),
+    runtimeLimitations: z.array(z.string().min(1)),
+  })
+  .strict();
+export type ColorContrastMatrixEntry = z.infer<typeof ColorContrastMatrixEntrySchema>;
+
+export const CvdSimulationDiagnosticSchema = z
+  .object({
+    deficiency: z.enum(['protanopia', 'deuteranopia', 'tritanopia']),
+    pairLabel: z.string().min(1),
+    deltaEOkOriginal: z.number().min(0).finite(),
+    deltaEOkSimulated: z.number().min(0).finite(),
+    distinguishableWarning: z.boolean(),
+    note: z.string().min(1),
+    isCertification: z.literal(false),
+  })
+  .strict();
+export type CvdSimulationDiagnostic = z.infer<typeof CvdSimulationDiagnosticSchema>;
+
+export const ColorBrownfieldDecisionSchema = z
+  .object({
+    brownfieldDetected: z.boolean(),
+    preservationRequired: z.boolean(),
+    inventoryComplete: z.boolean(),
+    mappedTokens: z.array(
+      z
+        .object({
+          existingName: z.string().min(1),
+          existingValue: z.string().min(1),
+          sourceFile: z.string().min(1),
+          mappedRole: z.string().min(1).optional(),
+          disposition: z.enum([
+            'PRESERVED',
+            'MAPPED_ALIAS',
+            'REMEDIATED_ROLE_ALTERNATIVE',
+            'REDUNDANT',
+            'CONFLICT_WITH_EXCLUSION',
+          ]),
+          note: z.string().min(1),
+        })
+        .strict(),
+    ),
+    conflicts: z.array(z.string().min(1)),
+    notes: z.array(z.string().min(1)),
+  })
+  .strict();
+export type ColorBrownfieldDecision = z.infer<typeof ColorBrownfieldDecisionSchema>;
+
+export const ColorValidationIssueCodeSchema = z.enum([
+  'DECISION_GATE_BLOCKED',
+  'INVALID_COLOR_VALUE',
+  'OUT_OF_GAMUT_COLOR',
+  'CONTRAST_VIOLATED',
+  'CONTRAST_UNVERIFIED',
+  'BRAND_CONTRAST_CONFLICT',
+  'UNAUTHORIZED_BRAND_MUTATION',
+  'MISSING_SEMANTIC_ROLE',
+  'REVERSED_OR_DUPLICATE_RAMP',
+  'COLOR_ONLY_COMMUNICATION',
+  'INVISIBLE_FOCUS_INDICATOR',
+  'PROHIBITED_THEME_GENERATED',
+  'THEME_PARITY_VIOLATION',
+  'SEMANTIC_HUE_COLLISION',
+  'PITCH_BLACK_DARK_SURFACE',
+  'OPACITY_TEXT_HIERARCHY',
+  'BROWNFIELD_COLOR_CONFLICT',
+  'EXCLUSION_CONFLICT',
+  'TOKEN_VALIDATION_ERROR',
+  'TYPOGRAPHY_INTEGRITY_ERROR',
+]);
+export type ColorValidationIssueCode = z.infer<typeof ColorValidationIssueCodeSchema>;
+
+export const ColorValidationIssueSchema = z
+  .object({
+    code: ColorValidationIssueCodeSchema,
+    severity: z.enum(['ERROR', 'WARNING', 'INFO']),
+    target: z.string().min(1),
+    message: z.string().min(1),
+    remediation: z.string().min(1),
+  })
+  .strict();
+export type ColorValidationIssue = z.infer<typeof ColorValidationIssueSchema>;
+
+export const ColorValidationResultSchema = z
+  .object({
+    valid: z.boolean(),
+    errorCount: z.number().int().nonnegative(),
+    warningCount: z.number().int().nonnegative(),
+    infoCount: z.number().int().nonnegative(),
+    issues: z.array(ColorValidationIssueSchema),
+  })
+  .strict();
+export type ColorValidationResult = z.infer<typeof ColorValidationResultSchema>;
+
+export const ColorSystemSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/color-system.json')
+      .default('https://schemas.uiforge.dev/v1/color-system.json'),
+    colorVersion: z.literal('1.0.0').default('1.0.0'),
+    colorId: z.string().regex(/^CLR-[A-F0-9]{12}$/),
+    colorHash: z.string().regex(/^[a-f0-9]{64}$/),
+    engineVersion: z.string().min(1),
+    readinessStatus: TokenReadinessStatusSchema,
+    provenance: z
+      .object({
+        decisionId: z.string().regex(/^DDR-[A-F0-9]{12}$/),
+        decisionHash: z.string().regex(/^[a-f0-9]{64}$/),
+        specificationRevision: z.number().int().positive(),
+        specificationHash: z.string().regex(/^[a-f0-9]{64}$/),
+        selectedDirectionIds: z.array(VisualDirectionIdSchema),
+        productCategory: z.string().min(1),
+        typographyId: z
+          .string()
+          .regex(/^TYP-[A-F0-9]{12}$/)
+          .optional(),
+        typographyHash: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+        preservedExclusions: z.array(z.string().min(1)),
+      })
+      .strict(),
+    decisionGate: DecisionEligibilityResultSchema,
+    colorScience: z
+      .object({
+        workingSpace: z.literal('oklch'),
+        perceptualDiffMetric: z.literal('deltaEOK'),
+        baselineGamut: z.literal('srgb'),
+        wideGamutMode: z.enum(['srgb-only', 'oklch-with-srgb-fallback', 'display-p3-optional']),
+        gamutMappingAlgorithm: z.literal('css-color-4-binary-search-minde-jnd-0.02'),
+        srgbLinearizationThreshold: z.literal(0.04045),
+        compositingSpace: z.literal('srgb-source-over'),
+        roundingPolicy: z.literal('exact-unrounded-comparison-floor-display-2dp'),
+        metricLimitationNote: z.string().min(15),
+      })
+      .strict(),
+    brandPalette: z.array(BrandPaletteEntrySchema).min(1),
+    neutralPalette: NeutralPaletteSchema,
+    semanticPalette: z.array(SemanticFamilyStateSetSchema).min(1),
+    themePolicy: z
+      .object({
+        requestedMode: z.enum(['LIGHT', 'DARK', 'DUAL', 'SYSTEM', 'UNRESOLVED']),
+        modeResolution: z.enum(['EXPLICIT', 'PROPOSED_DEFAULT']).optional(),
+        generatedThemeIds: z.array(z.string().min(1)).min(1),
+        prohibitedThemeModes: z.array(z.enum(['LIGHT', 'DARK'])),
+        systemPreferenceSupported: z.boolean(),
+        parityVerified: z.boolean(),
+      })
+      .strict(),
+    surfaceStrategy: z
+      .object({
+        kind: z.enum(['flat', 'editorial', 'layered', 'high-density', 'restrained']),
+        rationale: z.string().min(10),
+        cardElevationDefault: z.boolean(),
+      })
+      .strict(),
+    themes: z.array(ColorThemeVariantSchema).min(1),
+    contrastMatrix: z.array(ColorContrastMatrixEntrySchema).min(1),
+    cvdDiagnostics: z.array(CvdSimulationDiagnosticSchema),
+    categoricalNote: z.string().min(1).optional(),
+    tokenIntegration: z
+      .object({
+        primitiveTokens: z.array(TokenDefinitionSchema),
+        semanticTokens: z.array(TokenDefinitionSchema),
+        componentTokens: z.array(TokenDefinitionSchema),
+        themeOverrides: z.array(ThemeDefinitionSchema),
+        contrastChecks: z.array(ContrastPairCheckSchema),
+        tokenValidation: TokenValidationResultSchema,
+      })
+      .strict(),
+    rationale: z.array(z.string().min(1)).min(1),
+    alternatives: z.array(
+      z
+        .object({
+          label: z.string().min(1),
+          paletteSummary: z.string().min(1),
+          tradeOff: z.string().min(10),
+          whyNotSelected: z.string().min(10),
+        })
+        .strict(),
+    ),
+    evidenceIds: z.array(z.string().regex(/^EVID-[A-Z0-9]+-\d{3}$/)),
+    assumptions: z.array(z.string().min(1)),
+    unresolvedRequirements: z.array(z.string().min(1)),
+    confidence: RequirementConfidenceSchema,
+    brownfieldPreservation: ColorBrownfieldDecisionSchema,
+    validation: ColorValidationResultSchema,
+    limitations: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+export type ColorSystem = z.infer<typeof ColorSystemSchema>;
