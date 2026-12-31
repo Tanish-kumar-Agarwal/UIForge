@@ -12,7 +12,7 @@ UIForge tells coding agents the truth about a frontend codebase. It reads, measu
 - First message → restate the goal and the smallest change that meets it, then proceed.
 - A task prompt authorizes code and local checks. It never authorizes a commit or a push. See **uiforge-ship**.
 - Run `git status` before the first edit. Uncommitted work you did not write belongs to the user. Never reset, stash, or overwrite it.
-- Read the code before you trust a doc. Seven packages exist today (`config`, `contracts`, `project-analyzer`, `tokens`, `design-engine`, `core`, `mcp-server`); most remaining ADR packages do not. `ls packages` is the truth.
+- Read the code before you trust a doc. Eight packages exist today (`config`, `contracts`, `project-analyzer`, `tokens`, `component-registry`, `design-engine`, `core`, `mcp-server`); most remaining ADR packages do not. `ls packages` is the truth.
 - Never report a check you did not run. Paste the failing output when one fails.
 - Build a package only when the task is that package. No stubs, empty directories, or `tsconfig` references for later.
 
@@ -35,6 +35,7 @@ Open the skill at `../<name>/SKILL.md` before you write the code it covers. Open
 | Design or validate motion durations, easings, transitions, reduced-motion policies, or DTCG motion tokens (Phase 09.5+)               | **uiforge-motion**               |
 | Export canonical design systems to CSS, Tailwind v4/v3, DTCG 2025.10 JSON, TypeScript, or themes (Phase 09.6+)                        | **uiforge-export**               |
 | Audit project CSS, Tailwind classes, inline styles, themes, or overrides for design-system consistency (Phase 09.7+)                  | **uiforge-consistency**          |
+| Query, validate, or extend the 16-category component taxonomy, descriptors, compositions, or Phase 02.5 references (Phase 10.1+)      | **uiforge-component-registry**   |
 | Throw, catch, or return an error                                                                                                      | **uiforge-errors**               |
 | Add or change an MCP tool, or its transport                                                                                           | **uiforge-mcp-tools**            |
 | Read, scan, or write files in a user's project                                                                                        | **uiforge-project-safety**       |
