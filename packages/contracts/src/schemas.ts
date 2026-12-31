@@ -6568,6 +6568,33 @@ export type ComponentCompatibilityConstraint = z.infer<
   typeof ComponentCompatibilityConstraintSchema
 >;
 
+export const ComponentMetadataProfileSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/component-metadata.json')
+      .default('https://schemas.uiforge.dev/v1/component-metadata.json'),
+    metadataVersion: z.literal('1.0.0').default('1.0.0'),
+    identity: ComponentIdentityMetadataSchema,
+    naming: ComponentNamingMetadataSchema,
+    functionalClassifications: z.array(z.string().min(2).max(60)).min(1),
+    sourceRecord: ComponentSourceRecordSchema,
+    sourceVersion: ComponentSourceVersionSchema,
+    licensing: ComponentLicensingMetadataSchema,
+    frameworkCompatibility: ComponentFrameworkMetadataSchema,
+    dependencyProfile: ComponentDependencyProfileSchema,
+    stylingRequirements: ComponentStylingMetadataSchema,
+    props: z.array(ComponentPropSpecSchema).min(1),
+    variantDimensions: ComponentVariantDimensionsSchema,
+    responsive: ComponentResponsiveSpecSchema,
+    accessibilityStatus: ComponentAccessibilityStatusSchema,
+    complexity: ComponentComplexityAssessmentSchema,
+    visualPreview: ComponentVisualPreviewSchema,
+    usageExamples: z.array(ComponentUsageExampleSchema).min(1),
+    compatibilityConstraints: z.array(ComponentCompatibilityConstraintSchema).min(1),
+  })
+  .strict();
+export type ComponentMetadataProfile = z.infer<typeof ComponentMetadataProfileSchema>;
+
 export const ComponentDescriptorSchema = z
   .object({
     $schema: z
@@ -6613,6 +6640,7 @@ export const ComponentDescriptorSchema = z
     externalReferenceIds: z.array(z.string().regex(/^OS-[A-Z0-9]+-\d{2}$/)).optional(),
     knownLimitations: z.array(z.string().min(1)).min(1),
     nonFrontendResponsibilities: z.array(z.string().min(1)).optional(),
+    metadata: ComponentMetadataProfileSchema.optional(),
   })
   .strict();
 export type ComponentDescriptor = z.infer<typeof ComponentDescriptorSchema>;
