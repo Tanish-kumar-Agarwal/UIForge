@@ -58,6 +58,10 @@ import {
   ComponentDescriptorSchema,
   ComponentQuerySchema,
   ComponentRegistrySnapshotSchema,
+  ComponentMetadataProfileSchema,
+  DiscoveryQuerySchema,
+  DiscoveryResultSchema,
+  MetadataCoverageReportSchema,
   UIForgeError,
   ErrorCode,
   ErrorCategory,
@@ -2305,6 +2309,53 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
     ).toThrow();
     expect(() => ComponentQuerySchema.parse({ maxResults: 999 })).toThrow();
     expect(() => ComponentRegistrySnapshotSchema.parse({ registryId: 'BAD' })).toThrow();
+  });
+
+  it('46: validates Contract 46 component intelligence metadata & discovery schemas', () => {
+    const query = DiscoveryQuerySchema.parse({
+      naturalLanguageQuery: 'mobile account recovery form with no extra dependencies',
+      categories: ['authentication', 'forms'],
+      requiredAccessibilityCapabilities: ['keyboard-operable', 'form-error-identification'],
+      zeroDependenciesOnly: true,
+      maxResults: 10,
+    });
+    expect(query.categoryMatchMode).toBe('OR');
+    expect(query.strictAccessibilityVerification).toBe(false);
+    expect(() => DiscoveryQuerySchema.parse({ maxResults: 500 })).toThrow();
+    expect(() => DiscoveryQuerySchema.parse({ unknownFlag: true })).toThrow();
+    expect(() =>
+      ComponentMetadataProfileSchema.parse({
+        metadataVersion: '1.0.0',
+      }),
+    ).toThrow();
+    const emptyResult = DiscoveryResultSchema.parse({
+      status: 'NO_COMPATIBLE_COMPONENTS',
+      registryId: 'REG-0123456789AB',
+      registryHash: sha256,
+      totalCandidatesEvaluated: 113,
+      totalMatched: 0,
+      returnedCount: 0,
+      excludedCount: 113,
+      matches: [],
+      eliminatedByConstraint: [
+        {
+          constraint: 'zeroDependenciesOnly',
+          eliminatedCount: 2,
+          reason: 'Requires external package installation.',
+        },
+      ],
+      conflicts: [],
+      missingInformation: [],
+      alternativeSuggestions: [],
+      queryWarnings: [],
+      determinismNote: 'Deterministic ASCII ID tie-break.',
+    });
+    expect(emptyResult.status).toBe('NO_COMPATIBLE_COMPONENTS');
+    expect(() =>
+      MetadataCoverageReportSchema.parse({
+        totalComponents: -1,
+      }),
+    ).toThrow();
   });
 
   it('instantiates and serializes UIForgeError with correct taxonomy', () => {
