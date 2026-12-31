@@ -19,6 +19,7 @@ export default tseslint.config(
       parserOptions: {
         projectService: {
           allowDefaultProject: [
+            'packages/component-registry/tests/*.ts',
             'packages/contracts/tests/*.ts',
             'packages/core/tests/*.ts',
             'packages/design-engine/tests/*.ts',
