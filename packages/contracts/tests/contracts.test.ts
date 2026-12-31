@@ -46,6 +46,7 @@ import {
   DesignTokenArchitectureSchema,
   TokenDefinitionSchema,
   TokenValueSchema,
+  TypographySystemSchema,
   UIForgeError,
   ErrorCode,
   ErrorCategory,
@@ -2054,6 +2055,26 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
     expect(() =>
       DesignTokenArchitectureSchema.parse({ ...validArch, architectureId: 'BAD-ID' }),
     ).toThrow();
+  });
+
+  it('39: validates TypographySystem contract strictly and supports additive DTCG typography composite', () => {
+    expect(
+      TokenValueSchema.parse({
+        fontFamily: ['Source Serif 4', 'Georgia', 'serif'],
+        fontSize: '1rem',
+        fontWeight: 400,
+        letterSpacing: '0rem',
+        lineHeight: 1.65,
+      }),
+    ).toEqual({
+      fontFamily: ['Source Serif 4', 'Georgia', 'serif'],
+      fontSize: '1rem',
+      fontWeight: 400,
+      letterSpacing: '0rem',
+      lineHeight: 1.65,
+    });
+    expect(() => TypographySystemSchema.parse({ invalid: true })).toThrow();
+    expect(() => TypographySystemSchema.parse({ typographyId: 'BAD' })).toThrow();
   });
 
   it('instantiates and serializes UIForgeError with correct taxonomy', () => {
