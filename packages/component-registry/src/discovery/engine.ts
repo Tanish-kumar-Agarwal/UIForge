@@ -11,6 +11,7 @@ import {
   type DiscoveryQuery,
   type DiscoveryResult,
   type DiscoveryStatus,
+  type MetadataCoverageReport,
 } from '@uiforge/contracts';
 import { findBlockedExternalMatch } from '../shared/external-ecosystem.js';
 import { assertNoDangerousKeys } from '../shared/security.js';
@@ -559,4 +560,178 @@ export function runDiscoveryPipeline(
     determinismNote:
       'Deterministic ordering: normalized weighted score DESC, exactIdentityTier DESC, ASCII component ID ASC.',
   };
+}
+
+/**
+ * Computes honest structural vs verified-factual vs unknown coverage metrics across a registry.
+ */
+export function computeMetadataCoverageReport(
+  descriptors: ReadonlyArray<ComponentDescriptor>,
+): MetadataCoverageReport {
+  const dims = [
+    'id',
+    'name',
+    'category',
+    'source',
+    'sourceVersion',
+    'license',
+    'framework',
+    'dependencies',
+    'stylingRequirements',
+    'props',
+    'variants',
+    'responsive',
+    'accessibilityStatus',
+    'complexity',
+    'visualPreview',
+    'usageExamples',
+    'compatibilityConstraints',
+  ];
+  const structuralDimensionCoverage: Record<string, number> = Object.fromEntries(
+    dims.map((d) => [d, 0]),
+  );
+
+  let fullyStructurallyCompleteCount = 0;
+  let verifiedSourceCount = 0;
+  let verifiedLicenseCount = 0;
+  let externalRefsVerifiedCount = 0;
+  let externalRefsUnverifiedVersionCount = 0;
+  let frameworkAgnosticPatternCount = 0;
+  let verifiedImplementationFrameworkCount = 0;
+  let propsProposedCount = 0;
+  let propsVerifiedExecutableCount = 0;
+  let variantsStructuredCount = 0;
+  let actualScreenshotCount = 0;
+  let illustrativePreviewCount = 0;
+  let unavailableScreenshotCount = 0;
+  let executableExampleCount = 0;
+  let frameworkNeutralExampleCount = 0;
+  let runtimeA11yVerifiedCount = 0;
+  let unknownSourceVersionCount = 0;
+  let unverifiedLicenseCount = 0;
+  let unverifiedResponsiveCount = 0;
+
+  for (const d of descriptors) {
+    const m = d.metadata;
+    if (!m) continue;
+    let presentAll = true;
+    const checks: ReadonlyArray<readonly [string, boolean]> = [
+      ['id', Boolean(d.id && m.identity.stable)],
+      ['name', Boolean(d.name && m.naming.machineName)],
+      ['category', Boolean(d.primaryCategory && m.functionalClassifications.length > 0)],
+      ['source', Boolean(m.sourceRecord.sourceReferences.length > 0)],
+      ['sourceVersion', Boolean(m.sourceVersion.catalogueRevision)],
+      ['license', Boolean(m.licensing.consumptionPermissions.length > 0)],
+      ['framework', m.frameworkCompatibility.frameworks.length > 0],
+      ['dependencies', Boolean(m.dependencyProfile)],
+      ['stylingRequirements', m.stylingRequirements.declaredTokenRoleCount > 0],
+      ['props', m.props.length > 0],
+      ['variants', d.variants.length > 0 && Boolean(m.variantDimensions)],
+      ['responsive', Boolean(m.responsive.narrowContainerAdaptation)],
+      ['accessibilityStatus', Boolean(m.accessibilityStatus.status)],
+      ['complexity', Boolean(m.complexity.dimensions)],
+      ['visualPreview', Boolean(m.visualPreview.status)],
+      ['usageExamples', m.usageExamples.length > 0],
+      ['compatibilityConstraints', m.compatibilityConstraints.length > 0],
+    ];
+    for (const [k, ok] of checks) {
+      if (ok) structuralDimensionCoverage[k] = (structuralDimensionCoverage[k] ?? 0) + 1;
+      else presentAll = false;
+    }
+    if (presentAll) fullyStructurallyCompleteCount++;
+
+    if (
+      m.sourceRecord.verificationStatus === 'STATIC_METADATA_VERIFIED' ||
+      m.sourceRecord.verificationStatus === 'EXTERNALLY_VERIFIED'
+    ) {
+      verifiedSourceCount++;
+    }
+    if (
+      m.licensing.verificationStatus === 'VERIFIED' ||
+      m.licensing.verificationStatus === 'SNAPSHOT_VERIFIED'
+    ) {
+      verifiedLicenseCount++;
+    } else {
+      unverifiedLicenseCount++;
+    }
+    externalRefsVerifiedCount += m.sourceVersion.externalSourceVersions.length;
+    externalRefsUnverifiedVersionCount += m.sourceVersion.externalSourceVersions.filter(
+      (v) => v.versionStatus === 'UNVERIFIED_LATEST' || v.versionStatus === 'UNKNOWN',
+    ).length;
+    if (
+      m.sourceVersion.versionStatus === 'UNKNOWN' ||
+      m.sourceVersion.versionStatus === 'UNVERIFIED_LATEST'
+    ) {
+      unknownSourceVersionCount++;
+    }
+    if (m.frameworkCompatibility.conceptualPortability === 'FRAMEWORK_AGNOSTIC') {
+      frameworkAgnosticPatternCount++;
+    }
+    if (
+      m.frameworkCompatibility.frameworks.some(
+        (f) => f.compatibilityClass === 'VERIFIED_IMPLEMENTATION',
+      )
+    ) {
+      verifiedImplementationFrameworkCount++;
+    }
+    for (const p of m.props) {
+      if (p.verificationStatus === 'VERIFIED_IMPLEMENTATION') propsVerifiedExecutableCount++;
+      else propsProposedCount++;
+    }
+    variantsStructuredCount++;
+    if (
+      m.visualPreview.status === 'VERIFIED_LOCAL' ||
+      m.visualPreview.status === 'UI_FORGE_SPECIMEN'
+    ) {
+      actualScreenshotCount++;
+    } else if (m.visualPreview.status === 'ILLUSTRATIVE_PREVIEW') {
+      illustrativePreviewCount++;
+    } else {
+      unavailableScreenshotCount++;
+    }
+    for (const ex of m.usageExamples) {
+      if (ex.classification === 'VERIFIED_EXECUTABLE') executableExampleCount++;
+      else frameworkNeutralExampleCount++;
+    }
+    if (m.accessibilityStatus.runtimeVerified) runtimeA11yVerifiedCount++;
+    if (m.responsive.verificationStatus === 'UNVERIFIED') unverifiedResponsiveCount++;
+  }
+
+  return {
+    $schema: 'https://schemas.uiforge.dev/v1/component-metadata-coverage.json',
+    totalComponents: descriptors.length,
+    structuralDimensionCoverage,
+    fullyStructurallyCompleteCount,
+    verifiedSourceCount,
+    verifiedLicenseCount,
+    externalRefsVerifiedCount,
+    externalRefsUnverifiedVersionCount,
+    frameworkAgnosticPatternCount,
+    verifiedImplementationFrameworkCount,
+    propsProposedCount,
+    propsVerifiedExecutableCount,
+    variantsStructuredCount,
+    actualScreenshotCount,
+    illustrativePreviewCount,
+    unavailableScreenshotCount,
+    executableExampleCount,
+    frameworkNeutralExampleCount,
+    runtimeA11yVerifiedCount,
+    unknownValuesSummary: {
+      unknownSourceVersionCount,
+      unverifiedExternalPackageVersions: externalRefsUnverifiedVersionCount,
+      unverifiedLicenseCount,
+      unavailableScreenshots: unavailableScreenshotCount,
+      runtimeA11yUnverified: descriptors.length - runtimeA11yVerifiedCount,
+      unverifiedResponsiveCount,
+      executableCodeShipped: 0,
+    },
+  };
+}
+
+/**
+ * Convenience guard verifying normalized text has no hidden control characters.
+ */
+export function hasSafeQueryText(text: string): boolean {
+  return !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text) && normalizeDiscoveryText(text).length > 0;
 }
