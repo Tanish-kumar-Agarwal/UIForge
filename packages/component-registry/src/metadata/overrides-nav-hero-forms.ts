@@ -950,4 +950,413 @@ export const OVERRIDES_NAV_HERO_FORMS: Readonly<Record<string, ComponentMetadata
     ),
   },
 
+  // ---- FORMS (7) ----
+  'CMP-FORM-FIELD-CONTROL': {
+    functionalSynonyms: ['form input', 'text field', 'labeled input', 'input control'],
+    visualCharacteristics: ['structured', 'minimal', 'restrained'],
+    serverClientSuitability: 'HYBRID',
+    props: [
+      p('id', 'string', true, 'Stable unique DOM ID linking label, help text, and error.'),
+      p('name', 'string', true, 'Form submission field name.'),
+      p('label', 'string', true, 'Visible persistent field label (never placeholder-only).', {
+        a11y: 'Programmatically associated via htmlFor/for.',
+      }),
+      p(
+        'type',
+        'string',
+        false,
+        'Native HTML input type (text, email, password, number, tel, url).',
+        {
+          defaultValue: 'text',
+          allowedValues: ['text', 'email', 'password', 'number', 'tel', 'url', 'search'],
+        },
+      ),
+      p('value', 'string', false, 'Current field value.', { controlMode: 'DUAL' }),
+      p('error', 'string', false, 'Visible inline error message paired with aria-invalid.', {
+        a11y: 'Linked via aria-describedby.',
+      }),
+      p(
+        'required',
+        'boolean',
+        false,
+        'Marks mandatory field with visible indicator and attribute.',
+        { defaultValue: 'false', allowedValues: ['true', 'false'] },
+      ),
+    ],
+    variantDimensions: {
+      visual: ['default', 'error', 'read-only'],
+      size: ['small', 'default', 'large'],
+      state: ['default', 'focus', 'invalid', 'disabled', 'read-only'],
+      incompatibleCombinations: [
+        'Placeholder text alone without a persistent <label> fails WCAG SC 3.3.2.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation:
+        'Expands to 100% container width with 16px+ mobile font size preventing zoom glitches.',
+      overflowStrategy: 'Wraps long error text cleanly below input.',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'form-error-identification',
+      'accessible-naming',
+      'non-color-status',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'MEDIUM', 'LOW'),
+    complexityRationale:
+      'Simple native input primitive; correct label/description/error association is essential.',
+    usageExample: ex(
+      'Email input with accessible inline error',
+      'Capture a work email address with clear invalid-format feedback.',
+      'name="email", type="email", persistent label, and descriptive error string.',
+      { id: 'work-email', name: 'email', type: 'email', required: true },
+      'Associates label, hint, and error via IDs and marks invalid state non-colorfully.',
+      { antiUse: 'Never omit <label> or rely exclusively on red border color for errors.' },
+    ),
+  },
+  'CMP-FORM-FIELD-GROUP': {
+    functionalSynonyms: ['fieldset', 'input group', 'related form controls', 'address group'],
+    visualCharacteristics: ['structured', 'restrained', 'flat'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p(
+        'legend',
+        'string',
+        true,
+        'Concise group heading rendered inside native <fieldset>/<legend>.',
+      ),
+      p('description', 'string', false, 'Shared group instructions linked via aria-describedby.'),
+      p(
+        'columns',
+        '1 | 2',
+        false,
+        'Grid column count on wide viewports; always stacks on mobile.',
+        { defaultValue: '1', allowedValues: ['1', '2'] },
+      ),
+    ],
+    variantDimensions: {
+      layout: ['stacked', 'two-column-responsive'],
+      density: ['compact', 'comfortable'],
+      state: ['default', 'disabled'],
+      incompatibleCombinations: [
+        'Visual section heading outside <fieldset> without <legend> breaks group announcement.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Always collapses multi-column groups to single column on narrow viewports.',
+      overflowStrategy: 'Logical spacing prevents crowded label pairs.',
+    },
+    a11yCapabilities: ['keyboard-operable', 'accessible-naming', 'form-error-identification'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Native HTML <fieldset> grouping with responsive grid layout.',
+    usageExample: ex(
+      'Shipping address field group',
+      'Group Street, City, Postal Code, and Country fields logically.',
+      'legend="Shipping address" wrapping 4 labeled field controls.',
+      { legend: 'Shipping address', columns: 2 },
+      'Screen readers announce group context before each nested input.',
+      { antiUse: 'Avoid grouping unrelated settings into a single oversized fieldset.' },
+    ),
+  },
+  'CMP-FORM-SEARCH': {
+    functionalSynonyms: ['search bar', 'search box', 'query input', 'site search'],
+    visualCharacteristics: ['minimal', 'structured', 'restrained'],
+    serverClientSuitability: 'HYBRID',
+    props: [
+      p('value', 'string', true, 'Current search query string.', { controlMode: 'DUAL' }),
+      p(
+        'onSubmit',
+        '(query: string) => void',
+        true,
+        'Executes search on submit button click or Enter key.',
+        { controlMode: 'CONTROLLED' },
+      ),
+      p(
+        'placeholder',
+        'string',
+        false,
+        'Short example query hint (never replaces accessible label).',
+      ),
+      p('clearable', 'boolean', false, 'Shows accessible Clear button when value is non-empty.', {
+        defaultValue: 'true',
+        allowedValues: ['true', 'false'],
+      }),
+    ],
+    variantDimensions: {
+      visual: ['inline', 'header-compact'],
+      size: ['small', 'default'],
+      state: ['empty', 'typing', 'loading', 'clear-visible'],
+      incompatibleCombinations: [
+        'Search input with no visible submit trigger or accessible name hurts touch/SR usability.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation:
+        'Stretches full width with comfortable clear/submit touch targets.',
+      overflowStrategy: 'Truncates long query cleanly inside input box.',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'accessible-naming',
+      'landmark-navigation',
+      'touch-friendly-target',
+      'live-region',
+    ],
+    complexityDims: cx('LOW', 'MEDIUM', 'LOW', 'LOW', 'LOW', 'MEDIUM', 'LOW'),
+    complexityRationale:
+      'Straightforward search landmark with optional debounce, clear control, and live match count pairing.',
+    usageExample: ex(
+      'Catalog search bar with clear control',
+      'Let shoppers search a product catalog from desktop or mobile.',
+      'role="search" form with labeled input, Submit button, and Clear action.',
+      { clearable: true, value: '' },
+      'Submits on Enter or button click and returns focus to input after Clear.',
+      {
+        antiUse:
+          'Avoid firing disruptive navigation on every single keystroke without user consent.',
+      },
+    ),
+  },
+  'CMP-FORM-FILTERING': {
+    functionalSynonyms: ['filter panel', 'faceted filters', 'filter bar', 'dataset filter'],
+    visualCharacteristics: ['structured', 'high-density', 'restrained'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p(
+        'facets',
+        'ReadonlyArray<{ key: string; label: string; options: string[] }>',
+        true,
+        'Available filter dimensions and valid values.',
+      ),
+      p('activeFilters', 'Record<string, string[]>', true, 'Selected filter values.', {
+        controlMode: 'CONTROLLED',
+      }),
+      p(
+        'onChange',
+        '(next: Record<string, string[]>) => void',
+        true,
+        'Updates active filter state.',
+        { controlMode: 'CONTROLLED' },
+      ),
+      p('onReset', '() => void', true, 'Clears all active filters deterministically.'),
+    ],
+    variantDimensions: {
+      layout: ['inline-toolbar', 'sidebar-facets', 'drawer-mobile'],
+      density: ['compact', 'comfortable'],
+      state: ['no-filters', 'filtered', 'zero-matches'],
+      incompatibleCombinations: [
+        'Applying hidden filters with no visible active-chip/reset cue traps users in empty views.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'COLLAPSE_TO_DRAWER',
+      narrowContainerAdaptation:
+        'Collapses facet sidebar into an explicit "Filters (N)" drawer button on mobile.',
+      mobileBehavior: 'Shows applied filter count on trigger and Clear All inside drawer.',
+      overflowStrategy: 'Scrollable facet list with sticky Apply/Clear actions.',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'accessible-naming',
+      'live-region',
+      'non-color-status',
+      'touch-friendly-target',
+      'focus-restoration',
+    ],
+    complexityDims: cx('MEDIUM', 'MEDIUM', 'MEDIUM', 'LOW', 'MEDIUM', 'MEDIUM', 'HIGH'),
+    complexityRationale:
+      'Active filter synchronization, live result announcements, and mobile drawer collapse drive medium-high effort.',
+    usageExample: ex(
+      'Large dataset toolbar filters',
+      'Filter a 5,000-row ledger by Status, Region, and Date range.',
+      '3 facet definitions and active filter map with explicit Reset action.',
+      { facetCount: 3, layout: 'inline-toolbar' },
+      'Announces updated row count politely and lets users inspect or clear each active filter.',
+      { antiUse: 'Never auto-reset unrelated user filters silently when toggling one facet.' },
+    ),
+  },
+  'CMP-FORM-MULTI-STEP': {
+    functionalSynonyms: ['wizard form', 'stepped form', 'onboarding wizard', 'multi-page form'],
+    visualCharacteristics: ['structured', 'spacious', 'restrained'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p(
+        'steps',
+        'ReadonlyArray<{ id: string; title: string; complete: boolean }>',
+        true,
+        'Ordered step definitions with honest completion status.',
+      ),
+      p('currentStepIndex', 'number', true, '0-indexed active step.', {
+        controlMode: 'CONTROLLED',
+        constraints: ['0 <= index < steps.length'],
+      }),
+      p('onStepChange', '(index: number) => void', true, 'Handles validated Next/Back navigation.'),
+      p('allowDraftSave', 'boolean', false, 'Enables preserving partial user entries.', {
+        defaultValue: 'false',
+        allowedValues: ['true', 'false'],
+      }),
+    ],
+    variantDimensions: {
+      layout: ['linear-stepper', 'sidebar-steps'],
+      interaction: ['sequential-validated', 'free-jump-after-complete'],
+      state: ['step-active', 'step-invalid', 'step-complete', 'submitting'],
+      incompatibleCombinations: [
+        'Clearing previous step inputs on Back navigation destroys user work.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Compresses horizontal step bar to "Step X of N: Title" progress summary on mobile.',
+      overflowStrategy: 'Never squeeze 6 full step labels horizontally onto 320px.',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'form-error-identification',
+      'accessible-naming',
+      'live-region',
+      'non-color-status',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('HIGH', 'HIGH', 'MEDIUM', 'LOW', 'HIGH', 'HIGH', 'HIGH'),
+    complexityRationale:
+      'Cross-step state persistence, focus transfer to new step heading, error recovery, and mobile progress compression.',
+    usageExample: ex(
+      'Patient intake multi-step form',
+      'Collect contact, insurance, and consent details cleanly in 3 manageable steps.',
+      '3 validated steps preserving entered data when navigating Back/Next.',
+      { currentStepIndex: 0, stepCount: 3, allowDraftSave: true },
+      'Moves focus to active step heading on transition and summarizes validation errors cleanly.',
+      { antiUse: 'Do not split a simple 3-field form into a multi-step wizard unnecessarily.' },
+    ),
+    compatibilityConstraints: [
+      cst(
+        'CMP-CST-WIZ-CLIENT',
+        'SERVER_CLIENT',
+        'HARD_INCOMPATIBILITY',
+        'Stateful wizard navigation',
+        'Step navigation, draft state, and per-step validation require client interactivity (progressive enhancement optional).',
+        { ruleType: 'requires-client-runtime' },
+      ),
+    ],
+  },
+  'CMP-FORM-SETTINGS': {
+    functionalSynonyms: [
+      'preferences form',
+      'account settings',
+      'configuration panel',
+      'options form',
+    ],
+    visualCharacteristics: ['structured', 'restrained', 'spacious'],
+    serverClientSuitability: 'HYBRID',
+    props: [
+      p(
+        'sections',
+        'ReadonlyArray<{ id: string; title: string; fields: FieldGroup[] }>',
+        true,
+        'Grouped configuration sections with clear descriptions.',
+      ),
+      p('dirty', 'boolean', true, 'Tracks unsaved local edits.', {
+        controlMode: 'CONTROLLED',
+        allowedValues: ['true', 'false'],
+      }),
+      p(
+        'onSave',
+        '(values: Record<string, unknown>) => void',
+        true,
+        'Commits validated section changes.',
+      ),
+      p('onDiscard', '() => void', true, 'Reverts unsaved edits back to persisted values.'),
+    ],
+    variantDimensions: {
+      layout: ['sectioned-cards', 'divided-rows'],
+      interaction: ['explicit-save-bar', 'instant-toggle-feedback'],
+      state: ['clean', 'dirty', 'saving', 'saved', 'save-error'],
+      incompatibleCombinations: [
+        'Instant destructive changes inside settings without confirmation risk accidental loss.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Stacks setting description above control column on narrow containers.',
+      overflowStrategy: 'Sticky save bar respects mobile safe-area inset and focus visibility.',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'form-error-identification',
+      'accessible-naming',
+      'live-region',
+      'non-color-status',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('MEDIUM', 'MEDIUM', 'MEDIUM', 'LOW', 'MEDIUM', 'MEDIUM', 'MEDIUM'),
+    complexityRationale:
+      'Dirty-state tracking, explicit save/discard confirmation, and clear section semantics.',
+    usageExample: ex(
+      'Workspace notification preferences',
+      'Configure email, digest, and alert preferences with explicit Save/Discard bar.',
+      '3 grouped preference sections with dirty flag and optimistic/error feedback.',
+      { dirty: true, sectionCount: 3 },
+      'Surfaces unsaved changes clearly and announces save completion politely.',
+      { antiUse: 'Never claim changes persisted before backend confirmation returns.' },
+    ),
+  },
+  'CMP-FORM-SUBMISSION-STATE': {
+    functionalSynonyms: ['form feedback', 'validation summary', 'submit banner', 'form status'],
+    visualCharacteristics: ['structured', 'high-contrast', 'minimal'],
+    serverClientSuitability: 'HYBRID',
+    props: [
+      p(
+        'status',
+        "'idle' | 'submitting' | 'succeeded' | 'failed'",
+        true,
+        'Current submission lifecycle status.',
+        { allowedValues: ['idle', 'submitting', 'succeeded', 'failed'], defaultValue: 'idle' },
+      ),
+      p('summaryMessage', 'string', false, 'Human-readable outcome or error heading.'),
+      p(
+        'fieldErrors',
+        'ReadonlyArray<{ fieldId: string; message: string }>',
+        false,
+        'Jump links pointing directly to invalid inputs.',
+      ),
+    ],
+    variantDimensions: {
+      visual: ['inline-banner', 'error-summary-box'],
+      state: ['idle', 'submitting', 'succeeded', 'failed'],
+      incompatibleCombinations: [
+        'Toast-only form errors that auto-dismiss prevent users from correcting fields.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation: 'Spans full form width with tappable error jump links.',
+      overflowStrategy: 'Wraps long server error messages gracefully.',
+    },
+    a11yCapabilities: [
+      'form-error-identification',
+      'live-region',
+      'non-color-status',
+      'focus-restoration',
+    ],
+    complexityDims: cx('LOW', 'MEDIUM', 'LOW', 'LOW', 'LOW', 'HIGH', 'LOW'),
+    complexityRationale:
+      'Modest markup; accurate live-region politeness and focus movement on failure require care.',
+    usageExample: ex(
+      'Accessible form error summary',
+      'Surface 3 server-side validation failures above a registration form.',
+      'status="failed" with 3 fieldId jump links.',
+      { status: 'failed', errorCount: 3 },
+      'Focuses summary heading, announces failure cleanly, and lets users jump straight to each field.',
+      {
+        antiUse: 'Do not suppress backend error reasons behind vague "Something went wrong" text.',
+      },
+    ),
+  },
 };
