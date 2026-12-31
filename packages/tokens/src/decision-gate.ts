@@ -7,6 +7,7 @@ import {
   type DecisionEligibilityResult,
   type DesignDecisionRecord,
 } from '@uiforge/contracts';
+import { detectZeroMotionIntent } from './shared/polarity.js';
 import type { EvaluateDecisionEligibilityOptions } from './types.js';
 import { dedupeStrings, sha256 } from './utils.js';
 
@@ -15,9 +16,6 @@ const DARK_PROHIBITED_REGEX =
 
 const LIGHT_PROHIBITED_REGEX =
   /\b(?:no|never|neither|avoid|forbid|prohibit|exclude|without|ban|do\s+not|don'?t)\b[^|.]{0,30}\blight(?:\s+mode|\s+theme)?\b|\blight(?:\s+mode|\s+theme)?\s+(?:is\s+)?(?:prohibited|forbidden|banned|excluded|disallowed|not\s+allowed)\b/i;
-
-const MOTION_PROHIBITED_REGEX =
-  /\b(?:(?:no|never|avoid|zero|disable|without|forbid|prohibit|ban)\s+(?:any\s+)?(?:animations?|motion)|static\s+(?:ui|interface)\s+only|(?:animations?|motion)\s+(?:is\s+)?(?:prohibited|forbidden|banned|disabled|not\s+allowed)|0ms\s+only)\b/i;
 
 function computeDecisionRecordHash(
   record: Omit<DesignDecisionRecord, 'decisionId' | 'decisionHash'>,
@@ -90,7 +88,7 @@ function extractZeroMotionEnforced(
       corpus.push(item.statement);
     }
   }
-  return corpus.some((line) => MOTION_PROHIBITED_REGEX.test(line));
+  return corpus.some((line) => detectZeroMotionIntent(line));
 }
 
 /**
