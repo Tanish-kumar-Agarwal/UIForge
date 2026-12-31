@@ -50,6 +50,9 @@ import {
   ColorSystemSchema,
   LayoutSystemSchema,
   MotionSystemSchema,
+  DesignSystemExportManifestSchema,
+  ConsistencyValidationReportSchema,
+  SafeRelativeArtifactPathSchema,
   UIForgeError,
   ErrorCode,
   ErrorCategory,
@@ -2090,6 +2093,19 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
     expect(() => LayoutSystemSchema.parse({ layoutId: 'BAD' })).toThrow();
     expect(() => MotionSystemSchema.parse({ invalid: true })).toThrow();
     expect(() => MotionSystemSchema.parse({ motionId: 'BAD' })).toThrow();
+  });
+
+  it('43 & 44: reject malformed export manifest, traversal paths, and consistency report payloads strictly', () => {
+    expect(() => DesignSystemExportManifestSchema.parse({ invalid: true })).toThrow();
+    expect(() => DesignSystemExportManifestSchema.parse({ exportId: 'BAD' })).toThrow();
+    expect(() => SafeRelativeArtifactPathSchema.parse('../escape.css')).toThrow();
+    expect(() => SafeRelativeArtifactPathSchema.parse('/etc/passwd')).toThrow();
+    expect(() => SafeRelativeArtifactPathSchema.parse('a\\b.css')).toThrow();
+    expect(SafeRelativeArtifactPathSchema.parse('themes/dark.tokens.json')).toBe(
+      'themes/dark.tokens.json',
+    );
+    expect(() => ConsistencyValidationReportSchema.parse({ invalid: true })).toThrow();
+    expect(() => ConsistencyValidationReportSchema.parse({ reportId: 'BAD' })).toThrow();
   });
 
   it('instantiates and serializes UIForgeError with correct taxonomy', () => {
