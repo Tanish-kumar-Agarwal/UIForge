@@ -20,6 +20,7 @@ export default tseslint.config(
         projectService: {
           allowDefaultProject: [
             'packages/component-registry/tests/*.ts',
+            'packages/component-registry/tests/fixtures/*.ts',
             'packages/contracts/tests/*.ts',
             'packages/core/tests/*.ts',
             'packages/design-engine/tests/*.ts',
@@ -27,7 +28,7 @@ export default tseslint.config(
             'packages/project-analyzer/tests/*.ts',
             'packages/tokens/tests/*.ts',
           ],
-          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 20,
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 30,
         },
         tsconfigRootDir: import.meta.dirname,
       },
