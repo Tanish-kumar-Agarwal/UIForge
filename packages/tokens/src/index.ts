@@ -15,3 +15,7 @@ export * from './architecture-builder.js';
 export * from './reporter.js';
 export * from './typography/index.js';
 export * from './color/index.js';
+export * from './shared/polarity.js';
+export * from './shared/upstream-verify.js';
+export * from './layout/index.js';
+export * from './motion/index.js';
