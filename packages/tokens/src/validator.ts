@@ -56,6 +56,11 @@ function inferValueKindMatchesType(type: DtcgTokenType, value: TokenValue): bool
       'timingFunction' in value
     );
   }
+  if (type === 'typography') {
+    return (
+      typeof value === 'object' && value !== null && !Array.isArray(value) && 'lineHeight' in value
+    );
+  }
   return false;
 }
 
@@ -84,6 +89,23 @@ function collectCompositeAliases(
       if (typeof value.timingFunction === 'string') {
         const tf = extractAliasTarget(value.timingFunction);
         if (tf) refs.push({ field: 'timingFunction', target: tf, expectedType: 'cubicBezier' });
+      }
+    } else if ('lineHeight' in value) {
+      if (typeof value.fontFamily === 'string') {
+        const ff = extractAliasTarget(value.fontFamily);
+        if (ff) refs.push({ field: 'fontFamily', target: ff, expectedType: 'fontFamily' });
+      }
+      const fs = extractAliasTarget(value.fontSize);
+      if (fs) refs.push({ field: 'fontSize', target: fs, expectedType: 'dimension' });
+      if (typeof value.fontWeight === 'string') {
+        const fw = extractAliasTarget(value.fontWeight);
+        if (fw) refs.push({ field: 'fontWeight', target: fw, expectedType: 'fontWeight' });
+      }
+      const ls = extractAliasTarget(value.letterSpacing);
+      if (ls) refs.push({ field: 'letterSpacing', target: ls, expectedType: 'dimension' });
+      if (typeof value.lineHeight === 'string') {
+        const lh = extractAliasTarget(value.lineHeight);
+        if (lh) refs.push({ field: 'lineHeight', target: lh, expectedType: 'number' });
       }
     }
   }
@@ -346,7 +368,10 @@ export function validateTokenSystem(
       }
     } else if (token.tier === 'semantic') {
       const isComposite =
-        token.$type === 'shadow' || token.$type === 'border' || token.$type === 'transition';
+        token.$type === 'shadow' ||
+        token.$type === 'border' ||
+        token.$type === 'transition' ||
+        token.$type === 'typography';
       if (!aliasTarget && !isComposite) {
         addIssue({
           code: 'TIER_VIOLATION',

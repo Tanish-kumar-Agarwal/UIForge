@@ -448,6 +448,56 @@ export function validateLiteralValueForType(type: DtcgTokenType, value: TokenVal
       }
       return null;
     }
+    case 'typography': {
+      if (
+        typeof value !== 'object' ||
+        value === null ||
+        Array.isArray(value) ||
+        !('lineHeight' in value)
+      ) {
+        return 'typography token value must be a structured { fontFamily, fontSize, fontWeight, letterSpacing, lineHeight } object.';
+      }
+      if (typeof value.fontFamily === 'string') {
+        const s = checkSafeTokenString(value.fontFamily, { allowAlias: true });
+        if (s) return s;
+      } else {
+        const err = validateLiteralValueForType('fontFamily', value.fontFamily);
+        if (err) return err;
+      }
+      for (const dimField of ['fontSize', 'letterSpacing'] as const) {
+        const raw = value[dimField];
+        const s = checkSafeTokenString(raw, { allowAlias: true });
+        if (s) return s;
+        if (!extractAliasTarget(raw) && !DIMENSION_REGEX.test(raw.trim())) {
+          return `Invalid typography ${dimField} '${raw}'.`;
+        }
+      }
+      if (typeof value.fontWeight === 'string') {
+        const s = checkSafeTokenString(value.fontWeight, { allowAlias: true });
+        if (s) return s;
+        if (!extractAliasTarget(value.fontWeight)) {
+          const err = validateLiteralValueForType('fontWeight', value.fontWeight);
+          if (err) return err;
+        }
+      } else {
+        const err = validateLiteralValueForType('fontWeight', value.fontWeight);
+        if (err) return err;
+      }
+      if (typeof value.lineHeight === 'string') {
+        const s = checkSafeTokenString(value.lineHeight, { allowAlias: true });
+        if (s) return s;
+        if (!extractAliasTarget(value.lineHeight)) {
+          return `typography.lineHeight string '${value.lineHeight}' must be a valid alias to a number token.`;
+        }
+      } else if (
+        typeof value.lineHeight !== 'number' ||
+        !Number.isFinite(value.lineHeight) ||
+        value.lineHeight <= 0
+      ) {
+        return `Invalid typography.lineHeight '${String(value.lineHeight)}'; expected positive finite number multiplier.`;
+      }
+      return null;
+    }
   }
 }
 

@@ -275,7 +275,7 @@ export function toDtcgDurationObject(raw: string): { value: number; unit: 'ms' |
   return { value, unit: match[2] as 'ms' | 's' };
 }
 
-function serializeValueToDtcg202510(
+export function serializeValueToDtcg202510(
   type: DtcgTokenType,
   value: TokenValue,
   tokenPath: string,
@@ -391,6 +391,34 @@ function serializeValueToDtcg202510(
         );
       }
       return { duration, delay, timingFunction: value.timingFunction };
+    }
+    case 'typography': {
+      if (
+        typeof value !== 'object' ||
+        value === null ||
+        Array.isArray(value) ||
+        !('lineHeight' in value)
+      ) {
+        throw new Error(`Token '${tokenPath}' has invalid typography structure.`);
+      }
+      const fontSize = extractAliasTarget(value.fontSize)
+        ? value.fontSize
+        : toDtcgDimensionObject(value.fontSize);
+      const letterSpacing = extractAliasTarget(value.letterSpacing)
+        ? value.letterSpacing
+        : toDtcgDimensionObject(value.letterSpacing);
+      if (!fontSize || !letterSpacing) {
+        throw new Error(
+          `Typography token '${tokenPath}' contains fontSize/letterSpacing outside DTCG 2025.10 dimension units ('px' | 'rem').`,
+        );
+      }
+      return {
+        fontFamily: value.fontFamily,
+        fontSize,
+        fontWeight: value.fontWeight,
+        letterSpacing,
+        lineHeight: value.lineHeight,
+      };
     }
     default:
       return value;
@@ -653,6 +681,36 @@ function validateValueIn202510(type: DtcgTokenType, value: unknown): string | nu
       if (!extractAliasTarget(obj.timingFunction)) {
         const tfErr = validateValueIn202510('cubicBezier', obj.timingFunction);
         if (tfErr) return `transition.timingFunction: ${tfErr}`;
+      }
+      return null;
+    }
+    case 'typography': {
+      if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+        return 'typography $value must be a structured object.';
+      }
+      const obj = value as Record<string, unknown>;
+      if (!extractAliasTarget(obj.fontFamily)) {
+        const ffErr = validateValueIn202510('fontFamily', obj.fontFamily);
+        if (ffErr) return `typography.fontFamily: ${ffErr}`;
+      }
+      for (const f of ['fontSize', 'letterSpacing'] as const) {
+        if (!extractAliasTarget(obj[f])) {
+          const dErr = validateDtcgDimensionObject(obj[f]);
+          if (dErr) return `typography.${f}: ${dErr}`;
+        }
+      }
+      if (!extractAliasTarget(obj.fontWeight)) {
+        const fwErr = validateValueIn202510('fontWeight', obj.fontWeight);
+        if (fwErr) return `typography.fontWeight: ${fwErr}`;
+      }
+      if (!extractAliasTarget(obj.lineHeight)) {
+        if (
+          typeof obj.lineHeight !== 'number' ||
+          !Number.isFinite(obj.lineHeight) ||
+          obj.lineHeight <= 0
+        ) {
+          return `typography.lineHeight '${String(obj.lineHeight)}' must be a positive finite number multiplier.`;
+        }
       }
       return null;
     }
@@ -978,6 +1036,13 @@ export function validateDtcgDocument(
         checks.push({ field: 'duration', raw: t.duration, expected: 'duration' });
         checks.push({ field: 'delay', raw: t.delay, expected: 'duration' });
         checks.push({ field: 'timingFunction', raw: t.timingFunction, expected: 'cubicBezier' });
+      } else if ('lineHeight' in compositeVal) {
+        const ty = compositeVal as Record<string, unknown>;
+        checks.push({ field: 'fontFamily', raw: ty.fontFamily, expected: 'fontFamily' });
+        checks.push({ field: 'fontSize', raw: ty.fontSize, expected: 'dimension' });
+        checks.push({ field: 'fontWeight', raw: ty.fontWeight, expected: 'fontWeight' });
+        checks.push({ field: 'letterSpacing', raw: ty.letterSpacing, expected: 'dimension' });
+        checks.push({ field: 'lineHeight', raw: ty.lineHeight, expected: 'number' });
       }
       for (const chk of checks) {
         const target = extractDtcgAliasTarget(chk.raw);

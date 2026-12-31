@@ -13,3 +13,4 @@ export * from './validator.js';
 export * from './dtcg.js';
 export * from './architecture-builder.js';
 export * from './reporter.js';
+export * from './typography/index.js';
