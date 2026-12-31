@@ -152,38 +152,39 @@ export function extractTypographyConstraints(
 
   const mobileFirst = Boolean(
     overrides.mobileFirst ||
-      productCategory === 'consumer-applications' ||
-      /\b(?:mobile[\s-](?:first|app|reader|editorial|news)|commuters?\s+on\s+phones|handheld|smartphone)\b/.test(
-        corpus,
-      ),
+    productCategory === 'consumer-applications' ||
+    /\b(?:mobile[\s-](?:first|app|reader|editorial|news)|commuters?\s+on\s+phones|handheld|smartphone)\b/.test(
+      corpus,
+    ),
   );
 
   const offlineOnly = Boolean(
     overrides.offlineOnly ||
-      /\b(?:offline[\s-]only|air[\s-]?gapped|no\s+internet|without\s+network|local\s+fonts?\s+only)\b/.test(
-        corpus,
-      ),
+    /\b(?:offline[\s-]only|air[\s-]?gapped|no\s+internet|without\s+network|local\s+fonts?\s+only)\b/.test(
+      corpus,
+    ),
   );
   const externalFontsProhibited = Boolean(
     offlineOnly ||
-      overrides.prohibitExternalFonts ||
-      /\b(?:no|never|avoid|prohibit|forbid|ban|without)\s+(?:any\s+)?(?:external|remote|cdn|google)\s+fonts?\b|\b(?:external|remote|cdn|google)\s+fonts?\s+(?:prohibited|forbidden|banned|not\s+allowed)\b/.test(
-        corpus,
-      ),
+    overrides.prohibitExternalFonts ||
+    /\b(?:no|never|avoid|prohibit|forbid|ban|without)\s+(?:any\s+)?(?:external|remote|cdn|google)\s+fonts?\b|\b(?:external|remote|cdn|google)\s+fonts?\s+(?:prohibited|forbidden|banned|not\s+allowed)\b/.test(
+      corpus,
+    ),
   );
 
   const disallowSerif = Boolean(
     overrides.disallowSerif ||
-      /\b(?:no|never|avoid|prohibit|forbid|ban|without)\s+(?:any\s+)?serif(?:\s+fonts?)?\b|\bserif(?:\s+fonts?)?\s+(?:prohibited|forbidden|banned|not\s+allowed)\b/.test(
-        corpus,
-      ),
+    /\b(?:no|never|avoid|prohibit|forbid|ban|without)\s+(?:any\s+)?serif(?:\s+fonts?)?\b|\bserif(?:\s+fonts?)?\s+(?:prohibited|forbidden|banned|not\s+allowed)\b/.test(
+      corpus,
+    ),
   );
   const requireSerif = Boolean(
-    overrides.requireSerif || /\b(?:serif\s+only|must\s+use\s+serif|require\s+serif)\b/.test(corpus),
+    overrides.requireSerif ||
+    /\b(?:serif\s+only|must\s+use\s+serif|require\s+serif)\b/.test(corpus),
   );
   const requireSingleFamily = Boolean(
     overrides.requireSingleFamily ||
-      /\b(?:single[\s-]family\s+only|one\s+font\s+family\s+only|only\s+one\s+font)\b/.test(corpus),
+    /\b(?:single[\s-]family\s+only|one\s+font\s+family\s+only|only\s+one\s+font)\b/.test(corpus),
   );
 
   if (disallowSerif && requireSerif) {
@@ -289,8 +290,7 @@ export function selectFontPairing(params: {
   const isLuxury = primary === 'VDIR-LUXURY';
   const isIndustrial = primary === 'VDIR-INDUSTRIAL';
   const isBrutalistOrExp = primary === 'VDIR-BRUTALIST' || primary === 'VDIR-EXPERIMENTAL';
-  const isConsumerOrPlayful =
-    primary === 'VDIR-CONSUMER-FRIENDLY' || primary === 'VDIR-PLAYFUL';
+  const isConsumerOrPlayful = primary === 'VDIR-CONSUMER-FRIENDLY' || primary === 'VDIR-PLAYFUL';
 
   // Code slot ALWAYS resolves to a genuine monospace family: webfont mono ONLY when code content is likely,
   // otherwise zero-download OS `system-mono-stack` (never falsely assigns proportional sans to code!).
@@ -878,18 +878,114 @@ export function buildTypeScale(params: {
     alignEnd?: boolean;
     floorRem?: number;
   }> = [
-    { role: 'caption', fontSlot: 'control', stepPow: -2, weightRole: 'secondary', baseLeading: 1.35, baseTrackingEm: 0.01, floorRem: 0.75 },
-    { role: 'label', fontSlot: 'control', stepPow: -1, weightRole: 'control', baseLeading: 1.3, baseTrackingEm: isIndustrialOrDense(primary) ? 0.04 : 0.02, textTransform: primary === 'VDIR-INDUSTRIAL' ? 'uppercase' : 'none', floorRem: 0.75 },
-    { role: 'control', fontSlot: 'control', stepPow: -0.5, weightRole: 'control', baseLeading: 1.25, baseTrackingEm: 0, floorRem: 0.875 },
-    { role: 'bodySmall', fontSlot: 'body', stepPow: -1, weightRole: 'body', baseLeading: 1.45, baseTrackingEm: 0, floorRem: 0.8125 },
-    { role: 'body', fontSlot: 'body', stepPow: 0, weightRole: 'body', baseLeading: (isEditorial ? 1.65 : isDense ? 1.45 : 1.5) + xHeightBoost, baseTrackingEm: 0, floorRem: 0.875 },
-    { role: 'bodyLarge', fontSlot: 'body', stepPow: 1, weightRole: 'body', baseLeading: isEditorial ? 1.6 : 1.5, baseTrackingEm: 0 },
-    { role: 'subheading', fontSlot: 'heading', stepPow: 1.5, weightRole: 'heading', baseLeading: 1.3, baseTrackingEm: -0.005 },
-    { role: 'sectionHeading', fontSlot: 'heading', stepPow: 2, weightRole: 'heading', baseLeading: 1.25, baseTrackingEm: -0.01, fluidRange: true },
-    { role: 'pageHeading', fontSlot: 'heading', stepPow: 3, weightRole: 'display', baseLeading: 1.18, baseTrackingEm: -0.015, fluidRange: true },
-    { role: 'display', fontSlot: 'display', stepPow: 4, weightRole: 'display', baseLeading: 1.12, baseTrackingEm: -0.02, fluidRange: true },
-    { role: 'numeric', fontSlot: 'numeric', stepPow: 0, weightRole: 'numeric', baseLeading: 1.3, baseTrackingEm: 0, variantNumeric: ['tabular-nums', 'lining-nums'], alignEnd: true },
-    { role: 'code', fontSlot: 'code', stepPow: -0.5, weightRole: 'code', baseLeading: 1.55, baseTrackingEm: 0, floorRem: 0.8125 },
+    {
+      role: 'caption',
+      fontSlot: 'control',
+      stepPow: -2,
+      weightRole: 'secondary',
+      baseLeading: 1.35,
+      baseTrackingEm: 0.01,
+      floorRem: 0.75,
+    },
+    {
+      role: 'label',
+      fontSlot: 'control',
+      stepPow: -1,
+      weightRole: 'control',
+      baseLeading: 1.3,
+      baseTrackingEm: isIndustrialOrDense(primary) ? 0.04 : 0.02,
+      textTransform: primary === 'VDIR-INDUSTRIAL' ? 'uppercase' : 'none',
+      floorRem: 0.75,
+    },
+    {
+      role: 'control',
+      fontSlot: 'control',
+      stepPow: -0.5,
+      weightRole: 'control',
+      baseLeading: 1.25,
+      baseTrackingEm: 0,
+      floorRem: 0.875,
+    },
+    {
+      role: 'bodySmall',
+      fontSlot: 'body',
+      stepPow: -1,
+      weightRole: 'body',
+      baseLeading: 1.45,
+      baseTrackingEm: 0,
+      floorRem: 0.8125,
+    },
+    {
+      role: 'body',
+      fontSlot: 'body',
+      stepPow: 0,
+      weightRole: 'body',
+      baseLeading: (isEditorial ? 1.65 : isDense ? 1.45 : 1.5) + xHeightBoost,
+      baseTrackingEm: 0,
+      floorRem: 0.875,
+    },
+    {
+      role: 'bodyLarge',
+      fontSlot: 'body',
+      stepPow: 1,
+      weightRole: 'body',
+      baseLeading: isEditorial ? 1.6 : 1.5,
+      baseTrackingEm: 0,
+    },
+    {
+      role: 'subheading',
+      fontSlot: 'heading',
+      stepPow: 1.5,
+      weightRole: 'heading',
+      baseLeading: 1.3,
+      baseTrackingEm: -0.005,
+    },
+    {
+      role: 'sectionHeading',
+      fontSlot: 'heading',
+      stepPow: 2,
+      weightRole: 'heading',
+      baseLeading: 1.25,
+      baseTrackingEm: -0.01,
+      fluidRange: true,
+    },
+    {
+      role: 'pageHeading',
+      fontSlot: 'heading',
+      stepPow: 3,
+      weightRole: 'display',
+      baseLeading: 1.18,
+      baseTrackingEm: -0.015,
+      fluidRange: true,
+    },
+    {
+      role: 'display',
+      fontSlot: 'display',
+      stepPow: 4,
+      weightRole: 'display',
+      baseLeading: 1.12,
+      baseTrackingEm: -0.02,
+      fluidRange: true,
+    },
+    {
+      role: 'numeric',
+      fontSlot: 'numeric',
+      stepPow: 0,
+      weightRole: 'numeric',
+      baseLeading: 1.3,
+      baseTrackingEm: 0,
+      variantNumeric: ['tabular-nums', 'lining-nums'],
+      alignEnd: true,
+    },
+    {
+      role: 'code',
+      fontSlot: 'code',
+      stepPow: -0.5,
+      weightRole: 'code',
+      baseLeading: 1.55,
+      baseTrackingEm: 0,
+      floorRem: 0.8125,
+    },
   ];
 
   const steps: TypographyScaleStep[] = roleSpecs.map((spec) => {
@@ -902,7 +998,8 @@ export function buildTypeScale(params: {
     );
     const rawEm = overrides.letterSpacingEmOverrides?.[spec.role] ?? spec.baseTrackingEm;
     const letterSpacingEm =
-      constraints.complexScriptPresent && overrides.letterSpacingEmOverrides?.[spec.role] === undefined
+      constraints.complexScriptPresent &&
+      overrides.letterSpacingEmOverrides?.[spec.role] === undefined
         ? 0
         : rawEm;
     const letterSpacingRem = round4(letterSpacingEm * sizeRem);
@@ -979,8 +1076,7 @@ export function buildReadingMeasures(
   const isTallX = bodyFontProfile?.xHeight === 'tall';
   const isHealthcare = constraints.productCategory === 'healthcare';
   const isDense =
-    constraints.primaryDirection === 'VDIR-DATA-DENSE' ||
-    constraints.productCategory === 'fintech';
+    constraints.primaryDirection === 'VDIR-DATA-DENSE' || constraints.productCategory === 'fintech';
   const basis: ReadingMeasureRule['measureUnitBasis'] = isComplex
     ? 'script-aware-rem'
     : 'latin-ch-range';
@@ -1172,10 +1268,7 @@ export function buildHeadingHierarchy(
     },
   ];
 
-  const pages = [
-    ...(spec?.requiredPages.confirmed ?? []),
-    ...(spec?.requiredPages.proposed ?? []),
-  ];
+  const pages = [...(spec?.requiredPages.confirmed ?? []), ...(spec?.requiredPages.proposed ?? [])];
   if (pages.length === 0) {
     return {
       pageAware: false,

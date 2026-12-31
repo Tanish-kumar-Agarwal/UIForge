@@ -30,8 +30,7 @@ import {
 import { validateTypographySystem } from './validator.js';
 
 export interface BuildTypographySystemOptions
-  extends EvaluateDecisionEligibilityOptions,
-    TypographyGenerationOverrides {
+  extends EvaluateDecisionEligibilityOptions, TypographyGenerationOverrides {
   projectAnalysis?: ProjectAnalysisResult;
   existingFonts?: ReadonlyArray<{
     family: string;
@@ -293,7 +292,8 @@ export function buildTypographySystem(
           category: 'primitive',
           $type: 'dimension',
           $value: '0rem',
-          $description: 'Shared neutral zero letter-spacing primitive (avoids duplicate 0rem tokens).',
+          $description:
+            'Shared neutral zero letter-spacing primitive (avoids duplicate 0rem tokens).',
           origin: 'DECISION_DERIVED',
           evidenceIds: [],
         });
@@ -618,9 +618,7 @@ export function buildTypographySystem(
       id: 'TYPA-SC-131',
       criterion: 'WCAG 2.2 SC 1.3.1 Info & Relationships / SC 2.4.6 Headings & Labels',
       classification: 'NORMATIVE_STANDARD',
-      status: validation.issues.some(
-        (i) => i.code === 'DECORATIVE_HEADING_MISUSE',
-      )
+      status: validation.issues.some((i) => i.code === 'DECORATIVE_HEADING_MISUSE')
         ? 'FAIL'
         : 'PASS_STATIC',
       statement:
