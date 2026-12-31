@@ -547,4 +547,407 @@ export const OVERRIDES_NAV_HERO_FORMS: Readonly<Record<string, ComponentMetadata
     ),
   },
 
+  // ---- HERO (8) ----
+  'CMP-HERO-PRODUCT': {
+    functionalSynonyms: ['product showcase hero', 'software hero', 'app landing banner'],
+    visualCharacteristics: ['structured', 'spacious', 'high-contrast'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('headline', 'string', true, 'Concise primary H1 value proposition.'),
+      p('summary', 'string', true, 'Supporting explanation of product outcome.'),
+      p(
+        'primaryAction',
+        '{ label: string; href: string }',
+        true,
+        'Main navigation or onboarding CTA.',
+      ),
+      p(
+        'media',
+        '{ src: string; alt: string; width: number; height: number }',
+        false,
+        'Authentic product preview with intrinsic dimensions.',
+      ),
+    ],
+    variantDimensions: {
+      visual: ['surface-canvas', 'subtle-bordered'],
+      layout: ['stacked-media', 'media-below'],
+      state: ['default', 'no-media'],
+      incompatibleCombinations: [
+        'Omitting intrinsic width/height on hero media risks CLS layout shifts.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Stacks headline, CTA, and scaled media vertically with readable line lengths.',
+      overflowStrategy: 'Intrinsic aspect ratio box prevents cropping distortion.',
+    },
+    a11yCapabilities: [
+      'accessible-naming',
+      'text-alternative',
+      'reduced-motion-safe',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'MEDIUM'),
+    complexityRationale:
+      'Static composition with heading hierarchy, media aspect-ratio discipline, and clear focus order.',
+    usageExample: ex(
+      'B2B SaaS product landing hero',
+      'Introduce a design-system analyzer with an authentic preview frame.',
+      'H1, 2-line summary, primary Docs link, and verified screenshot asset.',
+      { hasMedia: true, layout: 'stacked-media' },
+      'Renders H1 cleanly above fold with zero layout shift and high contrast.',
+      {
+        antiUse: 'Never fabricate dashboard metrics or fake customer counts inside preview media.',
+      },
+    ),
+  },
+  'CMP-HERO-EDITORIAL': {
+    functionalSynonyms: [
+      'editorial opening',
+      'magazine hero',
+      'article lead',
+      'typography-led hero',
+    ],
+    visualCharacteristics: ['editorial', 'spacious', 'restrained'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p(
+        'kicker',
+        'string',
+        false,
+        'Short section label above headline (never styled as competing H1).',
+      ),
+      p(
+        'headline',
+        'string',
+        true,
+        'Expressive typographic H1 headline sized via Phase 09 display token.',
+      ),
+      p(
+        'standfirst',
+        'string',
+        true,
+        'Measured introductory paragraph capped at optimal reading measure.',
+      ),
+      p(
+        'byline',
+        '{ author: string; publishedAt: string }',
+        false,
+        'Authentic author/date metadata when applicable.',
+      ),
+    ],
+    variantDimensions: {
+      visual: ['typographic', 'ruled-editorial'],
+      layout: ['single-column-measure', 'asymmetric-lead'],
+      state: ['default'],
+      incompatibleCombinations: ['Unbounded full-width standfirst exceeds 75ch reading measure.'],
+    },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation:
+        'Scales display type smoothly via Phase 09 clamp() tokens without overflow.',
+      overflowStrategy: 'Breaks long display words gracefully without clipping.',
+    },
+    a11yCapabilities: ['accessible-naming', 'text-alternative', 'reduced-motion-safe'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Pure typographic hierarchy with restrained static layout.',
+    usageExample: ex(
+      'Publication feature essay opener',
+      'Frame a long-form engineering essay with generous vertical rhythm.',
+      'Kicker, H1 display title, 60ch standfirst, and ISO publish date.',
+      { layout: 'single-column-measure' },
+      'Establishes unmistakable hierarchy without distracting badges or motion.',
+      {
+        antiUse:
+          'Avoid cramming multi-field signup forms or urgent banners into an editorial lead.',
+      },
+    ),
+  },
+  'CMP-HERO-SPLIT': {
+    functionalSynonyms: ['two-column hero', 'split screen hero', 'asymmetric hero'],
+    visualCharacteristics: ['structured', 'asymmetric', 'spacious'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('headline', 'string', true, 'Primary H1 positioned in text column.'),
+      p('body', 'string', true, 'Short contextual supporting copy.'),
+      p(
+        'mediaSlot',
+        'Slot<Media>',
+        true,
+        'Right/start-opposite visual or interactive preview slot.',
+      ),
+      p(
+        'reverseOnDesktop',
+        'boolean',
+        false,
+        'Swaps visual/text column order on wide viewports only.',
+        { defaultValue: 'false', allowedValues: ['true', 'false'] },
+      ),
+    ],
+    variantDimensions: {
+      layout: ['text-left-media-right', 'media-left-text-right'],
+      density: ['balanced', 'media-dominant'],
+      state: ['default'],
+      incompatibleCombinations: [
+        'CSS visual reordering that breaks DOM reading sequence confuses keyboard users.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Stacks text and primary action first above media on narrow viewports.',
+      overflowStrategy: 'Fluid columns with minmax(0, 1fr) prevent horizontal blowouts.',
+      rtlSupport: 'DESIGNED_LOGICAL_PROPERTIES',
+    },
+    a11yCapabilities: ['accessible-naming', 'text-alternative', 'reduced-motion-safe'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'MEDIUM'),
+    complexityRationale: 'Two-column logical grid with clean mobile stacking.',
+    usageExample: ex(
+      'Balanced product-and-image opening section',
+      'Pair a concise headline and action with a product photograph on desktop.',
+      'Headline, 2-sentence copy, CTA, and 4:3 image.',
+      { layout: 'text-left-media-right', reverseOnDesktop: false },
+      'Keeps DOM order aligned with logical reading direction on LTR and RTL.',
+      { antiUse: 'Do not place critical text inside unannotated raster images in the media pane.' },
+    ),
+  },
+  'CMP-HERO-MEDIA-LED': {
+    functionalSynonyms: ['image hero', 'full-bleed banner', 'visual showcase hero'],
+    visualCharacteristics: ['expressive', 'spacious', 'high-contrast'],
+    serverClientSuitability: 'HYBRID',
+    props: [
+      p(
+        'headline',
+        'string',
+        true,
+        'Primary H1 rendered with guaranteed contrast scrim over media.',
+      ),
+      p('mediaUrl', 'string', true, 'Authorized image or optional muted poster-backed video.'),
+      p(
+        'mediaAlt',
+        'string',
+        true,
+        'Descriptive alternative text or empty string if purely decorative.',
+      ),
+      p(
+        'scrimOpacity',
+        'string',
+        false,
+        'Semantic overlay token ensuring >= 4.5:1 foreground contrast.',
+        { defaultValue: 'high' },
+      ),
+    ],
+    variantDimensions: {
+      visual: ['scrim-overlay', 'framed-bleed'],
+      theme: ['dark-scrim', 'light-scrim'],
+      state: ['static-image', 'paused-video'],
+      incompatibleCombinations: [
+        'Foreground text over raw un-scrimmed photography frequently fails WCAG 1.4.3 contrast.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation:
+        'Re-crops focal subject cleanly via object-position without burying headline.',
+      overflowStrategy: 'Clipped strictly within bounded hero container.',
+    },
+    a11yCapabilities: ['accessible-naming', 'text-alternative', 'reduced-motion-safe'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'MEDIUM', 'MEDIUM'),
+    complexityRationale:
+      'Requires contrast scrim discipline and reduced-motion pause guard for optional motion media.',
+    usageExample: ex(
+      'Architectural brand media hero',
+      'Lead a flagship campaign page with high-resolution authorized photography.',
+      'Authorized photo, high-contrast scrim, H1 headline, and calm CTA.',
+      { scrimOpacity: 'high', layout: 'framed-bleed' },
+      'Maintains legible text under all viewport crops and swaps video for poster when reduced motion is active.',
+      { antiUse: 'Never auto-play audio or hide pause controls on looping motion backgrounds.' },
+    ),
+    compatibilityConstraints: [
+      cst(
+        'CMP-CST-HERO-NOMOT',
+        'MOTION',
+        'PREFERENCE',
+        'Optional video/parallax media',
+        'Must fall back to static poster when prefers-reduced-motion: reduce is active.',
+        { ruleType: 'requires-motion-alternative' },
+      ),
+    ],
+  },
+  'CMP-HERO-CONVERSION': {
+    functionalSynonyms: ['cta hero', 'lead capture hero', 'marketing conversion banner'],
+    visualCharacteristics: ['high-contrast', 'structured', 'expressive'],
+    serverClientSuitability: 'HYBRID',
+    props: [
+      p('headline', 'string', true, 'Benefit-driven H1 headline without unverified hype.'),
+      p(
+        'primaryCta',
+        '{ label: string; href: string }',
+        true,
+        'Single unmistakable primary conversion action.',
+      ),
+      p(
+        'secondaryCta',
+        '{ label: string; href: string }',
+        false,
+        'Optional low-emphasis alternative action.',
+      ),
+      p(
+        'proofNote',
+        'string',
+        false,
+        'Optional authentic trust cue backed by verifiable source data.',
+      ),
+    ],
+    variantDimensions: {
+      visual: ['centered', 'left-aligned'],
+      density: ['focused', 'with-secondary-cta'],
+      state: ['default'],
+      incompatibleCombinations: [
+        'Multiple equally prominent primary CTAs dilute conversion hierarchy.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Stacks CTA buttons full-width below headline on small mobile viewports.',
+      overflowStrategy: 'Keeps generous spacing around buttons to prevent mis-taps.',
+    },
+    a11yCapabilities: [
+      'accessible-naming',
+      'keyboard-operable',
+      'touch-friendly-target',
+      'reduced-motion-safe',
+    ],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Focused action-led hero composition without complex client state.',
+    usageExample: ex(
+      'Focused waitlist / trial conversion hero',
+      'Direct visitors toward one unambiguous signup action.',
+      'H1 headline, concise qualifier, 1 primary button, and 1 secondary docs link.',
+      { layout: 'left-aligned', hasSecondaryCta: true },
+      'Clear visual hierarchy directs focus immediately to primary CTA with >= 4.5:1 contrast.',
+      {
+        antiUse:
+          'Never add fake countdown timers, fabricated scarcity, or dark-pattern pre-checked consents.',
+      },
+    ),
+  },
+  'CMP-HERO-MINIMAL': {
+    functionalSynonyms: [
+      'simple hero',
+      'restrained header',
+      'text-only hero',
+      'utility page intro',
+    ],
+    visualCharacteristics: ['minimal', 'restrained', 'flat'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('title', 'string', true, 'Short primary page title (H1).'),
+      p('subtitle', 'string', false, 'Optional single-sentence descriptor.'),
+    ],
+    variantDimensions: {
+      visual: ['plain', 'bottom-rule'],
+      size: ['compact', 'standard'],
+      state: ['default'],
+      incompatibleCombinations: [
+        'Attaching heavy background media contradicts minimal utility framing.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'STATIC_FLOW',
+      narrowContainerAdaptation:
+        'Scales vertical padding compactly so page body remains immediately visible.',
+      overflowStrategy: 'Standard document flow.',
+    },
+    a11yCapabilities: ['accessible-naming', 'reduced-motion-safe'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Smallest possible semantic page opener with zero runtime dependencies.',
+    usageExample: ex(
+      'Documentation or policy page header',
+      'Introduce a technical guide cleanly without pushing content below fold.',
+      'Title "API Reference" and 1-sentence scope summary.',
+      { size: 'compact', visual: 'bottom-rule' },
+      'Delivers clean scannable H1 with maximum content-above-fold ratio.',
+      { antiUse: 'Do not use when opening a visual showcase that requires imagery context.' },
+    ),
+  },
+  'CMP-HERO-PORTFOLIO': {
+    functionalSynonyms: ['creative intro', 'studio hero', 'personal portfolio banner'],
+    visualCharacteristics: ['asymmetric', 'expressive', 'editorial'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('name', 'string', true, 'Creator or studio name (H1).'),
+      p('statement', 'string', true, 'Short positioning statement describing craft and focus.'),
+      p(
+        'featuredWork',
+        'ReadonlyArray<{ title: string; href: string }>',
+        false,
+        'Optional direct jumps to selected works.',
+      ),
+    ],
+    variantDimensions: {
+      visual: ['editorial-name', 'grid-index'],
+      layout: ['asymmetric', 'full-width-type'],
+      state: ['default'],
+      incompatibleCombinations: [
+        'Decorative oversized typography with low contrast impairs legibility.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation: 'Fluid type scaling prevents horizontal clipping at 320px.',
+      overflowStrategy: 'Balanced whitespace adapts via section-gap tokens.',
+    },
+    a11yCapabilities: ['accessible-naming', 'text-alternative', 'reduced-motion-safe'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'MEDIUM'),
+    complexityRationale:
+      'Creative asymmetric grid requires careful narrow-viewport reflow and fluid display scale.',
+    usageExample: ex(
+      'Independent designer studio opener',
+      'Frame identity and direct links to 3 featured case studies.',
+      'Studio name, concise 2-line statement, and 3 case-study anchor links.',
+      { layout: 'asymmetric' },
+      'Balances expressive typographic scale with predictable keyboard traversal.',
+      { antiUse: 'Avoid cursor-hijacking or unreadable low-contrast kinetic text intros.' },
+    ),
+  },
+  'CMP-HERO-ANNOUNCEMENT': {
+    functionalSynonyms: ['launch banner', 'release hero', 'feature announcement header'],
+    visualCharacteristics: ['restrained', 'structured', 'high-contrast'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('eyebrow', 'string', true, 'Short factual release tag (e.g. version or date).'),
+      p('headline', 'string', true, 'Factual announcement H1.'),
+      p('summary', 'string', true, 'Concise summary of what actually changed or launched.'),
+      p('releaseHref', 'string', false, 'Optional link to full changelog or release notes.'),
+    ],
+    variantDimensions: {
+      visual: ['subtle-band', 'framed-notice'],
+      size: ['compact', 'standard'],
+      state: ['default'],
+      incompatibleCombinations: [
+        'Presenting routine minor patches as full-page disruptive launch banners fatigues users.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation: 'Wraps eyebrow badge and release CTA cleanly into vertical stack.',
+      overflowStrategy: 'Zero fixed height constraints preventing text wrap.',
+    },
+    a11yCapabilities: ['accessible-naming', 'non-color-status', 'reduced-motion-safe'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale:
+      'Static informational hero with factual metadata and optional changelog link.',
+    usageExample: ex(
+      'Product release announcement page header',
+      'Announce a verified v2.4 release with direct link to changelog notes.',
+      'Version tag "v2.4", H1 release headline, summary, and changelog link.',
+      { visual: 'framed-notice' },
+      'Communicates factual change clearly without flashing pills or fake urgency.',
+      { antiUse: 'Never claim unverified release dates, metrics, or availability.' },
+    ),
+  },
+
 };
