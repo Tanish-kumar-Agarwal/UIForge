@@ -452,7 +452,28 @@ const EXTERNAL_REFERENCES_RAW: ComponentExternalReference[] = [
 ];
 
 export const PHASE02_EXTERNAL_REFERENCES: ReadonlyArray<ComponentExternalReference> = deepFreeze(
-  structuredClone(EXTERNAL_REFERENCES_RAW),
+  structuredClone(
+    EXTERNAL_REFERENCES_RAW.map((ref) => {
+      const scorecardEligibility: ComponentExternalReference['scorecardEligibility'] =
+        ref.registryEligibility === 'blocked'
+          ? 'INELIGIBLE'
+          : ref.candidateId === 'OS-DASH-05'
+            ? 'RESTRICTED'
+            : 'ELIGIBLE';
+      return {
+        ...ref,
+        scorecardEligibility,
+        sourceVersionStatus: 'UNVERIFIED_LATEST' as const,
+        attributionRequired: true,
+        redistributionNotes:
+          ref.registryEligibility === 'blocked'
+            ? 'Adoption, bundling, and redistribution prohibited under Phase 02.5 Tier 5 rejection.'
+            : ref.consumptionMode === 'REFERENCE_ONLY'
+              ? 'Reference-only material; do not copy protected source assets without explicit license review.'
+              : `Preserve ${ref.spdxId} license & attribution notices when adopting upstream code.`,
+      };
+    }),
+  ),
 );
 
 export const APPROVED_EXTERNAL_REFERENCE_MAP: ReadonlyMap<string, ComponentExternalReference> =
