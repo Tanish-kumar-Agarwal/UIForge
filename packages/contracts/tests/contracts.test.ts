@@ -48,6 +48,8 @@ import {
   TokenValueSchema,
   TypographySystemSchema,
   ColorSystemSchema,
+  LayoutSystemSchema,
+  MotionSystemSchema,
   UIForgeError,
   ErrorCode,
   ErrorCategory,
@@ -2081,6 +2083,13 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
   it('40: rejects malformed ColorSystem payloads strictly', () => {
     expect(() => ColorSystemSchema.parse({ invalid: true })).toThrow();
     expect(() => ColorSystemSchema.parse({ colorId: 'BAD' })).toThrow();
+  });
+
+  it('41 & 42: reject malformed LayoutSystem and MotionSystem payloads strictly', () => {
+    expect(() => LayoutSystemSchema.parse({ invalid: true })).toThrow();
+    expect(() => LayoutSystemSchema.parse({ layoutId: 'BAD' })).toThrow();
+    expect(() => MotionSystemSchema.parse({ invalid: true })).toThrow();
+    expect(() => MotionSystemSchema.parse({ motionId: 'BAD' })).toThrow();
   });
 
   it('instantiates and serializes UIForgeError with correct taxonomy', () => {

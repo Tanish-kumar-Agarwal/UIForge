@@ -4908,3 +4908,657 @@ export const ColorSystemSchema = z
   })
   .strict();
 export type ColorSystem = z.infer<typeof ColorSystemSchema>;
+
+// ============================================================================
+// 41. INTELLIGENT LAYOUT SYSTEM SCHEMA
+//     (uiforge.contract.layout-system.v1)
+// ============================================================================
+
+export const LayoutEpistemicCategorySchema = z.enum([
+  'NORMATIVE_STANDARD',
+  'EVIDENCE_HEURISTIC',
+  'ENGINEERING_POLICY',
+  'CONTEXTUAL_CONVENTION',
+  'SUBJECTIVE_PREFERENCE',
+]);
+export type LayoutEpistemicCategory = z.infer<typeof LayoutEpistemicCategorySchema>;
+
+export const ContentWidthContextSchema = z.enum([
+  'app-shell',
+  'main-content',
+  'marketing',
+  'editorial-article',
+  'documentation',
+  'dashboard',
+  'form',
+  'card',
+  'sidebar',
+  'dialog',
+  'full-bleed',
+]);
+export type ContentWidthContext = z.infer<typeof ContentWidthContextSchema>;
+
+export const ContentWidthRuleSchema = z
+  .object({
+    context: ContentWidthContextSchema,
+    widthKind: z.enum(['shell', 'reading', 'component', 'grid-track', 'full-bleed']),
+    strategy: z.enum(['fluid', 'constrained', 'full-width', 'intrinsic']),
+    minWidthRem: z.number().nonnegative().finite(),
+    maxWidthRem: z.number().positive().finite().optional(),
+    cssExpression: z.string().min(1).optional(),
+    typographyMeasureRef: z.string().min(1).optional(),
+    rationale: z.string().min(10),
+    evidenceIds: z.array(z.string().regex(/^EVID-[A-Z0-9]+-\d{3}$/)),
+  })
+  .strict();
+export type ContentWidthRule = z.infer<typeof ContentWidthRuleSchema>;
+
+export const GridSpanRuleSchema = z
+  .object({
+    slot: z.string().min(1),
+    startColumn: z.number().int().positive().optional(),
+    spanColumns: z.number().int().positive(),
+    rationale: z.string().min(5),
+  })
+  .strict();
+
+export const GridSystemRuleSchema = z
+  .object({
+    name: z.string().regex(/^[a-z][a-z0-9-]*$/),
+    purpose: z.string().min(5),
+    strategy: z.enum([
+      'column',
+      'editorial',
+      'content-driven-css-grid',
+      'asymmetric',
+      'dashboard',
+      'sidebar-main',
+      'intrinsic-auto',
+      'flex-linear',
+      'single-column',
+    ]),
+    columns: z.number().int().positive().max(24),
+    trackTemplate: z.string().min(1),
+    gutterTokenPath: TokenPathSchema,
+    gutterPxNominal: z.number().nonnegative().finite(),
+    minItemWidthRem: z.number().positive().finite().optional(),
+    spans: z.array(GridSpanRuleSchema),
+    responsiveTransitions: z
+      .array(
+        z
+          .object({
+            atBreakpoint: z.string().min(1),
+            columns: z.number().int().positive().max(24),
+            trackTemplate: z.string().min(1),
+            rationale: z.string().min(5),
+          })
+          .strict(),
+      )
+      .min(1),
+    logicalDomOrderPreserved: z.literal(true),
+    allowAsymmetry: z.boolean(),
+    subgridRecommended: z.boolean(),
+    nestedGridSafe: z.boolean(),
+    rationale: z.string().min(10),
+  })
+  .strict();
+export type GridSystemRule = z.infer<typeof GridSystemRuleSchema>;
+
+export const SpacingScaleStepSchema = z
+  .object({
+    name: z.string().regex(/^[a-z0-9-]+$/),
+    tokenPath: TokenPathSchema,
+    valuePx: z.number().nonnegative().finite(),
+    valueRem: z.number().nonnegative().finite(),
+    usage: z.string().min(5),
+  })
+  .strict();
+
+export const SpacingSemanticRoleSchema = z
+  .object({
+    role: z.string().min(1),
+    tokenPath: TokenPathSchema,
+    primitiveRef: TokenAliasSchema,
+    valuePx: z.number().nonnegative().finite(),
+    distinguishesTargetSize: z.boolean(),
+    rationale: z.string().min(5),
+  })
+  .strict();
+
+export const SectionRhythmRuleSchema = z
+  .object({
+    context: z.enum([
+      'major-section',
+      'related-subsection',
+      'heading-to-content',
+      'paragraph-group',
+      'form-group',
+      'card-collection',
+      'navigation-boundary',
+    ]),
+    blockSpacingTokenPath: TokenPathSchema,
+    valuePx: z.number().nonnegative().finite(),
+    lineHeightMultipleHint: z.number().positive().finite().optional(),
+    rationale: z.string().min(10),
+  })
+  .strict();
+export type SectionRhythmRule = z.infer<typeof SectionRhythmRuleSchema>;
+
+export const ContainerRuleSchema = z
+  .object({
+    role: z.string().min(1),
+    minInlineSize: z.string().min(1),
+    maxInlineSize: z.string().min(1).optional(),
+    inlinePaddingTokenPath: TokenPathSchema,
+    nestedPaddingGuard: z.string().min(10),
+    overflowInline: z.enum(['wrap-break-word', 'local-scroll-2d', 'intrinsic-shrink']),
+    useIndiscriminateOverflowHidden: z.literal(false),
+    intrinsicSizing: z.boolean(),
+    fullBleedAllowed: z.boolean(),
+    containerQueryName: z
+      .string()
+      .regex(/^[a-z][a-z0-9-]*$/)
+      .optional(),
+    safeAreaAware: z.boolean(),
+    rtlLogicalProperties: z.literal(true),
+    rationale: z.string().min(10),
+  })
+  .strict();
+export type ContainerRule = z.infer<typeof ContainerRuleSchema>;
+
+export const AlignmentRuleSchema = z
+  .object({
+    context: z.enum([
+      'content',
+      'grid',
+      'typography',
+      'component',
+      'baseline',
+      'numeric',
+      'form-control',
+      'icon-text',
+      'responsive',
+    ]),
+    inlineAlign: z.enum(['start', 'end', 'center', 'stretch']),
+    blockAlign: z.enum(['start', 'end', 'center', 'stretch', 'baseline']),
+    usesLogicalProperties: z.literal(true),
+    opticalAdjustmentNote: z.string().min(1).optional(),
+    rationale: z.string().min(10),
+  })
+  .strict();
+export type AlignmentRule = z.infer<typeof AlignmentRuleSchema>;
+
+export const LayoutValidationIssueCodeSchema = z.enum([
+  'DECISION_GATE_BLOCKED',
+  'UPSTREAM_INTEGRITY_ERROR',
+  'INVALID_DIMENSION',
+  'NEGATIVE_SPACING',
+  'INVALID_GRID_SPAN',
+  'IMPOSSIBLE_TRACK_ALLOCATION',
+  'REVERSED_BREAKPOINTS',
+  'DUPLICATE_BREAKPOINT',
+  'OVERLAPPING_RESPONSIVE_RANGE',
+  'INVERTED_FLUID_RANGE',
+  'CONTAINER_CONFLICT',
+  'EXCESSIVE_RIGID_WIDTH',
+  'TYPOGRAPHY_MEASURE_CONFLICT',
+  'TOUCH_TARGET_VIOLATION',
+  'ALIGNMENT_VIOLATION',
+  'RTL_ASSUMPTION_VIOLATION',
+  'BROWNFIELD_LAYOUT_CONFLICT',
+  'EXCLUSION_CONFLICT',
+  'TOKEN_VALIDATION_ERROR',
+]);
+export type LayoutValidationIssueCode = z.infer<typeof LayoutValidationIssueCodeSchema>;
+
+export const LayoutValidationIssueSchema = z
+  .object({
+    code: LayoutValidationIssueCodeSchema,
+    severity: z.enum(['ERROR', 'WARNING', 'INFO']),
+    target: z.string().min(1),
+    message: z.string().min(1),
+    remediation: z.string().min(1),
+  })
+  .strict();
+export type LayoutValidationIssue = z.infer<typeof LayoutValidationIssueSchema>;
+
+export const LayoutValidationResultSchema = z
+  .object({
+    valid: z.boolean(),
+    errorCount: z.number().int().nonnegative(),
+    warningCount: z.number().int().nonnegative(),
+    infoCount: z.number().int().nonnegative(),
+    issues: z.array(LayoutValidationIssueSchema),
+  })
+  .strict();
+export type LayoutValidationResult = z.infer<typeof LayoutValidationResultSchema>;
+
+export const LayoutAccessibilityFindingSchema = z
+  .object({
+    id: z.string().min(1),
+    criterion: z.string().min(1),
+    classification: LayoutEpistemicCategorySchema,
+    status: z.enum(['PASS_STATIC', 'FAIL_STATIC', 'UNVERIFIED_RUNTIME']),
+    statement: z.string().min(10),
+    limitation: z.string().min(10),
+  })
+  .strict();
+
+export const LayoutBrownfieldDecisionSchema = z
+  .object({
+    brownfieldDetected: z.boolean(),
+    preservationRequired: z.boolean(),
+    inventoryComplete: z.boolean(),
+    mappedTokens: z.array(
+      z
+        .object({
+          existingName: z.string().min(1),
+          existingValue: z.string().min(1),
+          sourceFile: z.string().min(1),
+          mappedRole: z.string().min(1).optional(),
+          disposition: z.enum(['PRESERVED', 'MAPPED_ALIAS', 'CONFLICT', 'REDUNDANT']),
+          note: z.string().min(1),
+        })
+        .strict(),
+    ),
+    conflicts: z.array(z.string().min(1)),
+    notes: z.array(z.string().min(1)),
+  })
+  .strict();
+
+export const LayoutSystemSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/layout-system.json')
+      .default('https://schemas.uiforge.dev/v1/layout-system.json'),
+    layoutVersion: z.literal('1.0.0').default('1.0.0'),
+    layoutId: z.string().regex(/^LAY-[A-F0-9]{12}$/),
+    layoutHash: z.string().regex(/^[a-f0-9]{64}$/),
+    engineVersion: z.string().min(1),
+    readinessStatus: TokenReadinessStatusSchema,
+    provenance: z
+      .object({
+        decisionId: z.string().regex(/^DDR-[A-F0-9]{12}$/),
+        decisionHash: z.string().regex(/^[a-f0-9]{64}$/),
+        specificationRevision: z.number().int().positive(),
+        specificationHash: z.string().regex(/^[a-f0-9]{64}$/),
+        selectedDirectionIds: z.array(VisualDirectionIdSchema),
+        productCategory: z.string().min(1),
+        typographyId: z
+          .string()
+          .regex(/^TYP-[A-F0-9]{12}$/)
+          .optional(),
+        typographyHash: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+        colorId: z
+          .string()
+          .regex(/^CLR-[A-F0-9]{12}$/)
+          .optional(),
+        colorHash: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+        direction: z.enum(['ltr', 'rtl']),
+        preservedExclusions: z.array(z.string().min(1)),
+      })
+      .strict(),
+    decisionGate: DecisionEligibilityResultSchema,
+    contentWidths: z.array(ContentWidthRuleSchema).min(1),
+    gridSystems: z.array(GridSystemRuleSchema).min(1),
+    spacingScale: z
+      .object({
+        densityMode: z.enum(['compact', 'balanced', 'spacious']),
+        scaleKind: z.enum(['4px-8px', 'modular', 'compact-operational', 'custom']),
+        baseUnitPx: z.number().positive().finite(),
+        touchTargetMinPx: z.number().min(24).finite(),
+        rationale: z.string().min(10),
+        steps: z.array(SpacingScaleStepSchema).min(4),
+        semanticRoles: z.array(SpacingSemanticRoleSchema).min(1),
+      })
+      .strict(),
+    responsiveStrategy: z
+      .object({
+        mobileFirst: z.boolean(),
+        contentDrivenBreakpoints: z.boolean(),
+        prefersCssOverJs: z.literal(true),
+        zoomSupportNote: z.string().min(10),
+        rtlCompatible: z.literal(true),
+        orientationRestriction: z.literal('none'),
+        intervalCoverageVerified: z.boolean(),
+        responsiveTokens: ResponsiveTokenSystemSchema,
+      })
+      .strict(),
+    sectionRhythm: z
+      .object({
+        rationale: z.string().min(10),
+        rules: z.array(SectionRhythmRuleSchema).min(1),
+      })
+      .strict(),
+    containers: z.array(ContainerRuleSchema).min(1),
+    alignmentConventions: z
+      .object({
+        direction: z.enum(['ltr', 'rtl']),
+        rules: z.array(AlignmentRuleSchema).min(1),
+      })
+      .strict(),
+    tokenIntegration: z
+      .object({
+        primitiveTokens: z.array(TokenDefinitionSchema),
+        semanticTokens: z.array(TokenDefinitionSchema),
+        componentTokens: z.array(TokenDefinitionSchema),
+        tokenValidation: TokenValidationResultSchema,
+      })
+      .strict(),
+    brownfieldPreservation: LayoutBrownfieldDecisionSchema,
+    rationale: z.array(z.string().min(1)).min(1),
+    alternatives: z.array(
+      z
+        .object({
+          label: z.string().min(1),
+          summary: z.string().min(1),
+          tradeOff: z.string().min(10),
+          whyNotSelected: z.string().min(10),
+        })
+        .strict(),
+    ),
+    evidenceIds: z.array(z.string().regex(/^EVID-[A-Z0-9]+-\d{3}$/)),
+    assumptions: z.array(z.string().min(1)),
+    unresolvedRequirements: z.array(z.string().min(1)),
+    confidence: RequirementConfidenceSchema,
+    accessibilityFindings: z.array(LayoutAccessibilityFindingSchema).min(1),
+    validation: LayoutValidationResultSchema,
+    limitations: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+export type LayoutSystem = z.infer<typeof LayoutSystemSchema>;
+
+// ============================================================================
+// 42. INTELLIGENT MOTION SYSTEM SCHEMA
+//     (uiforge.contract.motion-system.v1)
+// ============================================================================
+
+export const MotionDurationRoleSchema = z.enum([
+  'instant',
+  'micro',
+  'hover-press',
+  'state-change',
+  'expand-collapse',
+  'overlay-dialog',
+  'navigation',
+  'entrance-exit',
+]);
+export type MotionDurationRole = z.infer<typeof MotionDurationRoleSchema>;
+
+export const MotionDurationEntrySchema = z
+  .object({
+    role: MotionDurationRoleSchema,
+    ms: z.number().int().nonnegative(),
+    tokenPath: TokenPathSchema,
+    travelContext: z.enum(['none', 'in-place', 'small-element', 'medium-panel', 'viewport-region']),
+    epistemicCategory: LayoutEpistemicCategorySchema,
+    rationale: z.string().min(10),
+  })
+  .strict();
+export type MotionDurationEntry = z.infer<typeof MotionDurationEntrySchema>;
+
+export const MotionEasingRoleSchema = z.enum([
+  'linear',
+  'ease-in',
+  'ease-out',
+  'ease-in-out',
+  'enter',
+  'exit',
+  'state',
+  'continuous',
+  'spring-approx',
+]);
+export type MotionEasingRole = z.infer<typeof MotionEasingRoleSchema>;
+
+export const MotionEasingEntrySchema = z
+  .object({
+    role: MotionEasingRoleSchema,
+    kind: z.enum(['cubic-bezier', 'linear', 'steps', 'spring-linear-approx']),
+    cubicBezier: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(),
+    cssExpression: z.string().min(1),
+    tokenPath: TokenPathSchema.optional(),
+    allowsOvershoot: z.boolean(),
+    isSpringApproximation: z.boolean(),
+    dtcgCompatible: z.boolean(),
+    rationale: z.string().min(10),
+  })
+  .strict();
+export type MotionEasingEntry = z.infer<typeof MotionEasingEntrySchema>;
+
+export const MotionInteractionKeySchema = z.enum([
+  'button-hover',
+  'button-press',
+  'focus-feedback',
+  'selection-change',
+  'tabs',
+  'accordion',
+  'dropdown',
+  'dialog',
+  'drawer',
+  'tooltip',
+  'notification',
+  'loading-completion',
+  'navigation',
+]);
+export type MotionInteractionKey = z.infer<typeof MotionInteractionKeySchema>;
+
+export const MotionTransitionRuleSchema = z
+  .object({
+    interaction: MotionInteractionKeySchema,
+    purpose: z.enum([
+      'interaction-feedback',
+      'state-communication',
+      'spatial-orientation',
+      'continuity',
+      'attention-guidance',
+      'progress-communication',
+      'visual-expression',
+    ]),
+    trigger: z.string().min(3),
+    properties: z.array(z.string().min(1)).min(1),
+    durationRole: MotionDurationRoleSchema,
+    durationMs: z.number().int().nonnegative(),
+    easingRole: MotionEasingRoleSchema,
+    delayMs: z.number().int().nonnegative(),
+    entryBehavior: z.string().min(3),
+    exitBehavior: z.string().min(3),
+    interruptible: z.boolean(),
+    cancellationBehavior: z.string().min(5),
+    reducedMotionAlternative: z
+      .object({
+        strategy: z.enum([
+          'instant',
+          'opacity-only',
+          'remove-movement',
+          'static-indicator-with-status',
+        ]),
+        durationMs: z.number().int().nonnegative(),
+        properties: z.array(z.string().min(1)),
+        preservesInformation: z.literal(true),
+        note: z.string().min(5),
+      })
+      .strict(),
+    compositorFriendly: z.boolean(),
+    preservesTargetSize: z.literal(true),
+    preservesFocusVisibility: z.literal(true),
+    blocksTaskCompletion: z.literal(false),
+    accessibilityNote: z.string().min(5),
+    performanceNote: z.string().min(5),
+    transitionTokenPath: TokenPathSchema.optional(),
+  })
+  .strict();
+export type MotionTransitionRule = z.infer<typeof MotionTransitionRuleSchema>;
+
+export const MotionValidationIssueCodeSchema = z.enum([
+  'DECISION_GATE_BLOCKED',
+  'UPSTREAM_INTEGRITY_ERROR',
+  'INVALID_DURATION',
+  'NEGATIVE_DELAY',
+  'INVALID_CUBIC_BEZIER',
+  'UNSUPPORTED_EASING',
+  'EXCESSIVE_DURATION',
+  'BLANKET_TRANSITION_ALL',
+  'DELAYED_FOCUS_FEEDBACK',
+  'MISSING_REDUCED_MOTION',
+  'MOTION_RESTRICTION_BYPASSED',
+  'MISSING_INTERRUPTION_POLICY',
+  'UNSAFE_FLASH_RISK',
+  'INFINITE_DECORATIVE_MOTION',
+  'CONFLICTING_TRANSITION_RULE',
+  'BROWNFIELD_MOTION_CONFLICT',
+  'TOKEN_VALIDATION_ERROR',
+]);
+export type MotionValidationIssueCode = z.infer<typeof MotionValidationIssueCodeSchema>;
+
+export const MotionValidationIssueSchema = z
+  .object({
+    code: MotionValidationIssueCodeSchema,
+    severity: z.enum(['ERROR', 'WARNING', 'INFO']),
+    target: z.string().min(1),
+    message: z.string().min(1),
+    remediation: z.string().min(1),
+  })
+  .strict();
+export type MotionValidationIssue = z.infer<typeof MotionValidationIssueSchema>;
+
+export const MotionValidationResultSchema = z
+  .object({
+    valid: z.boolean(),
+    errorCount: z.number().int().nonnegative(),
+    warningCount: z.number().int().nonnegative(),
+    infoCount: z.number().int().nonnegative(),
+    issues: z.array(MotionValidationIssueSchema),
+  })
+  .strict();
+export type MotionValidationResult = z.infer<typeof MotionValidationResultSchema>;
+
+export const MotionSystemSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/motion-system.json')
+      .default('https://schemas.uiforge.dev/v1/motion-system.json'),
+    motionVersion: z.literal('1.0.0').default('1.0.0'),
+    motionId: z.string().regex(/^MOT-[A-F0-9]{12}$/),
+    motionHash: z.string().regex(/^[a-f0-9]{64}$/),
+    engineVersion: z.string().min(1),
+    readinessStatus: TokenReadinessStatusSchema,
+    provenance: z
+      .object({
+        decisionId: z.string().regex(/^DDR-[A-F0-9]{12}$/),
+        decisionHash: z.string().regex(/^[a-f0-9]{64}$/),
+        specificationRevision: z.number().int().positive(),
+        specificationHash: z.string().regex(/^[a-f0-9]{64}$/),
+        selectedDirectionIds: z.array(VisualDirectionIdSchema),
+        productCategory: z.string().min(1),
+        typographyId: z
+          .string()
+          .regex(/^TYP-[A-F0-9]{12}$/)
+          .optional(),
+        colorId: z
+          .string()
+          .regex(/^CLR-[A-F0-9]{12}$/)
+          .optional(),
+        layoutId: z
+          .string()
+          .regex(/^LAY-[A-F0-9]{12}$/)
+          .optional(),
+        preservedExclusions: z.array(z.string().min(1)),
+      })
+      .strict(),
+    decisionGate: DecisionEligibilityResultSchema,
+    durationRoles: z.array(MotionDurationEntrySchema).min(1),
+    easingRoles: z.array(MotionEasingEntrySchema).min(1),
+    transitions: z.array(MotionTransitionRuleSchema).min(1),
+    reducedMotionPolicy: z
+      .object({
+        honorsPrefersReducedMotion: z.literal(true),
+        explicitMotionProhibited: z.boolean(),
+        userPreferenceMode: z.enum(['default', 'reduced', 'prohibited']),
+        fallbackOverrideGuard: z.literal(true),
+        essentialVsDecorativeNote: z.string().min(15),
+        wcagNonProofNote: z.string().min(15),
+      })
+      .strict(),
+    animationPolicy: z
+      .object({
+        contextualCharacter: z.enum([
+          'static-only',
+          'restrained-functional',
+          'crisp-precise',
+          'composed-editorial',
+          'approachable-micro',
+          'expressive-bounded',
+        ]),
+        allowedPurposes: z.array(z.string().min(1)),
+        discouragedPatterns: z.array(z.string().min(1)),
+        conditionalPatterns: z.array(z.string().min(1)),
+        prohibitedPatterns: z.array(z.string().min(1)).min(1),
+        flashRiskStatus: z.enum(['STATIC_SAFE_DESIGN', 'UNVERIFIED_RUNTIME', 'VIOLATED']),
+        pauseStopHideRequired: z.boolean(),
+        pauseStopHideMechanisms: z.array(z.string().min(1)),
+        runtimeVerificationRequired: z.literal(true),
+        rationale: z.string().min(10),
+      })
+      .strict(),
+    tokenIntegration: z
+      .object({
+        motionTokens: MotionTokenSystemSchema,
+        tokenValidation: TokenValidationResultSchema,
+      })
+      .strict(),
+    brownfieldPreservation: z
+      .object({
+        brownfieldDetected: z.boolean(),
+        preservationRequired: z.boolean(),
+        detectedLibraries: z.array(z.string().min(1)),
+        mappedTokens: z.array(
+          z
+            .object({
+              existingName: z.string().min(1),
+              existingValue: z.string().min(1),
+              sourceFile: z.string().min(1),
+              disposition: z.enum(['PRESERVED', 'MAPPED_ALIAS', 'CONFLICT', 'REDUNDANT']),
+              note: z.string().min(1),
+            })
+            .strict(),
+        ),
+        conflicts: z.array(z.string().min(1)),
+        notes: z.array(z.string().min(1)),
+      })
+      .strict(),
+    rationale: z.array(z.string().min(1)).min(1),
+    alternatives: z.array(
+      z
+        .object({
+          label: z.string().min(1),
+          summary: z.string().min(1),
+          tradeOff: z.string().min(10),
+          whyNotSelected: z.string().min(10),
+        })
+        .strict(),
+    ),
+    evidenceIds: z.array(z.string().regex(/^EVID-[A-Z0-9]+-\d{3}$/)),
+    assumptions: z.array(z.string().min(1)),
+    unresolvedRequirements: z.array(z.string().min(1)),
+    confidence: RequirementConfidenceSchema,
+    accessibilityFindings: z.array(LayoutAccessibilityFindingSchema).min(1),
+    performanceConsiderations: z
+      .object({
+        preferCompositorProperties: z.literal(true),
+        avoidBlanketTransitionAll: z.literal(true),
+        noNewAnimationDependency: z.literal(true),
+        interruptionNote: z.string().min(10),
+        layoutPaintNote: z.string().min(10),
+      })
+      .strict(),
+    validation: MotionValidationResultSchema,
+    limitations: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+export type MotionSystem = z.infer<typeof MotionSystemSchema>;
