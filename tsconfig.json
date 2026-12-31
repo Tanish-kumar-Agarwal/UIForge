@@ -5,6 +5,7 @@
     { "path": "packages/contracts" },
     { "path": "packages/project-analyzer" },
     { "path": "packages/tokens" },
+    { "path": "packages/component-registry" },
     { "path": "packages/core" },
     { "path": "packages/mcp-server" }
   ]
