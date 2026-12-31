@@ -816,4 +816,257 @@ export const OVERRIDES_TABLES_CHARTS_CARDS_PRICING_TEST: Readonly<
     ),
   },
 
+  // ---- CARDS (7) ----
+  'CMP-CARD-CONTENT': {
+    functionalSynonyms: ['article card', 'editorial card', 'blog preview card'],
+    visualCharacteristics: ['structured', 'spacious', 'editorial'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('title', 'string', true, 'Card heading rendered at section-appropriate level.'),
+      p('excerpt', 'string', true, 'Short readable summary text.'),
+      p('href', 'string', true, 'Primary destination link (avoid nested conflicting links).'),
+      p('meta', 'string', false, 'Optional factual date or category label.'),
+    ],
+    variantDimensions: {
+      visual: ['bordered', 'flat-surface'],
+      layout: ['vertical', 'horizontal-list'],
+      state: ['default', 'hover-focus'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation: 'Stacks cleanly in 1-column mobile feed and expands in CSS grid.',
+      overflowStrategy: 'Handles long translated titles without fixed pixel height clipping.',
+    },
+    a11yCapabilities: ['accessible-naming', 'keyboard-operable', 'text-alternative'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale:
+      'Simple semantic <article> card with single unambiguous link focus target.',
+    usageExample: ex(
+      'Engineering blog article card',
+      'Present article title, factual publish date, and concise excerpt.',
+      'title, meta="2026-11-10", excerpt, and href.',
+      { layout: 'vertical' },
+      'Clean heading-to-body rhythm with visible focus ring around primary link.',
+      { antiUse: 'Avoid wrapping every paragraph on a page inside bordered cards.' },
+    ),
+  },
+  'CMP-CARD-PRODUCT': {
+    functionalSynonyms: ['shop card', 'catalog item card', 'sku card', 'store product card'],
+    visualCharacteristics: ['structured', 'spacious', 'high-contrast'],
+    serverClientSuitability: 'HYBRID',
+    props: [
+      p('title', 'string', true, 'Product name supporting multi-line translated titles.'),
+      p('priceDisplay', 'string', true, 'Formatted verified price string (never fabricated).'),
+      p(
+        'image',
+        '{ src: string; alt: string }',
+        true,
+        'Authorized product image inside intrinsic aspect-ratio box.',
+      ),
+      p('href', 'string', true, 'Link to product detail page.'),
+      p('availabilityLabel', 'string', false, 'Verified stock status text (not color-only).'),
+    ],
+    variantDimensions: {
+      visual: ['bordered', 'minimal-flat'],
+      density: ['compact-grid', 'spacious-luxury'],
+      state: ['in-stock', 'out-of-stock', 'loading'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Supports 1–2 column mobile grid with generous touch targets and zero title truncation cutoffs.',
+      overflowStrategy: 'Wraps long translated product names across lines naturally.',
+      touchFriendly: true,
+    },
+    a11yCapabilities: [
+      'accessible-naming',
+      'keyboard-operable',
+      'text-alternative',
+      'non-color-status',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('MEDIUM', 'LOW', 'MEDIUM', 'LOW', 'LOW', 'MEDIUM', 'MEDIUM'),
+    complexityRationale:
+      'Balances aspect-ratio image framing, multi-line translated title resilience, and optional quick-add action.',
+    usageExample: ex(
+      'Consumer storefront product card',
+      'Browse catalog items smoothly on touch devices with long localized names.',
+      'title, verified priceDisplay, authorized image, and availabilityLabel.',
+      { density: 'spacious-luxury' },
+      'Wraps multi-line localized names without pushing action buttons out of alignment.',
+      { antiUse: 'Never fabricate ratings, discounts, or "Only 2 left!" urgency labels.' },
+    ),
+  },
+  'CMP-CARD-SUMMARY': {
+    functionalSynonyms: ['overview card', 'info summary box', 'highlight summary'],
+    visualCharacteristics: ['minimal', 'flat', 'structured'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('title', 'string', true, 'Concise summary heading.'),
+      p('points', 'ReadonlyArray<string>', true, 'Brief bulleted or paragraph summary items.'),
+    ],
+    variantDimensions: { visual: ['subtle', 'accent-rule'], density: ['compact', 'comfortable'] },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation: 'Full container width on narrow viewports.',
+      overflowStrategy: 'Natural vertical growth.',
+    },
+    a11yCapabilities: ['accessible-naming'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Static non-interactive summary container.',
+    usageExample: ex(
+      'Checkout step overview summary',
+      'Summarize selected shipping option succinctly on review screen.',
+      'title="Shipping" and 2 factual summary lines.',
+      { visual: 'subtle' },
+      'Displays clear scannable context without pretending to be clickable.',
+      { antiUse: 'Avoid making static summary cards appear interactive with hover lifts.' },
+    ),
+  },
+  'CMP-CARD-METRIC': {
+    functionalSynonyms: ['kpi card', 'stat card', 'metric tile', 'dashboard kpi'],
+    visualCharacteristics: ['structured', 'high-density', 'flat'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('label', 'string', true, 'Unambiguous metric name.'),
+      p('value', 'string', true, 'Formatted verified numeric value with tabular-nums.'),
+      p(
+        'deltaLabel',
+        'string',
+        false,
+        'Optional verified period-over-period delta with direction text.',
+      ),
+      p('timeframe', 'string', true, 'Explicit measurement window (e.g., "Last 30 days").'),
+    ],
+    variantDimensions: {
+      visual: ['plain', 'with-sparkline'],
+      density: ['compact', 'standard'],
+      state: ['loaded', 'loading', 'stale'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation: 'Uses responsive grid minmax() so KPI numerals never clip.',
+      overflowStrategy: 'tabular-nums prevents jitter across refreshes.',
+    },
+    a11yCapabilities: ['non-color-status', 'text-alternative'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Focused display tile enhanced optionally by inline KPI sparkline.',
+    usageExample: ex(
+      'Dashboard KPI metric tile',
+      'Present monthly recurring revenue with explicit timeframe and change text.',
+      'label="MRR", value="$42,100", deltaLabel="+4.2% vs prior month", timeframe="30d".',
+      { label: 'MRR', timeframe: '30d' },
+      'Communicates delta direction via arrow/text plus color, never color alone.',
+      {
+        antiUse:
+          'Never omit the measurement timeframe or show green/red delta arrows without text.',
+      },
+    ),
+  },
+  'CMP-CARD-MEDIA': {
+    functionalSynonyms: ['media tile', 'gallery card', 'video preview card'],
+    visualCharacteristics: ['spacious', 'expressive', 'layered'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('aspectRatio', "'16/9' | '4/3' | '1/1'", false, 'Intrinsic CLS-free media box ratio.', {
+        defaultValue: '16/9',
+        allowedValues: ['16/9', '4/3', '1/1'],
+      }),
+      p('caption', 'string', true, 'Descriptive title or caption beneath media.'),
+      p('mediaAlt', 'string', true, 'Alt text describing informative visual content.'),
+    ],
+    variantDimensions: {
+      layout: ['caption-below', 'overlay-caption'],
+      size: ['compact', 'featured'],
+    },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation: 'Maintains aspect ratio cleanly across mobile and desktop grids.',
+      overflowStrategy: 'object-cover inside bounded aspect container.',
+    },
+    a11yCapabilities: ['text-alternative', 'accessible-naming'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Static media frame preventing cumulative layout shifts.',
+    usageExample: ex(
+      'Case-study gallery media card',
+      'Showcase authorized project photography at stable 16:9 ratio.',
+      'aspectRatio="16/9", mediaAlt, and short caption.',
+      { aspectRatio: '16/9' },
+      'Reserves intrinsic height prior to image load.',
+      { antiUse: 'Avoid placing un-scrimmed white captions over bright photography.' },
+    ),
+  },
+  'CMP-CARD-ACTION': {
+    functionalSynonyms: ['cta card', 'quick action card', 'task card'],
+    visualCharacteristics: ['structured', 'high-contrast', 'restrained'],
+    serverClientSuitability: 'HYBRID',
+    props: [
+      p('title', 'string', true, 'Clear action title.'),
+      p('description', 'string', true, 'Short explanation of what the action achieves.'),
+      p('actionLabel', 'string', true, 'Explicit verb label on button or link.'),
+    ],
+    variantDimensions: {
+      visual: ['outlined', 'surface-tinted'],
+      layout: ['inline-action', 'stacked-action'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation: 'Places primary action full-width at bottom on narrow screens.',
+      overflowStrategy: 'Natural height growth.',
+      touchFriendly: true,
+    },
+    a11yCapabilities: ['keyboard-operable', 'accessible-naming', 'touch-friendly-target'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Clear single-action container with unambiguous link/button semantics.',
+    usageExample: ex(
+      'Workspace onboarding quick-action card',
+      'Guide new users to connect their repository in one click.',
+      'title, description, and explicit action button "Connect repository".',
+      { layout: 'stacked-action' },
+      'Uses distinct <button> or <a> semantics matching action vs navigation.',
+      { antiUse: 'Never nest multiple clickable buttons inside an outer clickable card.' },
+    ),
+  },
+  'CMP-CARD-SELECTABLE': {
+    functionalSynonyms: ['choice card', 'plan selector card', 'radio card', 'option card'],
+    visualCharacteristics: ['structured', 'restrained', 'high-contrast'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p('name', 'string', true, 'Shared radio/checkbox group name.'),
+      p('value', 'string', true, 'Machine value emitted on selection.'),
+      p('label', 'string', true, 'Option heading associated with native control.'),
+      p('selected', 'boolean', true, 'Current selection state.', {
+        controlMode: 'CONTROLLED',
+        allowedValues: ['true', 'false'],
+      }),
+    ],
+    variantDimensions: {
+      interaction: ['single-select-radio', 'multi-select-checkbox'],
+      state: ['unselected', 'selected', 'focus-visible', 'disabled'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation: 'Full-width stacked cards with generous tap area.',
+      overflowStrategy: 'Wraps descriptive text cleanly.',
+      touchFriendly: true,
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'accessible-naming',
+      'non-color-status',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('MEDIUM', 'MEDIUM', 'LOW', 'LOW', 'LOW', 'MEDIUM', 'LOW'),
+    complexityRationale:
+      'Pairs visual card affordance with native hidden/styled radio or checkbox semantics.',
+    usageExample: ex(
+      'Shipping speed option card',
+      'Let buyers pick Standard or Express shipping cleanly.',
+      'Radio group with visible checkmark indicator + border + label.',
+      { selected: true },
+      'Arrow keys switch radio option; selection never relies on border color alone.',
+      { antiUse: 'Avoid rebuilding radio selection from bare clickable <div>s.' },
+    ),
+  },
+
 };
