@@ -670,4 +670,359 @@ export const OVERRIDES_DASH_AUTH_ECOM_FOOT: Readonly<Record<string, ComponentMet
     ),
   },
 
+  // ---- ECOMMERCE (8) ----
+  'CMP-ECOM-PRODUCT-LISTING': {
+    functionalSynonyms: ['product grid', 'catalog page', 'shop listing', 'storefront catalog'],
+    visualCharacteristics: ['structured', 'spacious', 'high-contrast'],
+    serverClientSuitability: 'HYBRID',
+    props: [
+      p('products', 'ReadonlyArray<ProductCardProps>', true, 'Verified catalog items.'),
+      p('sortOption', 'string', true, 'Active explicit sort mode.'),
+      p('filtersSlot', 'Slot<ProductFilters>', false, 'Paired faceted filter panel.'),
+    ],
+    variantDimensions: {
+      layout: ['grid-responsive', 'list-view'],
+      density: ['compact-catalog', 'spacious-editorial'],
+      state: ['loading', 'populated', 'zero-results'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Adapts grid seamlessly from 4 cols desktop down to 1–2 cols mobile.',
+      overflowStrategy: 'Supports long translated product titles across uneven rows.',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'landmark-navigation',
+      'live-region',
+      'accessible-naming',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('HIGH', 'MEDIUM', 'HIGH', 'LOW', 'HIGH', 'MEDIUM', 'HIGH'),
+    complexityRationale:
+      'Composes filter drawer, sort controls, product cards, pagination, and zero-match recovery.',
+    usageExample: ex(
+      'Apparel catalog listing page',
+      'Browse outerwear with accessible sort/filter and responsive product cards.',
+      'Product list, mobile filter drawer, active filter chips, and pagination.',
+      { layout: 'grid-responsive' },
+      'Announces filtered result count politely and preserves scroll/focus neatly.',
+      {
+        antiUse: 'Never fabricate inventory badges or default-sort by undisclosed paid placement.',
+      },
+    ),
+  },
+  'CMP-ECOM-PRODUCT-DETAIL': {
+    functionalSynonyms: ['pdp', 'product page', 'item detail view'],
+    visualCharacteristics: ['spacious', 'structured', 'high-contrast'],
+    serverClientSuitability: 'HYBRID',
+    props: [
+      p('title', 'string', true, 'Canonical product title.'),
+      p('price', 'string', true, 'Verified real price string.'),
+      p('mediaGallery', 'ReadonlyArray<AuthorizedMedia>', true, 'Product imagery with alt text.'),
+      p('variantSelector', 'Slot<VariantSelector>', false, 'Size/color option picker.'),
+    ],
+    variantDimensions: {
+      layout: ['split-media-buybox', 'editorial-stack'],
+      state: ['in-stock', 'variant-unavailable', 'loading'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Places media gallery above concise buy box and long-form specifications.',
+      overflowStrategy: 'No clipped gallery thumbnails or overflowing specs table.',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'text-alternative',
+      'accessible-naming',
+      'non-color-status',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('HIGH', 'HIGH', 'HIGH', 'LOW', 'HIGH', 'HIGH', 'HIGH'),
+    complexityRationale:
+      'Coordinates media gallery, variant stock state, price update announcements, and delivery details.',
+    usageExample: ex(
+      'Luxury storefront product detail view',
+      'Present high-resolution photography, verified pricing, material notes, and variant picker.',
+      'Gallery, variant selector, add-to-cart action, and care/shipping details.',
+      { layout: 'editorial-stack' },
+      'Updates displayed availability and price politely when variant changes.',
+      { antiUse: 'Never invent material claims, fake reviews, or deceptive pre-selected add-ons.' },
+    ),
+  },
+  'CMP-ECOM-PRODUCT-VARIANTS': {
+    functionalSynonyms: ['size selector', 'color swatch picker', 'sku option control'],
+    visualCharacteristics: ['structured', 'geometric', 'high-contrast'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p('axisLabel', 'string', true, 'Option axis name (e.g., Size, Color).'),
+      p(
+        'options',
+        'ReadonlyArray<{ id: string; label: string; available: boolean }>',
+        true,
+        'Discrete selectable values.',
+      ),
+      p('selectedId', 'string', true, 'Selected value.', { controlMode: 'CONTROLLED' }),
+    ],
+    variantDimensions: {
+      visual: ['text-chips', 'labeled-swatches'],
+      state: ['selected', 'available', 'unavailable', 'focus-visible'],
+    },
+    responsive: {
+      reflowStrategy: 'WRAP',
+      narrowContainerAdaptation: 'Wraps option chips cleanly with 44px touch target padding.',
+      overflowStrategy: 'Never clips swatch labels.',
+      touchFriendly: true,
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'accessible-naming',
+      'non-color-status',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('MEDIUM', 'MEDIUM', 'MEDIUM', 'LOW', 'LOW', 'MEDIUM', 'LOW'),
+    complexityRationale:
+      'Accessible radio-group semantics with non-color unavailable cues and text swatch labels.',
+    usageExample: ex(
+      'Color & size SKU selector',
+      'Select product color with visible label text rather than bare color dots.',
+      'axisLabel="Color", options exposing "Navy (Available)" / "Moss (Sold out)".',
+      { axisLabel: 'Color' },
+      'Announces option label + stock availability clearly via native radio semantics.',
+      {
+        antiUse:
+          'Never rely exclusively on color swatches or diagonal CSS lines with no text label.',
+      },
+    ),
+  },
+  'CMP-ECOM-PRODUCT-FILTERS': {
+    functionalSynonyms: [
+      'shop filters',
+      'catalog facet panel',
+      'narrow screen product filters',
+      'ecommerce filter drawer',
+    ],
+    visualCharacteristics: ['structured', 'minimal', 'restrained'],
+    serverClientSuitability: 'HYBRID',
+    props: [
+      p(
+        'facets',
+        'ReadonlyArray<FilterFacet>',
+        true,
+        'Category, size, price range, and availability facets.',
+      ),
+      p('selected', 'Record<string, string[]>', true, 'Applied filter map.', {
+        controlMode: 'CONTROLLED',
+      }),
+      p('onApply', '() => void', true, 'Applies active selections.'),
+    ],
+    variantDimensions: {
+      layout: ['sidebar-desktop', 'drawer-mobile'],
+      density: ['compact', 'comfortable'],
+      state: ['closed', 'open', 'filtered'],
+    },
+    responsive: {
+      reflowStrategy: 'COLLAPSE_TO_DRAWER',
+      narrowContainerAdaptation:
+        'Single-column collapsible disclosures inside mobile filter drawer using pure CSS/JS.',
+      mobileBehavior: 'Sticky Clear/Apply bar at drawer bottom with touch-friendly rows.',
+      overflowStrategy: 'Scrollable facet list with zero body scroll bleed.',
+      touchFriendly: true,
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'accessible-naming',
+      'focus-restoration',
+      'live-region',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('MEDIUM', 'MEDIUM', 'MEDIUM', 'LOW', 'MEDIUM', 'MEDIUM', 'HIGH'),
+    complexityRationale:
+      'Works cleanly with vanilla CSS + JS disclosures on narrow screens and scales to full faceted sidebars.',
+    usageExample: ex(
+      'Narrow-screen vanilla CSS/JS product filter drawer',
+      'Let mobile shoppers filter by Size, Price, and Availability with zero extra dependencies.',
+      'Native <details>/<summary> facet groups inside accessible drawer.',
+      { layout: 'drawer-mobile' },
+      'Applies facets cleanly, displays active filter count, and restores focus on close.',
+      {
+        antiUse: 'Never trap mobile users behind unlabelled filter sliders without numeric inputs.',
+      },
+    ),
+  },
+  'CMP-ECOM-SHOPPING-CART': {
+    functionalSynonyms: ['cart drawer', 'shopping bag', 'basket summary'],
+    visualCharacteristics: ['layered', 'structured', 'high-contrast'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p(
+        'items',
+        'ReadonlyArray<CartLineItem>',
+        true,
+        'Selected items with quantity and verified unit prices.',
+      ),
+      p(
+        'onQuantityChange',
+        '(lineId: string, qty: number) => void',
+        true,
+        'Updates quantity explicitly.',
+      ),
+      p(
+        'onRemove',
+        '(lineId: string) => void',
+        true,
+        'Removes line item with undo/polite announcement.',
+      ),
+    ],
+    variantDimensions: {
+      layout: ['side-drawer', 'dedicated-page'],
+      state: ['empty', 'populated', 'updating'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Full-width sheet/page on mobile with sticky subtotal and Checkout button.',
+      overflowStrategy: 'Line items scroll independently of summary footer.',
+      touchFriendly: true,
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'modal-focus-trap',
+      'focus-restoration',
+      'live-region',
+      'touch-friendly-target',
+      'accessible-naming',
+    ],
+    complexityDims: cx('HIGH', 'HIGH', 'HIGH', 'LOW', 'HIGH', 'HIGH', 'HIGH'),
+    complexityRationale:
+      'Line-item quantity updates, subtotal honesty, polite removal feedback, and drawer focus management.',
+    usageExample: ex(
+      'Accessible shopping bag drawer',
+      'Review items, adjust quantities, and proceed cleanly to checkout.',
+      'Items list, explicit tax/shipping note, subtotal, and Checkout link.',
+      { layout: 'side-drawer' },
+      'Announces updated subtotal politely and never sneaks unrequested add-ons into cart.',
+      { antiUse: 'Never pre-add protection plans or hide shipping costs until post-payment.' },
+    ),
+  },
+  'CMP-ECOM-CHECKOUT': {
+    functionalSynonyms: ['checkout flow', 'payment ui', 'order completion'],
+    visualCharacteristics: ['restrained', 'structured', 'high-contrast'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p(
+        'steps',
+        'ReadonlyArray<CheckoutStep>',
+        true,
+        'Contact, Shipping, Payment UI, and Review steps.',
+      ),
+      p('orderSummary', 'Slot<OrderSummary>', true, 'Persistent transparent cost breakdown.'),
+    ],
+    variantDimensions: {
+      layout: ['two-column-summary', 'single-column-stepped'],
+      state: ['editing', 'validating', 'submitting', 'error', 'confirmed'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Places collapsible Order Summary above form and keeps Submit reachable.',
+      overflowStrategy: 'Clean vertical flow with proper inputmode hints.',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'form-error-identification',
+      'accessible-naming',
+      'live-region',
+      'non-color-status',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx(
+      'VERY_HIGH',
+      'VERY_HIGH',
+      'VERY_HIGH',
+      'MEDIUM',
+      'VERY_HIGH',
+      'HIGH',
+      'HIGH',
+    ),
+    complexityRationale:
+      'Highest-risk transactional UI requiring clear errors, step review, and strict backend/PCI responsibility separation.',
+    usageExample: ex(
+      'Transparent multi-step checkout interface',
+      'Guide buyers from shipping address through payment-provider embed to final review.',
+      'Stepped checkout paired with live OrderSummary and hosted payment fields.',
+      { layout: 'two-column-summary' },
+      'Shows complete taxes/shipping before confirmation; delegates card tokenization & PCI to provider.',
+      {
+        antiUse:
+          'NEVER collect raw card numbers directly or claim PCI compliance from frontend UI.',
+      },
+    ),
+    compatibilityConstraints: [
+      cst(
+        'CMP-CST-CHK-PCI',
+        'CAPABILITY',
+        'HARD_INCOMPATIBILITY',
+        'Requires backend payment processor',
+        'PCI compliance, payment settlement, tax calculation, and fraud checks live strictly server-side.',
+        { ruleType: 'requires-backend-service' },
+      ),
+    ],
+  },
+  'CMP-ECOM-ORDER-SUMMARY': {
+    functionalSynonyms: ['cart totals', 'checkout summary', 'receipt breakdown'],
+    visualCharacteristics: ['structured', 'restrained', 'flat'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('subtotal', 'string', true, 'Verified subtotal.'),
+      p('shipping', 'string', true, 'Shipping line or "Calculated at next step".'),
+      p('tax', 'string', true, 'Tax line or explicit caveat.'),
+      p('total', 'string', true, 'Final transparent total.'),
+    ],
+    variantDimensions: { visual: ['bordered-panel', 'compact-collapsible'] },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation: 'Collapsible summary disclosure at top of mobile checkout.',
+      overflowStrategy: 'Right-aligned tabular figures stay aligned at 320px.',
+    },
+    a11yCapabilities: ['screen-reader-table', 'accessible-naming'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Pure semantic description/summary breakdown using tabular figures.',
+    usageExample: ex(
+      'Transparent order total breakdown',
+      'List Subtotal, Shipping, Tax, and Total unmistakably before payment.',
+      'Formatted currency lines using <dl> term/value semantics.',
+      { hasDiscount: false },
+      'Maintains clear arithmetic alignment without hidden surcharges.',
+      { antiUse: 'Never omit mandatory fees from the displayed total.' },
+    ),
+  },
+  'CMP-ECOM-AVAILABILITY-DELIVERY': {
+    functionalSynonyms: ['stock status', 'shipping estimate', 'delivery notice'],
+    visualCharacteristics: ['minimal', 'restrained', 'high-contrast'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('stockLabel', 'string', true, 'Verified real-time inventory text.'),
+      p('deliveryEstimate', 'string', false, 'Honest date window backed by carrier data.'),
+    ],
+    variantDimensions: { state: ['in-stock', 'backorder', 'out-of-stock', 'unknown'] },
+    responsive: {
+      reflowStrategy: 'WRAP',
+      narrowContainerAdaptation: 'Wraps status badge and shipping window cleanly onto two lines.',
+      overflowStrategy: 'Zero fixed width clipping.',
+    },
+    a11yCapabilities: ['non-color-status', 'text-alternative'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Simple factual text-and-icon status block.',
+    usageExample: ex(
+      'Verified stock and delivery indicator',
+      'Display actual warehouse availability alongside non-color status text.',
+      'stockLabel="In stock", deliveryEstimate="Estimated 3–5 business days".',
+      { stockLabel: 'In stock' },
+      'Uses text + icon so colorblind shoppers read availability instantly.',
+      { antiUse: 'Never fabricate low-stock counts or countdown timers to pressure buyers.' },
+    ),
+  },
+
 };
