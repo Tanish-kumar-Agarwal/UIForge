@@ -5807,3 +5807,401 @@ export const ConsistencyValidationReportSchema = z
   })
   .strict();
 export type ConsistencyValidationReport = z.infer<typeof ConsistencyValidationReportSchema>;
+
+// ============================================================================
+// 45. COMPONENT TAXONOMY, DESCRIPTOR & REGISTRY FOUNDATION SCHEMAS
+//     (uiforge.contract.component-registry.v1)
+// ============================================================================
+
+export const ComponentCategoryIdSchema = z.enum([
+  'navigation',
+  'hero',
+  'forms',
+  'tables',
+  'charts',
+  'cards',
+  'pricing',
+  'testimonials',
+  'dashboards',
+  'authentication',
+  'ecommerce',
+  'footers',
+  'modals',
+  'overlays',
+  'data-display',
+  'interactive',
+]);
+export type ComponentCategoryId = z.infer<typeof ComponentCategoryIdSchema>;
+
+export const ComponentIdSchema = z
+  .string()
+  .regex(
+    /^CMP-(?:NAV|HERO|FORM|TBL|CHRT|CARD|PRIC|TEST|DASH|AUTH|ECOM|FOOT|MODL|OVRL|DATA|INT)-[A-Z0-9]+(?:-[A-Z0-9]+)*$/,
+  );
+export type ComponentId = z.infer<typeof ComponentIdSchema>;
+
+export const ComponentGranularitySchema = z.enum([
+  'primitive',
+  'control',
+  'pattern',
+  'section',
+  'composition',
+  'workflow',
+]);
+export type ComponentGranularity = z.infer<typeof ComponentGranularitySchema>;
+
+export const ComponentAvailabilityStatusSchema = z.enum([
+  'ABSTRACT_PATTERN',
+  'UIFORGE_DESCRIPTOR',
+  'VERIFIED_PROJECT_COMPONENT',
+  'APPROVED_EXTERNAL_REFERENCE',
+  'LOCAL_IMPLEMENTATION',
+  'FUTURE_CANDIDATE',
+]);
+export type ComponentAvailabilityStatus = z.infer<typeof ComponentAvailabilityStatusSchema>;
+
+export const ComponentVerificationStatusSchema = z.enum([
+  'STATIC_METADATA_VERIFIED',
+  'EXTERNALLY_VERIFIED',
+  'REQUIRES_RUNTIME_VERIFICATION',
+  'UNVERIFIED',
+]);
+export type ComponentVerificationStatus = z.infer<typeof ComponentVerificationStatusSchema>;
+
+export const ComponentLicenseStatusSchema = z.enum([
+  'OWNED_ORIGINAL',
+  'APPROVED_PERMISSIVE',
+  'APPROVED_WITH_RESTRICTIONS',
+  'BLOCKED_INELIGIBLE',
+  'UNKNOWN',
+]);
+export type ComponentLicenseStatus = z.infer<typeof ComponentLicenseStatusSchema>;
+
+export const ComponentInteractionComplexitySchema = z.enum(['LOW', 'MEDIUM', 'HIGH', 'VERY_HIGH']);
+export type ComponentInteractionComplexity = z.infer<typeof ComponentInteractionComplexitySchema>;
+
+export const ComponentCompositionRelationTypeSchema = z.enum([
+  'contains',
+  'optional-child',
+  'uses-primitive',
+  'alternative-to',
+  'enhances',
+  'triggers',
+  'wraps',
+]);
+export type ComponentCompositionRelationType = z.infer<
+  typeof ComponentCompositionRelationTypeSchema
+>;
+
+export const ComponentCompositionRelationSchema = z
+  .object({
+    targetId: ComponentIdSchema,
+    relation: ComponentCompositionRelationTypeSchema,
+    required: z.boolean(),
+    notes: z.string().min(1).optional(),
+  })
+  .strict();
+export type ComponentCompositionRelation = z.infer<typeof ComponentCompositionRelationSchema>;
+
+export const ComponentContentSlotSchema = z
+  .object({
+    name: z.string().regex(/^[a-z][a-zA-Z0-9-]*$/),
+    description: z.string().min(1),
+    required: z.boolean(),
+    acceptedContent: z.string().min(1),
+    cardinality: z.string().min(1).optional(),
+    fabricationGuard: z.string().min(1).optional(),
+  })
+  .strict();
+export type ComponentContentSlot = z.infer<typeof ComponentContentSlotSchema>;
+
+export const ComponentVariantSchema = z
+  .object({
+    id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+    label: z.string().min(1),
+    purpose: z.string().min(1),
+    suitableFor: z.array(z.string().min(1)).optional(),
+    tokenModifiers: z.array(z.string().min(1)).optional(),
+  })
+  .strict();
+export type ComponentVariant = z.infer<typeof ComponentVariantSchema>;
+
+export const ComponentInteractionStateSchema = z
+  .object({
+    state: z.string().min(1),
+    trigger: z.string().min(1),
+    visualCue: z.string().min(1),
+    ariaOrDomNote: z.string().min(1).optional(),
+    reducedMotionBehavior: z.string().min(1).optional(),
+  })
+  .strict();
+export type ComponentInteractionState = z.infer<typeof ComponentInteractionStateSchema>;
+
+export const ComponentStateTransitionSchema = z
+  .object({
+    from: z.string().min(1),
+    event: z.string().min(1),
+    to: z.string().min(1),
+    guard: z.string().min(1).optional(),
+  })
+  .strict();
+export type ComponentStateTransition = z.infer<typeof ComponentStateTransitionSchema>;
+
+export const ComponentA11yEpistemicSchema = z.enum([
+  'NORMATIVE_STANDARD',
+  'APG_RECOMMENDED_PATTERN',
+  'UIFORGE_INTERNAL_POLICY',
+  'MIXED',
+]);
+export type ComponentA11yEpistemic = z.infer<typeof ComponentA11yEpistemicSchema>;
+
+export const ComponentAccessibilitySpecSchema = z
+  .object({
+    nativeElementPreferred: z.string().min(1),
+    landmarkOrRole: z.string().min(1).optional(),
+    accessibleNameRequirement: z.string().min(1),
+    semanticStructure: z.string().min(1),
+    keyboardInteractions: z.array(z.string().min(1)).min(1),
+    focusBehavior: z.string().min(1),
+    screenReaderNotes: z.string().min(1),
+    errorCommunication: z.string().min(1).optional(),
+    nonColorStatusCues: z.string().min(1).optional(),
+    touchTargetPolicy: z.string().min(1),
+    reducedMotionBehavior: z.string().min(1),
+    responsiveIntegrity: z.string().min(1),
+    epistemicClassification: ComponentA11yEpistemicSchema,
+    normativeStandards: z.array(z.string().min(1)),
+    requiresRuntimeVerification: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+export type ComponentAccessibilitySpec = z.infer<typeof ComponentAccessibilitySpecSchema>;
+
+export const ComponentTokenDependenciesSchema = z
+  .object({
+    color: z.array(z.string().min(1)).min(1),
+    typography: z.array(z.string().min(1)).min(1),
+    spacing: z.array(z.string().min(1)).min(1),
+    radius: z.array(z.string().min(1)).min(1),
+    elevation: z.array(z.string().min(1)),
+    layout: z.array(z.string().min(1)).min(1),
+    responsive: z.array(z.string().min(1)).min(1),
+    motion: z.array(z.string().min(1)).min(1),
+    focus: z.array(z.string().min(1)).min(1),
+    theme: z.array(z.string().min(1)).min(1),
+    noHardcodedValues: z.literal(true),
+  })
+  .strict();
+export type ComponentTokenDependencies = z.infer<typeof ComponentTokenDependenciesSchema>;
+
+export const ComponentFrameworkSupportSchema = z
+  .object({
+    framework: z.string().min(1),
+    status: z.enum([
+      'FRAMEWORK_AGNOSTIC_SPEC',
+      'SUPPORTED_BLUEPRINT',
+      'REQUIRES_ADAPTER',
+      'NOT_VERIFIED',
+      'INCOMPATIBLE',
+    ]),
+    notes: z.string().min(1).optional(),
+  })
+  .strict();
+export type ComponentFrameworkSupport = z.infer<typeof ComponentFrameworkSupportSchema>;
+
+export const ComponentStylingSupportSchema = z
+  .object({
+    system: z.string().min(1),
+    status: z.enum([
+      'SUPPORTED_BLUEPRINT',
+      'COMPATIBLE_VIA_TOKENS',
+      'REQUIRES_ADAPTER',
+      'NOT_VERIFIED',
+      'INCOMPATIBLE',
+    ]),
+    notes: z.string().min(1).optional(),
+  })
+  .strict();
+export type ComponentStylingSupport = z.infer<typeof ComponentStylingSupportSchema>;
+
+export const ComponentRuntimeDependencySchema = z
+  .object({
+    packageName: z.string().min(1),
+    scope: z.enum([
+      'none-for-descriptor',
+      'optional-peer',
+      'required-when-implemented',
+      'dev-only',
+    ]),
+    candidateId: z.string().min(1).optional(),
+    spdxId: z.string().min(1).optional(),
+    installedInWorkspace: z.boolean(),
+    reason: z.string().min(1),
+  })
+  .strict();
+export type ComponentRuntimeDependency = z.infer<typeof ComponentRuntimeDependencySchema>;
+
+export const ComponentSourceProvenanceSchema = z
+  .object({
+    originType: z.enum([
+      'uiforge-original',
+      'project-discovered',
+      'phase-02.4-reference',
+      'w3c-standard',
+      'external-untrusted',
+    ]),
+    sourceRegistryId: z.string().min(1).optional(),
+    candidateId: z.string().min(1).optional(),
+    repositoryUrl: z.string().url().optional(),
+    authorOrMaintainer: z.string().min(1).optional(),
+    implementationPath: SafeRelativeArtifactPathSchema.optional(),
+    notes: z.string().min(1).optional(),
+  })
+  .strict();
+export type ComponentSourceProvenance = z.infer<typeof ComponentSourceProvenanceSchema>;
+
+export const ComponentLicenseInfoSchema = z
+  .object({
+    status: ComponentLicenseStatusSchema,
+    spdxId: z.string().min(1).optional(),
+    obligations: z.array(z.string().min(1)),
+    counselReviewRequired: z.boolean().optional(),
+    notes: z.string().min(1).optional(),
+  })
+  .strict();
+export type ComponentLicenseInfo = z.infer<typeof ComponentLicenseInfoSchema>;
+
+export const ComponentDescriptorSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/component-descriptor.json')
+      .default('https://schemas.uiforge.dev/v1/component-descriptor.json'),
+    version: z.string().regex(/^\d+\.\d+\.\d+$/),
+    id: ComponentIdSchema,
+    name: z.string().min(2).max(100),
+    description: z.string().min(10).max(1200),
+    primaryCategory: ComponentCategoryIdSchema,
+    secondaryCategories: z.array(ComponentCategoryIdSchema),
+    family: z.string().min(2).max(80),
+    granularity: ComponentGranularitySchema,
+    semanticPurpose: z.string().min(10).max(600),
+    problemAddressed: z.string().min(10).max(600),
+    searchTerms: z.array(z.string().min(1)).min(1),
+    aliases: z.array(z.string().min(1)),
+    capabilities: z.array(z.string().min(1)).min(1),
+    suitableContexts: z.array(z.string().min(1)).min(1),
+    discouragedContexts: z.array(z.string().min(1)).min(1),
+    misuseWarnings: z.array(z.string().min(1)).min(1),
+    compatibleVisualDirections: z.array(VisualDirectionIdSchema),
+    recommendedVisualDirections: z.array(VisualDirectionIdSchema).optional(),
+    directionAdaptationNotes: z.string().min(1),
+    contentSlots: z.array(ComponentContentSlotSchema).min(1),
+    variants: z.array(ComponentVariantSchema).min(1),
+    interactionComplexity: ComponentInteractionComplexitySchema,
+    interactionStates: z.array(ComponentInteractionStateSchema).min(1),
+    stateTransitions: z.array(ComponentStateTransitionSchema).optional(),
+    compositionRelations: z.array(ComponentCompositionRelationSchema),
+    accessibility: ComponentAccessibilitySpecSchema,
+    responsiveBehavior: z.string().min(1),
+    tokenDependencies: ComponentTokenDependenciesSchema,
+    frameworkSupport: z.array(ComponentFrameworkSupportSchema).min(1),
+    stylingSupport: z.array(ComponentStylingSupportSchema).min(1),
+    runtimeDependencies: z.array(ComponentRuntimeDependencySchema),
+    availabilityStatus: ComponentAvailabilityStatusSchema,
+    verificationStatus: ComponentVerificationStatusSchema,
+    sourceProvenance: ComponentSourceProvenanceSchema,
+    license: ComponentLicenseInfoSchema,
+    evidenceRefs: z.array(z.string().regex(/^EVID-[A-Z0-9]+-\d{3}$/)),
+    antiPatternRefs: z.array(z.string().regex(/^ANTI-[A-Z0-9]+-\d{3}$/)),
+    externalReferenceIds: z.array(z.string().regex(/^OS-[A-Z0-9]+-\d{2}$/)).optional(),
+    knownLimitations: z.array(z.string().min(1)).min(1),
+    nonFrontendResponsibilities: z.array(z.string().min(1)).optional(),
+  })
+  .strict();
+export type ComponentDescriptor = z.infer<typeof ComponentDescriptorSchema>;
+
+export const ComponentExternalReferenceSchema = z
+  .object({
+    candidateId: z.string().regex(/^OS-[A-Z0-9]+-\d{2}$/),
+    sourceId: z.string().regex(/^SRC-OS-[A-Z0-9]+-\d{2}$/),
+    name: z.string().min(1),
+    repositoryUrl: z.string().url().optional(),
+    operationalTier: z.enum(['TIER_A', 'TIER_B', 'TIER_C', 'TIER_D']),
+    selectionTier: z.enum(['TIER_0_CORE', 'TIER_1_ADJACENT', 'TIER_2_OPTIONAL', 'TIER_5_REJECTED']),
+    registryEligibility: z.enum(['approved', 'blocked']),
+    licenseDisposition: z.enum(['eligible', 'ineligible']),
+    spdxId: z.string().min(1),
+    consumptionMode: z.enum([
+      'SOURCE_COPY',
+      'DEPENDENCY',
+      'REFERENCE_ONLY',
+      'EXTERNAL_TOOL',
+      'BLOCKED',
+    ]),
+    installedInWorkspace: z.literal(false),
+    applicableCategories: z.array(ComponentCategoryIdSchema),
+    roleSummary: z.string().min(1),
+    restrictionOrBlockReason: z.string().min(1).optional(),
+  })
+  .strict();
+export type ComponentExternalReference = z.infer<typeof ComponentExternalReferenceSchema>;
+
+export const ComponentQuerySchema = z
+  .object({
+    ids: z.array(ComponentIdSchema).optional(),
+    category: ComponentCategoryIdSchema.optional(),
+    categories: z.array(ComponentCategoryIdSchema).optional(),
+    includeSecondaryCategories: z.boolean().default(true),
+    text: z.string().min(1).max(200).optional(),
+    aliases: z.array(z.string().min(1)).optional(),
+    tags: z.array(z.string().min(1)).optional(),
+    granularity: z.array(ComponentGranularitySchema).optional(),
+    requiredCapabilities: z.array(z.string().min(1)).optional(),
+    visualDirectionId: VisualDirectionIdSchema.optional(),
+    framework: z.string().min(1).optional(),
+    stylingSystem: z.string().min(1).optional(),
+    availabilityStatus: z.array(ComponentAvailabilityStatusSchema).optional(),
+    excludeIds: z.array(ComponentIdSchema).optional(),
+    excludeCategories: z.array(ComponentCategoryIdSchema).optional(),
+    excludeTags: z.array(z.string().min(1)).optional(),
+    maxResults: z.number().int().min(1).max(200).optional(),
+  })
+  .strict();
+export type ComponentQuery = z.infer<typeof ComponentQuerySchema>;
+
+export const ComponentQueryMatchSchema = z
+  .object({
+    descriptor: ComponentDescriptorSchema,
+    matchReasons: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+export type ComponentQueryMatch = z.infer<typeof ComponentQueryMatchSchema>;
+
+export const ComponentQueryResultSchema = z
+  .object({
+    totalMatched: z.number().int().nonnegative(),
+    returnedCount: z.number().int().nonnegative(),
+    matches: z.array(ComponentQueryMatchSchema),
+    excludedCount: z.number().int().nonnegative(),
+    queryWarnings: z.array(z.string().min(1)),
+  })
+  .strict();
+export type ComponentQueryResult = z.infer<typeof ComponentQueryResultSchema>;
+
+export const ComponentRegistrySnapshotSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/component-registry.json')
+      .default('https://schemas.uiforge.dev/v1/component-registry.json'),
+    registryVersion: z.literal('1.0.0').default('1.0.0'),
+    registryId: z.string().regex(/^REG-[A-F0-9]{12}$/),
+    registryHash: z.string().regex(/^[a-f0-9]{64}$/),
+    totalDescriptors: z.number().int().nonnegative(),
+    categoriesCovered: z.array(ComponentCategoryIdSchema).length(16),
+    categoryCounts: z.record(ComponentCategoryIdSchema, z.number().int().nonnegative()),
+    crossCategoryCount: z.number().int().nonnegative(),
+    approvedExternalReferenceCount: z.number().int().nonnegative(),
+    blockedExternalCandidateCount: z.number().int().nonnegative(),
+    limitations: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+export type ComponentRegistrySnapshot = z.infer<typeof ComponentRegistrySnapshotSchema>;
