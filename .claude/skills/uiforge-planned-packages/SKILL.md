@@ -13,7 +13,7 @@ Open only the reference you need.
 | --- | --- |
 | Anything that persists under `.uiforge/` | [storage](references/storage.md) |
 | Token compiling or CSS/Tailwind output (`@uiforge/tokens` exists for Phase 09.1 architecture) | [tokens](references/tokens.md) |
-| Component search, ingest, or emit | [component-registry](references/component-registry.md) |
+| Component search, ingest, or emit (`@uiforge/component-registry` exists for Phase 10.1 taxonomy & registry foundation; emission deferred) | [component-registry](references/component-registry.md) |
 | Rendering, pixel diffs, or accessibility audits | [browser-eval](references/browser-eval.md) |
 
 `safe-modifier` is also unbuilt. **uiforge-project-safety** covers it.
