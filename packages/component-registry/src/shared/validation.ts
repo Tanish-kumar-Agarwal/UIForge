@@ -49,6 +49,416 @@ const GENERIC_NON_SEMANTIC_PLACEHOLDERS = new Set([
   'n/a',
 ]);
 
+export const C38_SEED_TOKEN_PATHS: ReadonlySet<string> = new Set([
+  'semantic.elevation.card',
+  'semantic.radius.control',
+  'semantic.sizing.control-height',
+  'semantic.sizing.measure',
+]);
+
+const UNSAFE_EXAMPLE_PATTERN_RE =
+  /<\s*script\b|javascript\s*:|\bon(?:error|load|click|mouseover)\s*=|\beval\s*\(/i;
+const PLACEHOLDER_EXAMPLE_RE = /^use this component to improve the ui\.?$/i;
+const STRICT_SEMVER_RE = /^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?(?:\+[a-zA-Z0-9.-]+)?$/;
+const MEDIA_EXT_MAP: Readonly<Record<string, string[]>> = {
+  'image/png': ['.png'],
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/webp': ['.webp'],
+  'image/avif': ['.avif'],
+  'image/svg+xml': ['.svg'],
+};
+
+function validateMetadataProfile(
+  d: ComponentDescriptor,
+  issues: RegistryValidationIssue[],
+  expectedPrefix: string | undefined,
+): void {
+  const m = d.metadata;
+  if (!m) return;
+
+  // PH10.2-01 identity consistency
+  if (expectedPrefix && m.identity.categoryPrefix !== expectedPrefix) {
+    issues.push({
+      code: 'METADATA_ID_PREFIX_MISMATCH',
+      severity: 'ERROR',
+      componentId: d.id,
+      message: `metadata.identity.categoryPrefix '${m.identity.categoryPrefix}' does not match '${expectedPrefix}'.`,
+    });
+  }
+
+  // PH10.2-04 source record honesty
+  if (
+    m.sourceRecord.executableCodeShipped &&
+    (d.availabilityStatus === 'UIFORGE_DESCRIPTOR' || d.availabilityStatus === 'ABSTRACT_PATTERN')
+  ) {
+    issues.push({
+      code: 'FALSE_EXECUTABLE_METADATA',
+      severity: 'ERROR',
+      componentId: d.id,
+      message: `Descriptor with availabilityStatus '${d.availabilityStatus}' cannot declare executableCodeShipped: true.`,
+    });
+  }
+
+  // PH10.2-05 source version honesty (reject fabricated pinned versions)
+  if (
+    m.sourceVersion.versionStatus === 'VERIFIED_PINNED' &&
+    (!m.sourceVersion.componentSourceVersion ||
+      !STRICT_SEMVER_RE.test(m.sourceVersion.componentSourceVersion))
+  ) {
+    issues.push({
+      code: 'FABRICATED_SOURCE_VERSION',
+      severity: 'ERROR',
+      componentId: d.id,
+      message: `sourceVersion.versionStatus 'VERIFIED_PINNED' requires a strict semver componentSourceVersion (not '${m.sourceVersion.componentSourceVersion ?? 'missing'}').`,
+    });
+  }
+  for (const extVer of m.sourceVersion.externalSourceVersions) {
+    if (isExternalCandidateBlocked(extVer.candidateId)) {
+      issues.push({
+        code: 'BLOCKED_EXTERNAL_REFERENCE',
+        severity: 'ERROR',
+        componentId: d.id,
+        message: `Blocked Phase 02.5 candidate '${extVer.candidateId}' cannot appear in sourceVersion.externalSourceVersions.`,
+      });
+    }
+    if (
+      extVer.versionStatus === 'VERIFIED_PINNED' &&
+      (!extVer.recordedVersion || !STRICT_SEMVER_RE.test(extVer.recordedVersion))
+    ) {
+      issues.push({
+        code: 'FABRICATED_EXTERNAL_VERSION',
+        severity: 'ERROR',
+        componentId: d.id,
+        message: `External source '${extVer.candidateId}' claims VERIFIED_PINNED without a strict semver version ('${extVer.recordedVersion ?? 'missing'}').`,
+      });
+    }
+  }
+
+  // PH10.2-06 licensing honesty
+  if (
+    d.license.status === 'BLOCKED_INELIGIBLE' &&
+    (m.licensing.classification === 'PERMISSIVE_SOURCE' ||
+      m.licensing.classification === 'OWNED_ORIGINAL')
+  ) {
+    issues.push({
+      code: 'FABRICATED_LICENSE_CLAIM',
+      severity: 'ERROR',
+      componentId: d.id,
+      message: `BLOCKED_INELIGIBLE descriptor cannot classify license as '${m.licensing.classification}'.`,
+    });
+  }
+  if (
+    m.sourceRecord.sourceReferences.some((ref) => {
+      const mBlocked = findBlockedExternalMatch(ref);
+      return Boolean(mBlocked);
+    })
+  ) {
+    issues.push({
+      code: 'BLOCKED_EXTERNAL_CANDIDATE',
+      severity: 'ERROR',
+      componentId: d.id,
+      message: 'metadata.sourceRecord.sourceReferences references a blocked Phase 02.5 candidate.',
+    });
+  }
+
+  // PH10.2-07 framework honesty & contradiction check
+  const fwCompat = new Map<string, string>();
+  for (const entry of m.frameworkCompatibility.frameworks) {
+    const key = entry.framework.trim().toLowerCase();
+    const prev = fwCompat.get(key);
+    if (prev && prev !== entry.compatibilityClass) {
+      issues.push({
+        code: 'CONTRADICTORY_FRAMEWORK_METADATA',
+        severity: 'ERROR',
+        componentId: d.id,
+        message: `metadata.frameworkCompatibility declares conflicting classes for '${entry.framework}' ('${prev}' vs '${entry.compatibilityClass}').`,
+      });
+    }
+    fwCompat.set(key, entry.compatibilityClass);
+    if (
+      entry.compatibilityClass === 'VERIFIED_IMPLEMENTATION' &&
+      d.availabilityStatus === 'UIFORGE_DESCRIPTOR'
+    ) {
+      issues.push({
+        code: 'FALSE_FRAMEWORK_VERIFICATION',
+        severity: 'ERROR',
+        componentId: d.id,
+        message: `Descriptor-only component cannot claim VERIFIED_IMPLEMENTATION for '${entry.framework}'.`,
+      });
+    }
+  }
+
+  // PH10.2-08 dependency smuggling & adoption honesty
+  const allDepEntries = [
+    ...m.dependencyProfile.requiredDependencies,
+    ...m.dependencyProfile.optionalDependencies,
+    ...m.dependencyProfile.peerDependencies,
+  ];
+  for (const dep of allDepEntries) {
+    if (
+      (dep.candidateId && isExternalCandidateBlocked(dep.candidateId)) ||
+      findBlockedExternalMatch(dep.packageName)
+    ) {
+      issues.push({
+        code: 'BLOCKED_RUNTIME_DEPENDENCY',
+        severity: 'ERROR',
+        componentId: d.id,
+        message: `metadata.dependencyProfile lists blocked Phase 02.5 package '${dep.packageName}'.`,
+      });
+    }
+  }
+  const hasUninstalledRequired = m.dependencyProfile.requiredDependencies.some(
+    (dep) => dep.localAvailability !== 'INSTALLED',
+  );
+  if (
+    hasUninstalledRequired &&
+    m.dependencyProfile.adoptionReadiness === 'IMMEDIATELY_COMPATIBLE'
+  ) {
+    issues.push({
+      code: 'FALSE_DEPENDENCY_READINESS',
+      severity: 'ERROR',
+      componentId: d.id,
+      message:
+        'adoptionReadiness cannot be IMMEDIATELY_COMPATIBLE while required dependencies are not locally installed.',
+    });
+  }
+
+  // PH10.2-09 styling seed-role consistency
+  const declaredSeedRoles = new Set<string>();
+  for (const [k, vals] of Object.entries(d.tokenDependencies)) {
+    if (k === 'noHardcodedValues') continue;
+    for (const role of vals as string[]) {
+      if (C38_SEED_TOKEN_PATHS.has(role)) declaredSeedRoles.add(role);
+    }
+  }
+  const recordedSeedRoles = new Set(m.stylingRequirements.baseArchitectureSeedRoles);
+  for (const expectedSeed of declaredSeedRoles) {
+    if (!recordedSeedRoles.has(expectedSeed)) {
+      issues.push({
+        code: 'MISSING_C38_SEED_DISCLOSURE',
+        severity: 'ERROR',
+        componentId: d.id,
+        message: `Descriptor uses C38-seeded token '${expectedSeed}' without listing it in metadata.stylingRequirements.baseArchitectureSeedRoles.`,
+      });
+    }
+  }
+  for (const extraSeed of recordedSeedRoles) {
+    if (!declaredSeedRoles.has(extraSeed)) {
+      issues.push({
+        code: 'EXTRANEOUS_C38_SEED_DISCLOSURE',
+        severity: 'ERROR',
+        componentId: d.id,
+        message: `metadata.stylingRequirements.baseArchitectureSeedRoles lists '${extraSeed}' which is not present in tokenDependencies.`,
+      });
+    }
+  }
+
+  // PH10.2-10 props integrity
+  const propNames = new Set<string>();
+  for (const prop of m.props) {
+    if (propNames.has(prop.name)) {
+      issues.push({
+        code: 'DUPLICATE_PROP_NAME',
+        severity: 'ERROR',
+        componentId: d.id,
+        message: `Duplicate prop definition '${prop.name}' in metadata.props.`,
+      });
+    }
+    propNames.add(prop.name);
+    if (
+      prop.allowedValues &&
+      prop.allowedValues.length > 0 &&
+      prop.defaultValue !== undefined &&
+      !prop.allowedValues.includes(prop.defaultValue)
+    ) {
+      issues.push({
+        code: 'INVALID_PROP_DEFAULT',
+        severity: 'ERROR',
+        componentId: d.id,
+        message: `Prop '${prop.name}' defaultValue '${prop.defaultValue}' is not in allowedValues [${prop.allowedValues.join(', ')}].`,
+      });
+    }
+    if (
+      prop.verificationStatus === 'VERIFIED_IMPLEMENTATION' &&
+      d.availabilityStatus === 'UIFORGE_DESCRIPTOR'
+    ) {
+      issues.push({
+        code: 'FALSE_PROP_VERIFICATION',
+        severity: 'ERROR',
+        componentId: d.id,
+        message: `Descriptor-only component cannot label prop '${prop.name}' as VERIFIED_IMPLEMENTATION.`,
+      });
+    }
+    if (/^on[A-Z]/.test(prop.name) && prop.type.includes('=>') && prop.controlMode === 'STATIC') {
+      issues.push({
+        code: 'INVALID_CALLBACK_CONTROL_MODE',
+        severity: 'ERROR',
+        componentId: d.id,
+        message: `Event callback prop '${prop.name}' must not declare controlMode 'STATIC'.`,
+      });
+    }
+  }
+
+  // PH10.2-11 structured variants check
+  const populatedVariantDims = [
+    m.variantDimensions.visual,
+    m.variantDimensions.size,
+    m.variantDimensions.density,
+    m.variantDimensions.layout,
+    m.variantDimensions.interaction,
+    m.variantDimensions.state,
+    m.variantDimensions.theme,
+  ].filter((arr) => arr.length > 0).length;
+  if (populatedVariantDims < 2) {
+    issues.push({
+      code: 'INSUFFICIENT_VARIANT_DIMENSIONS',
+      severity: 'ERROR',
+      componentId: d.id,
+      message:
+        'metadata.variantDimensions must populate at least 2 distinct variation dimensions (e.g., visual, size, state, theme).',
+    });
+  }
+
+  // PH10.2-12 responsive verification honesty
+  if (
+    (m.responsive.verificationStatus === 'RUNTIME_TESTED' ||
+      m.responsive.verificationStatus === 'VERIFIED_IMPLEMENTATION') &&
+    d.availabilityStatus === 'UIFORGE_DESCRIPTOR'
+  ) {
+    issues.push({
+      code: 'FALSE_RESPONSIVE_VERIFICATION',
+      severity: 'ERROR',
+      componentId: d.id,
+      message: `Descriptor-only component cannot claim responsive verificationStatus '${m.responsive.verificationStatus}'.`,
+    });
+  }
+
+  // PH10.2-13 accessibility honesty
+  if (
+    (m.accessibilityStatus.runtimeVerified ||
+      m.accessibilityStatus.status === 'VERIFIED_WITHIN_SCOPE') &&
+    (d.verificationStatus === 'STATIC_METADATA_VERIFIED' || !d.sourceProvenance.implementationPath)
+  ) {
+    issues.push({
+      code: 'FALSE_A11Y_VERIFICATION',
+      severity: 'ERROR',
+      componentId: d.id,
+      message:
+        'Static metadata descriptor without verified implementation cannot claim runtimeVerified accessibility or VERIFIED_WITHIN_SCOPE.',
+    });
+  }
+
+  // PH10.2-15 visual preview & screenshot security
+  const vp = m.visualPreview;
+  if (vp.status === 'UNAVAILABLE') {
+    if (!vp.unavailableReason) {
+      issues.push({
+        code: 'MISSING_PREVIEW_REASON',
+        severity: 'ERROR',
+        componentId: d.id,
+        message: 'UNAVAILABLE visualPreview requires an explicit unavailableReason.',
+      });
+    }
+    if (vp.assetRef || vp.contentHash) {
+      issues.push({
+        code: 'CONTRADICTORY_PREVIEW_ASSET',
+        severity: 'ERROR',
+        componentId: d.id,
+        message: 'UNAVAILABLE visualPreview must not attach assetRef or contentHash.',
+      });
+    }
+  } else {
+    if (vp.assetRef) {
+      try {
+        assertSafeRelativePath(vp.assetRef, 'visualPreview.assetRef');
+      } catch (err) {
+        issues.push({
+          code: 'UNSAFE_PREVIEW_PATH',
+          severity: 'ERROR',
+          componentId: d.id,
+          message: err instanceof Error ? err.message : 'Unsafe visualPreview assetRef.',
+        });
+      }
+      if (vp.mediaType) {
+        const allowedExts = MEDIA_EXT_MAP[vp.mediaType] ?? [];
+        const lower = vp.assetRef.toLowerCase();
+        if (!allowedExts.some((ext) => lower.endsWith(ext))) {
+          issues.push({
+            code: 'PREVIEW_MEDIA_TYPE_MISMATCH',
+            severity: 'ERROR',
+            componentId: d.id,
+            message: `visualPreview assetRef '${vp.assetRef}' extension does not match mediaType '${vp.mediaType}'.`,
+          });
+        }
+      }
+    }
+    if (vp.status === 'VERIFIED_LOCAL' || vp.status === 'UI_FORGE_SPECIMEN') {
+      if (
+        !vp.assetRef ||
+        !vp.mediaType ||
+        !vp.contentHash ||
+        !vp.width ||
+        !vp.height ||
+        (vp.authorizationStatus !== 'OWNED' && vp.authorizationStatus !== 'AUTHORIZED')
+      ) {
+        issues.push({
+          code: 'INCOMPLETE_VERIFIED_PREVIEW',
+          severity: 'ERROR',
+          componentId: d.id,
+          message: `${vp.status} visualPreview requires assetRef, mediaType, contentHash, width, height, and OWNED/AUTHORIZED status.`,
+        });
+      }
+    }
+  }
+
+  // PH10.2-16 usage example honesty & untrusted HTML/JS safety
+  for (const ex of m.usageExamples) {
+    if (
+      ex.classification === 'VERIFIED_EXECUTABLE' &&
+      d.availabilityStatus === 'UIFORGE_DESCRIPTOR'
+    ) {
+      issues.push({
+        code: 'FALSE_EXECUTABLE_EXAMPLE',
+        severity: 'ERROR',
+        componentId: d.id,
+        message: `Descriptor-only component cannot mark example '${ex.title}' as VERIFIED_EXECUTABLE.`,
+      });
+    }
+    if (PLACEHOLDER_EXAMPLE_RE.test(ex.useCase.trim())) {
+      issues.push({
+        code: 'MEANINGLESS_PLACEHOLDER',
+        severity: 'ERROR',
+        componentId: d.id,
+        message: `Usage example '${ex.title}' contains generic non-contextual placeholder prose.`,
+      });
+    }
+    for (const candidateText of [ex.useCase, ex.expectedBehavior, ex.snippet ?? '']) {
+      if (UNSAFE_EXAMPLE_PATTERN_RE.test(candidateText)) {
+        issues.push({
+          code: 'UNSAFE_EXAMPLE_CONTENT',
+          severity: 'ERROR',
+          componentId: d.id,
+          message: `Usage example '${ex.title}' contains active script/handler injection syntax.`,
+        });
+      }
+    }
+  }
+
+  // PH10.2-17 compatibility constraints ID uniqueness
+  const cstIds = new Set<string>();
+  for (const cst of m.compatibilityConstraints) {
+    if (cstIds.has(cst.id)) {
+      issues.push({
+        code: 'DUPLICATE_COMPATIBILITY_CONSTRAINT_ID',
+        severity: 'ERROR',
+        componentId: d.id,
+        message: `Duplicate compatibility constraint id '${cst.id}'.`,
+      });
+    }
+    cstIds.add(cst.id);
+  }
+}
+
 /**
  * Validates a single untrusted component descriptor payload against Contract 45
  * plus semantic, security, license, provenance, and Phase 09 token invariants.
@@ -386,6 +796,9 @@ export function validateComponentDescriptor(
       message: 'Accessibility spec must explicitly list properties requiring runtime verification.',
     });
   }
+
+  // Phase 10.2 17-dimension metadata invariants
+  validateMetadataProfile(d, issues, expectedPrefix);
 
   if (issues.length > 0) {
     return { valid: false, issues };
