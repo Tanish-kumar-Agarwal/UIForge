@@ -904,4 +904,498 @@ export const OVERRIDES_MODL_OVRL_DATA_INT: Readonly<Record<string, ComponentMeta
     ),
   },
 
+  // ---- INTERACTIVE (10) ----
+  'CMP-INT-BUTTON': {
+    functionalSynonyms: ['action button', 'primary cta', 'submit button', 'icon button'],
+    visualCharacteristics: ['geometric', 'high-contrast', 'restrained'],
+    serverClientSuitability: 'HYBRID',
+    props: [
+      p('type', "'button' | 'submit' | 'reset'", false, 'Native HTML button type.', {
+        defaultValue: 'button',
+        allowedValues: ['button', 'submit', 'reset'],
+      }),
+      p(
+        'variant',
+        "'primary' | 'secondary' | 'destructive' | 'outline' | 'ghost'",
+        false,
+        'Visual hierarchy intent.',
+        {
+          defaultValue: 'primary',
+          allowedValues: ['primary', 'secondary', 'destructive', 'outline', 'ghost'],
+        },
+      ),
+      p('size', "'sm' | 'md' | 'lg'", false, 'Size respecting WCAG SC 2.5.8 24px min floor.', {
+        defaultValue: 'md',
+        allowedValues: ['sm', 'md', 'lg'],
+      }),
+      p('loading', 'boolean', false, 'Shows non-shifting pending state with aria-busy.', {
+        defaultValue: 'false',
+        allowedValues: ['true', 'false'],
+      }),
+      p('disabled', 'boolean', false, 'Native disabled attribute.', {
+        defaultValue: 'false',
+        allowedValues: ['true', 'false'],
+      }),
+    ],
+    variantDimensions: {
+      visual: ['primary', 'secondary', 'destructive', 'outline', 'ghost'],
+      size: ['sm', 'md', 'lg'],
+      interaction: ['click', 'icon-only-with-label'],
+      state: ['default', 'hover', 'active', 'focus-visible', 'disabled', 'loading'],
+      incompatibleCombinations: [
+        'Icon-only button without aria-label fails WCAG SC 4.1.2.',
+        'Using <button> for URL navigation breaks middle-click/copy-link.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'WRAP',
+      narrowContainerAdaptation:
+        'Maintains readable padding and >= 24px min target (44px recommended on mobile).',
+      overflowStrategy: 'Wraps multi-word labels rather than overflowing container.',
+      touchFriendly: true,
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'accessible-naming',
+      'touch-friendly-target',
+      'reduced-motion-safe',
+      'non-color-status',
+    ],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Foundational native <button> primitive with zero external dependencies.',
+    usageExample: ex(
+      'Primary form submit button with loading feedback',
+      'Submit validated form data while preventing accidental double-submission.',
+      'type="submit", variant="primary", loading=true.',
+      { type: 'submit', variant: 'primary', loading: true },
+      'Sets aria-busy="true", maintains button width, and respects reduced motion.',
+      {
+        antiUse:
+          'Never build buttons out of clickable <div>s or omit aria-label on icon-only buttons.',
+      },
+    ),
+  },
+  'CMP-INT-SWITCH': {
+    functionalSynonyms: ['toggle switch', 'on off switch', 'boolean toggle'],
+    visualCharacteristics: ['minimal', 'soft', 'restrained'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p('checked', 'boolean', true, 'Current on/off state.', {
+        controlMode: 'CONTROLLED',
+        allowedValues: ['true', 'false'],
+      }),
+      p('label', 'string', true, 'Visible persistent setting label.'),
+      p(
+        'onCheckedChange',
+        '(checked: boolean) => void',
+        true,
+        'Triggered immediately on click or Space.',
+      ),
+    ],
+    variantDimensions: { size: ['sm', 'md'], state: ['off', 'on', 'focus-visible', 'disabled'] },
+    responsive: {
+      reflowStrategy: 'WRAP',
+      narrowContainerAdaptation:
+        'Label takes flexible inline width with fixed crisp toggle aligned at end.',
+      touchFriendly: true,
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'accessible-naming',
+      'non-color-status',
+      'touch-friendly-target',
+      'reduced-motion-safe',
+    ],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'MEDIUM', 'LOW'),
+    complexityRationale:
+      'Uses role="switch" + aria-checked for immediate state settings (distinct from batch checkbox forms).',
+    usageExample: ex(
+      'Instant preference toggle switch',
+      'Toggle desktop notifications immediately without requiring a separate Save button.',
+      'label="Desktop notifications", checked=true.',
+      { checked: true },
+      'Announces "on/off" cleanly via aria-checked and shows clear thumb position + optional text cue.',
+      { antiUse: 'Use checkboxes instead when selection applies only after clicking Submit.' },
+    ),
+  },
+  'CMP-INT-CHECKBOX': {
+    functionalSynonyms: ['checkbox input', 'multi-select box', 'consent checkbox'],
+    visualCharacteristics: ['minimal', 'geometric', 'structured'],
+    serverClientSuitability: 'HYBRID',
+    props: [
+      p(
+        'checked',
+        "boolean | 'indeterminate'",
+        false,
+        'Checked, unchecked, or mixed group state.',
+        { controlMode: 'DUAL', allowedValues: ['true', 'false', 'indeterminate'] },
+      ),
+      p('label', 'string', true, 'Associated clickable visible label.'),
+      p('error', 'string', false, 'Inline validation error text when required.'),
+    ],
+    variantDimensions: {
+      size: ['sm', 'md'],
+      state: ['unchecked', 'checked', 'indeterminate', 'invalid', 'disabled'],
+    },
+    responsive: {
+      reflowStrategy: 'WRAP',
+      narrowContainerAdaptation: 'Expands tap hit target to encompass full label line.',
+      touchFriendly: true,
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'accessible-naming',
+      'form-error-identification',
+      'non-color-status',
+      'touch-friendly-target',
+      'reduced-motion-safe',
+    ],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale:
+      'Native <input type="checkbox"> with crisp visible checkmark and indeterminate support.',
+    usageExample: ex(
+      'Multi-select table or form checkbox',
+      'Allow users to select zero, some, or all items before form submission.',
+      'checked="indeterminate", label="Select all visible rows".',
+      { checked: 'indeterminate' },
+      'Supports Space toggle and native indeterminate DOM property.',
+      { antiUse: 'Never pre-check legal/marketing consent boxes by default.' },
+    ),
+  },
+  'CMP-INT-RADIO-GROUP': {
+    functionalSynonyms: ['radio buttons', 'single choice group', 'option group'],
+    visualCharacteristics: ['minimal', 'structured', 'restrained'],
+    serverClientSuitability: 'HYBRID',
+    props: [
+      p('legend', 'string', true, 'Group question inside <fieldset>/<legend>.'),
+      p(
+        'options',
+        'ReadonlyArray<{ value: string; label: string }>',
+        true,
+        'Mutually exclusive choices.',
+      ),
+      p('value', 'string', true, 'Selected choice value.', { controlMode: 'CONTROLLED' }),
+    ],
+    variantDimensions: {
+      layout: ['vertical', 'horizontal-short'],
+      state: ['selected', 'unselected', 'invalid', 'disabled'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Stacks options vertically on narrow viewports with generous hit rows.',
+      touchFriendly: true,
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'accessible-naming',
+      'form-error-identification',
+      'touch-friendly-target',
+      'reduced-motion-safe',
+    ],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Native HTML radio inputs handle arrow-key grouping automatically.',
+    usageExample: ex(
+      'Delivery speed radio group',
+      'Choose one shipping tier among 3 mutually exclusive choices.',
+      'legend="Delivery speed", 3 native radio options.',
+      { optionCount: 3 },
+      'Arrow keys move selection natively without custom JS.',
+      { antiUse: 'Do not use a radio group for >7 options when a native <select> fits better.' },
+    ),
+  },
+  'CMP-INT-SLIDER': {
+    functionalSynonyms: ['range slider', 'value slider', 'numeric range input'],
+    visualCharacteristics: ['minimal', 'geometric', 'restrained'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p('label', 'string', true, 'Accessible slider label.'),
+      p('min', 'number', true, 'Lower bound.'),
+      p('max', 'number', true, 'Upper bound.'),
+      p('step', 'number', false, 'Increment step.', { defaultValue: '1' }),
+      p('value', 'number', true, 'Current numeric value.', { controlMode: 'CONTROLLED' }),
+    ],
+    variantDimensions: {
+      interaction: ['single-thumb', 'paired-numeric-input'],
+      state: ['default', 'dragging', 'focus-visible', 'disabled'],
+    },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation: 'Pairs touch-friendly thumb with direct numeric input fallback.',
+      touchFriendly: true,
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'accessible-naming',
+      'touch-friendly-target',
+      'non-color-status',
+      'reduced-motion-safe',
+    ],
+    complexityDims: cx('MEDIUM', 'MEDIUM', 'LOW', 'LOW', 'LOW', 'MEDIUM', 'MEDIUM'),
+    complexityRationale:
+      'Pointer drag plus single-pointer/keyboard fallback and explicit numeric entry.',
+    usageExample: ex(
+      'Price cap range control',
+      'Let shoppers set an exact max price with slider or direct keyboard entry.',
+      'min=0, max=500, step=10, paired numeric input.',
+      { min: 0, max: 500, value: 150 },
+      'Supports Arrow/Home/End/PageUp/PageDown and exact number typing.',
+      { antiUse: 'Never omit direct numeric input when exact values matter.' },
+    ),
+  },
+  'CMP-INT-ACCORDION': {
+    functionalSynonyms: ['expandable sections', 'faq accordion', 'collapsible list'],
+    visualCharacteristics: ['structured', 'minimal', 'restrained'],
+    serverClientSuitability: 'HYBRID',
+    props: [
+      p(
+        'items',
+        'ReadonlyArray<{ id: string; heading: string; content: string }>',
+        true,
+        'Ordered collapsible panels.',
+      ),
+      p('allowMultiple', 'boolean', false, 'Allows multiple open panels simultaneously.', {
+        defaultValue: 'true',
+        allowedValues: ['true', 'false'],
+      }),
+    ],
+    variantDimensions: {
+      visual: ['divided-rows', 'bordered-items'],
+      interaction: ['multi-open', 'single-open'],
+      state: ['collapsed', 'expanded'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation: 'Spans full width cleanly with generous heading tap target.',
+      overflowStrategy: 'Unclipped body content wrap.',
+      touchFriendly: true,
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'accessible-naming',
+      'reduced-motion-safe',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('MEDIUM', 'MEDIUM', 'LOW', 'LOW', 'LOW', 'MEDIUM', 'LOW'),
+    complexityRationale:
+      'Heading-wrapped button triggers (or native <details>) with clear aria-expanded state.',
+    usageExample: ex(
+      'Product FAQ accordion',
+      'Organize 8 long answers concisely without overwhelming page height.',
+      'allowMultiple=true, heading-level-correct <button> or <details>.',
+      { allowMultiple: true, itemCount: 8 },
+      'Expands instantly under reduced motion and keeps closed content hidden from tab order.',
+      {
+        antiUse: 'Do not hide critical pricing caveats or legal terms inside collapsed accordions.',
+      },
+    ),
+  },
+  'CMP-INT-DISCLOSURE': {
+    functionalSynonyms: ['show more toggle', 'expandable note', 'details summary'],
+    visualCharacteristics: ['minimal', 'flat', 'restrained'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('summary', 'string', true, 'Concise visible toggle heading.'),
+      p('defaultOpen', 'boolean', false, 'Initial expanded state.', {
+        defaultValue: 'false',
+        allowedValues: ['true', 'false'],
+      }),
+    ],
+    variantDimensions: { visual: ['inline-link', 'subtle-box'], state: ['collapsed', 'expanded'] },
+    responsive: {
+      reflowStrategy: 'STATIC_FLOW',
+      narrowContainerAdaptation: 'Natural document flow.',
+      overflowStrategy: 'Wraps long notes seamlessly.',
+      touchFriendly: false,
+    },
+    a11yCapabilities: ['keyboard-operable', 'accessible-naming', 'reduced-motion-safe'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Works natively via HTML <details>/<summary> with zero JS.',
+    usageExample: ex(
+      'Advanced filter disclosure',
+      'Tuck optional power-user options neatly below primary form controls.',
+      'Native <details><summary>Advanced options</summary>...</details>.',
+      { defaultOpen: false },
+      'Operates with zero JavaScript across browsers and screen readers.',
+      { antiUse: 'Never nest critical form error messages inside a collapsed disclosure.' },
+    ),
+  },
+  'CMP-INT-SEGMENTED-CONTROL': {
+    functionalSynonyms: ['view switcher', 'toggle button group', 'segmented tabs'],
+    visualCharacteristics: ['geometric', 'minimal', 'restrained'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p(
+        'options',
+        'ReadonlyArray<{ value: string; label: string }>',
+        true,
+        '2–4 compact mutually exclusive options.',
+      ),
+      p('value', 'string', true, 'Selected value.', { controlMode: 'CONTROLLED' }),
+    ],
+    variantDimensions: { size: ['sm', 'md'], state: ['selected', 'unselected', 'focus-visible'] },
+    responsive: {
+      reflowStrategy: 'WRAP',
+      narrowContainerAdaptation:
+        'Restricts to 2–4 short labels; wraps or falls back to select if cramped.',
+      overflowStrategy: 'Never clip text inside fixed pill width.',
+      touchFriendly: true,
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'accessible-naming',
+      'non-color-status',
+      'touch-friendly-target',
+      'reduced-motion-safe',
+    ],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'MEDIUM', 'LOW'),
+    complexityRationale:
+      'Native radio group or aria-pressed toggle buttons with clear non-color selection state.',
+    usageExample: ex(
+      'Chart Day / Week / Month view switcher',
+      'Toggle dataset granularity across 3 compact options.',
+      '3 options: Day, Week, Month.',
+      { value: 'Week' },
+      'Communicates selected state via contrast + aria-checked/pressed.',
+      { antiUse: 'Avoid stuffing >5 verbose labels into one horizontal segmented bar.' },
+    ),
+  },
+  'CMP-INT-CAROUSEL': {
+    functionalSynonyms: ['image slider', 'horizontal carousel', 'rotating banner'],
+    visualCharacteristics: ['expressive', 'layered', 'spacious'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    motionRole: 'STATE_TRANSITION',
+    props: [
+      p(
+        'slides',
+        'ReadonlyArray<{ id: string; content: string }>',
+        true,
+        'Ordered slides with explicit alt text/headings.',
+      ),
+      p(
+        'autoAdvance',
+        'boolean',
+        false,
+        'Prefer false; if true WCAG SC 2.2.2 mandates Pause/Stop control.',
+        { defaultValue: 'false', allowedValues: ['true', 'false'] },
+      ),
+    ],
+    variantDimensions: {
+      layout: ['single-slide', 'peek-scroll-snap'],
+      interaction: ['manual-buttons', 'paused-by-default'],
+      state: ['slide-active', 'paused'],
+    },
+    responsive: {
+      reflowStrategy: 'CAROUSEL_OR_STACK',
+      narrowContainerAdaptation:
+        'Prefers static stacked layout or CSS scroll-snap with visible Prev/Next buttons.',
+      overflowStrategy: 'Shows clear neighbor hint or slide counter ("2 of 5").',
+      touchFriendly: true,
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'accessible-naming',
+      'reduced-motion-safe',
+      'touch-friendly-target',
+      'live-region',
+    ],
+    complexityDims: cx('HIGH', 'VERY_HIGH', 'MEDIUM', 'LOW', 'HIGH', 'VERY_HIGH', 'HIGH'),
+    complexityRationale:
+      'High a11y burden (SC 2.2.2 Pause control, off-screen focus management, reduced motion, slide announcements).',
+    usageExample: ex(
+      'Manual product photo carousel',
+      'Step through 4 authorized product photos with explicit Prev/Next buttons and slide count.',
+      'autoAdvance=false, visible Previous/Next buttons, "1 of 4" label.',
+      { autoAdvance: false, slideCount: 4 },
+      'Advances strictly on user action and keeps inactive slides inert.',
+      {
+        antiUse:
+          'Avoid auto-rotating marketing hero or testimonial carousels when static reading converts better.',
+      },
+    ),
+    compatibilityConstraints: [
+      cst(
+        'CMP-CST-CAR-MOTION',
+        'MOTION',
+        'PREFERENCE',
+        'Optional slide transition',
+        'Must disable slide animation under prefers-reduced-motion: reduce.',
+        { ruleType: 'requires-motion-alternative' },
+      ),
+    ],
+  },
+  'CMP-INT-DRAG-AND-DROP': {
+    functionalSynonyms: ['sortable list', 'reorderable items', 'kanban drag drop', 'drag reorder'],
+    visualCharacteristics: ['structured', 'layered', 'high-contrast'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p(
+        'items',
+        'ReadonlyArray<{ id: string; label: string }>',
+        true,
+        'Ordered list of movable items.',
+      ),
+      p('onReorder', '(nextOrder: string[]) => void', true, 'Commits deterministic new order.'),
+      p(
+        'keyboardMoveButtons',
+        'boolean',
+        true,
+        'WCAG 2.2 SC 2.5.7 mandates single-pointer/keyboard alternative.',
+        { defaultValue: 'true', allowedValues: ['true'] },
+      ),
+    ],
+    variantDimensions: {
+      layout: ['vertical-list', 'multi-column-board'],
+      interaction: ['pointer-drag-plus-buttons'],
+      state: ['idle', 'dragging', 'drop-target', 'reordered'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Exposes explicit Move Up / Move Down buttons cleanly on touch screens.',
+      pointerAssumptions: 'POINTER_WITH_KEYBOARD_ALT',
+      touchFriendly: true,
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'drag-drop-alternative',
+      'live-region',
+      'accessible-naming',
+      'non-color-status',
+      'touch-friendly-target',
+      'reduced-motion-safe',
+    ],
+    complexityDims: cx(
+      'VERY_HIGH',
+      'VERY_HIGH',
+      'MEDIUM',
+      'MEDIUM',
+      'VERY_HIGH',
+      'VERY_HIGH',
+      'HIGH',
+    ),
+    complexityRationale:
+      'WCAG 2.2 SC 2.5.7 mandates non-drag single-pointer fallback plus screen-reader live-region grab/drop narration.',
+    usageExample: ex(
+      'Reorderable workflow priority list',
+      'Reorder steps by pointer drag OR explicit Move Up / Move Down controls.',
+      'items array with keyboardMoveButtons=true and polite live announcements.',
+      { keyboardMoveButtons: true },
+      'Announces "Moved Item B to position 1 of 4" and works identically via keyboard or touch.',
+      {
+        antiUse:
+          'Never build drag-only interfaces lacking single-pointer Move buttons (fails WCAG 2.2 SC 2.5.7).',
+      },
+    ),
+    compatibilityConstraints: [
+      cst(
+        'CMP-CST-DND-CLIENT',
+        'SERVER_CLIENT',
+        'HARD_INCOMPATIBILITY',
+        'Client state & pointer events',
+        'Requires interactive DOM reordering handlers and live-region feedback.',
+        { ruleType: 'requires-client-runtime' },
+      ),
+    ],
+  },
 };
