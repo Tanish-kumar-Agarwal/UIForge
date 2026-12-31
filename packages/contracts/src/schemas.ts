@@ -5562,3 +5562,248 @@ export const MotionSystemSchema = z
   })
   .strict();
 export type MotionSystem = z.infer<typeof MotionSystemSchema>;
+
+// ============================================================================
+// 43. DESIGN SYSTEM EXPORT MANIFEST SCHEMA
+//     (uiforge.contract.design-system-export.v1)
+// ============================================================================
+
+export const ExportTargetKindSchema = z.enum([
+  'css',
+  'tailwind-v4',
+  'tailwind-v3',
+  'dtcg-json',
+  'typescript',
+  'themes',
+]);
+export type ExportTargetKind = z.infer<typeof ExportTargetKindSchema>;
+
+export const SafeRelativeArtifactPathSchema = z
+  .string()
+  .min(1)
+  .max(200)
+  .refine(
+    (p) =>
+      !p.startsWith('/') &&
+      !p.includes('\\') &&
+      !p.includes(':') &&
+      !p.split('/').some((seg) => seg === '' || seg === '.' || seg === '..') &&
+      /^[a-zA-Z0-9._-]+(?:\/[a-zA-Z0-9._-]+)*$/.test(p),
+    { message: 'Artifact fileName must be a safe relative POSIX path without traversal.' },
+  );
+
+export const ExportArtifactEntrySchema = z
+  .object({
+    target: ExportTargetKindSchema,
+    fileName: SafeRelativeArtifactPathSchema,
+    mediaType: z.string().min(1),
+    contentHash: z.string().regex(/^[a-f0-9]{64}$/),
+    byteLength: z.number().int().nonnegative(),
+    tokenCount: z.number().int().nonnegative(),
+    warnings: z.array(z.string().min(1)),
+    unsupportedRepresentations: z.array(z.string().min(1)),
+  })
+  .strict();
+export type ExportArtifactEntry = z.infer<typeof ExportArtifactEntrySchema>;
+
+export const ExportTailwindPolicySchema = z
+  .object({
+    detectedVersion: z.enum(['v4', 'v3', 'none']),
+    strategy: z.enum(['v4-css-first', 'v3-js-config', 'not-applicable']),
+    emitted: z.boolean(),
+    preservesExistingConfig: z.boolean(),
+    reason: z.string().min(10),
+  })
+  .strict();
+export type ExportTailwindPolicy = z.infer<typeof ExportTailwindPolicySchema>;
+
+export const DesignSystemExportManifestSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/design-system-export.json')
+      .default('https://schemas.uiforge.dev/v1/design-system-export.json'),
+    exportVersion: z.literal('1.0.0').default('1.0.0'),
+    exportId: z.string().regex(/^EXP-[A-F0-9]{12}$/),
+    integrityHash: z.string().regex(/^[a-f0-9]{64}$/),
+    engineVersion: z.string().min(1),
+    readinessStatus: TokenReadinessStatusSchema,
+    provenance: z
+      .object({
+        decisionId: z.string().regex(/^DDR-[A-F0-9]{12}$/),
+        decisionHash: z.string().regex(/^[a-f0-9]{64}$/),
+        specificationRevision: z.number().int().positive(),
+        specificationHash: z.string().regex(/^[a-f0-9]{64}$/),
+        selectedDirectionIds: z.array(VisualDirectionIdSchema),
+        canonicalGraphHash: z.string().regex(/^[a-f0-9]{64}$/),
+        baseArchitectureId: z
+          .string()
+          .regex(/^DTA-[A-F0-9]{12}$/)
+          .optional(),
+        typographyId: z
+          .string()
+          .regex(/^TYP-[A-F0-9]{12}$/)
+          .optional(),
+        colorId: z
+          .string()
+          .regex(/^CLR-[A-F0-9]{12}$/)
+          .optional(),
+        layoutId: z
+          .string()
+          .regex(/^LAY-[A-F0-9]{12}$/)
+          .optional(),
+        motionId: z
+          .string()
+          .regex(/^MOT-[A-F0-9]{12}$/)
+          .optional(),
+      })
+      .strict(),
+    decisionGate: DecisionEligibilityResultSchema,
+    dtcgSpecVersion: z.literal('2025.10-community-group-report'),
+    tailwindPolicy: ExportTailwindPolicySchema,
+    themePolicy: z
+      .object({
+        requestedMode: z.enum(['LIGHT', 'DARK', 'DUAL', 'SYSTEM', 'UNRESOLVED']),
+        modeResolution: z.enum(['EXPLICIT', 'PROPOSED_DEFAULT']),
+        authorizedThemeIds: z.array(z.string().min(1)).min(1),
+        prohibitedThemeModes: z.array(z.enum(['LIGHT', 'DARK'])),
+        systemPreferenceSupported: z.boolean(),
+        parityVerified: z.boolean(),
+      })
+      .strict(),
+    zeroMotionEnforced: z.boolean(),
+    targets: z.array(ExportTargetKindSchema).min(1),
+    artifacts: z.array(ExportArtifactEntrySchema).min(1),
+    supersededSeedPaths: z.array(z.string().min(1)),
+    preservedMetadataKeys: z.array(z.string().min(1)),
+    warnings: z.array(z.string().min(1)),
+    deferredCapabilities: z.array(z.string().min(1)),
+    limitations: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+export type DesignSystemExportManifest = z.infer<typeof DesignSystemExportManifestSchema>;
+
+// ============================================================================
+// 44. CONSISTENCY VALIDATION REPORT SCHEMA
+//     (uiforge.contract.consistency-report.v1)
+// ============================================================================
+
+export const ConsistencyCategorySchema = z.enum([
+  'unapproved-color',
+  'inconsistent-spacing',
+  'duplicate-token-value',
+  'typography-drift',
+  'radius-inconsistency',
+  'theme-mismatch',
+  'component-token-override',
+  'motion-violation',
+  'unresolved-analysis',
+]);
+export type ConsistencyCategory = z.infer<typeof ConsistencyCategorySchema>;
+
+export const ConsistencyFindingStatusSchema = z.enum([
+  'CONFIRMED_VIOLATION',
+  'APPROVED_EXCEPTION',
+  'UNRESOLVED',
+  'AMBIGUOUS_DYNAMIC',
+  'UNSUPPORTED_PATTERN',
+]);
+export type ConsistencyFindingStatus = z.infer<typeof ConsistencyFindingStatusSchema>;
+
+export const ConsistencyFindingSchema = z
+  .object({
+    diagnosticId: z.string().regex(/^CND-[A-F0-9]{8}$/),
+    category: ConsistencyCategorySchema,
+    severity: z.enum(['ERROR', 'WARNING', 'INFO']),
+    status: ConsistencyFindingStatusSchema,
+    filePath: z.string().min(1),
+    line: z.number().int().positive(),
+    column: z.number().int().positive(),
+    observedValue: z.string().min(1),
+    expectedTokenOrRule: z.string().min(1).optional(),
+    semanticRole: z.string().min(1).optional(),
+    themeContext: z.string().min(1).optional(),
+    responsiveContext: z.string().min(1).optional(),
+    explanation: z.string().min(1),
+    evidence: z.string().min(1),
+    confidence: RequirementConfidenceSchema,
+    remediation: z.string().min(1),
+    safeAutoFix: z.boolean(),
+    limitation: z.string().min(1).optional(),
+  })
+  .strict();
+export type ConsistencyFinding = z.infer<typeof ConsistencyFindingSchema>;
+
+export const ConsistencyReadinessStatusSchema = z.enum([
+  'CONSISTENT',
+  'VIOLATIONS_FOUND',
+  'INCOMPLETE_COVERAGE',
+  'BLOCKED',
+]);
+export type ConsistencyReadinessStatus = z.infer<typeof ConsistencyReadinessStatusSchema>;
+
+export const ConsistencyValidationReportSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/consistency-report.json')
+      .default('https://schemas.uiforge.dev/v1/consistency-report.json'),
+    reportVersion: z.literal('1.0.0').default('1.0.0'),
+    reportId: z.string().regex(/^CNS-[A-F0-9]{12}$/),
+    reportHash: z.string().regex(/^[a-f0-9]{64}$/),
+    engineVersion: z.string().min(1),
+    readinessStatus: ConsistencyReadinessStatusSchema,
+    provenance: z
+      .object({
+        referenceGraphHash: z.string().regex(/^[a-f0-9]{64}$/),
+        decisionId: z
+          .string()
+          .regex(/^DDR-[A-F0-9]{12}$/)
+          .optional(),
+        typographyId: z
+          .string()
+          .regex(/^TYP-[A-F0-9]{12}$/)
+          .optional(),
+        colorId: z
+          .string()
+          .regex(/^CLR-[A-F0-9]{12}$/)
+          .optional(),
+        layoutId: z
+          .string()
+          .regex(/^LAY-[A-F0-9]{12}$/)
+          .optional(),
+        motionId: z
+          .string()
+          .regex(/^MOT-[A-F0-9]{12}$/)
+          .optional(),
+        brownfieldBaselineUsed: z.boolean(),
+      })
+      .strict(),
+    coverage: z
+      .object({
+        categoriesCovered: z.array(ConsistencyCategorySchema).min(1),
+        filesInspected: z.number().int().nonnegative(),
+        declarationsInspected: z.number().int().nonnegative(),
+        dynamicExpressionsSkipped: z.number().int().nonnegative(),
+        unsupportedSources: z.array(z.string().min(1)),
+        approvedExceptionsCount: z.number().int().nonnegative(),
+        unresolvedCount: z.number().int().nonnegative(),
+        completeCoverage: z.boolean(),
+        limitations: z.array(z.string().min(1)),
+      })
+      .strict(),
+    findings: z.array(ConsistencyFindingSchema),
+    summary: z
+      .object({
+        errorCount: z.number().int().nonnegative(),
+        warningCount: z.number().int().nonnegative(),
+        infoCount: z.number().int().nonnegative(),
+        confirmedViolations: z.number().int().nonnegative(),
+        approvedExceptions: z.number().int().nonnegative(),
+        unresolvedCount: z.number().int().nonnegative(),
+        nonCompensableBlocked: z.boolean(),
+        staticConformancePercent: z.number().min(0).max(100).optional(),
+      })
+      .strict(),
+    limitations: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+export type ConsistencyValidationReport = z.infer<typeof ConsistencyValidationReportSchema>;
