@@ -6205,6 +6205,123 @@ export const ComponentLicensingMetadataSchema = z
   .strict();
 export type ComponentLicensingMetadata = z.infer<typeof ComponentLicensingMetadataSchema>;
 
+export const ComponentFrameworkCompatClassSchema = z.enum([
+  'FRAMEWORK_AGNOSTIC_PATTERN',
+  'VERIFIED_IMPLEMENTATION',
+  'POTENTIAL_ADAPTATION',
+  'UNSUPPORTED',
+  'UNKNOWN',
+]);
+export type ComponentFrameworkCompatClass = z.infer<typeof ComponentFrameworkCompatClassSchema>;
+
+export const ComponentServerClientSuitabilitySchema = z.enum([
+  'SERVER_SAFE',
+  'CLIENT_INTERACTIVE',
+  'HYBRID',
+  'UNKNOWN',
+]);
+export type ComponentServerClientSuitability = z.infer<
+  typeof ComponentServerClientSuitabilitySchema
+>;
+
+export const ComponentFrameworkCompatEntrySchema = z
+  .object({
+    framework: z.string().min(1).max(60),
+    compatibilityClass: ComponentFrameworkCompatClassSchema,
+    versionConstraints: z.string().min(1).max(120).optional(),
+    notes: z.string().min(1).max(260),
+  })
+  .strict();
+export type ComponentFrameworkCompatEntry = z.infer<typeof ComponentFrameworkCompatEntrySchema>;
+
+export const ComponentFrameworkMetadataSchema = z
+  .object({
+    conceptualPortability: z.enum(['FRAMEWORK_AGNOSTIC', 'MULTI_FRAMEWORK', 'FRAMEWORK_BOUND']),
+    serverClientSuitability: ComponentServerClientSuitabilitySchema,
+    frameworks: z.array(ComponentFrameworkCompatEntrySchema).min(1),
+  })
+  .strict();
+export type ComponentFrameworkMetadata = z.infer<typeof ComponentFrameworkMetadataSchema>;
+
+export const ComponentAdoptionReadinessSchema = z.enum([
+  'IMMEDIATELY_COMPATIBLE',
+  'OPTIONAL_INSTALL_AVAILABLE',
+  'APPROVAL_REQUIRED',
+  'INCOMPATIBLE',
+  'UNVERIFIED',
+]);
+export type ComponentAdoptionReadiness = z.infer<typeof ComponentAdoptionReadinessSchema>;
+
+export const ComponentDependencyEntrySchema = z
+  .object({
+    packageName: z.string().min(1).max(120),
+    versionConstraint: z.string().min(1).max(80).optional(),
+    candidateId: z
+      .string()
+      .regex(/^OS-[A-Z0-9]+-\d{2}$/)
+      .optional(),
+    spdxId: z.string().min(1).max(80).optional(),
+    localAvailability: z.enum(['INSTALLED', 'NOT_INSTALLED', 'UNKNOWN']),
+    approvalRequired: z.boolean(),
+    reason: z.string().min(1).max(240),
+  })
+  .strict();
+export type ComponentDependencyEntry = z.infer<typeof ComponentDependencyEntrySchema>;
+
+export const ComponentDependencyProfileSchema = z
+  .object({
+    zeroDependencyPattern: z.boolean(),
+    requiredDependencies: z.array(ComponentDependencyEntrySchema),
+    optionalDependencies: z.array(ComponentDependencyEntrySchema),
+    peerDependencies: z.array(ComponentDependencyEntrySchema),
+    frameworkRequirements: z.array(z.string().min(1).max(120)),
+    dependencyFreeAlternative: z.string().min(1).max(260).optional(),
+    externalAssetRequirements: z.array(z.string().min(1).max(200)),
+    externalNetworkRequired: z.boolean(),
+    approvalRequired: z.boolean(),
+    adoptionReadiness: ComponentAdoptionReadinessSchema,
+  })
+  .strict();
+export type ComponentDependencyProfile = z.infer<typeof ComponentDependencyProfileSchema>;
+
+export const ComponentVisualStyleTagSchema = z.enum([
+  'minimal',
+  'expressive',
+  'editorial',
+  'geometric',
+  'soft',
+  'high-density',
+  'spacious',
+  'flat',
+  'layered',
+  'high-contrast',
+  'asymmetric',
+  'restrained',
+  'playful',
+  'structured',
+]);
+export type ComponentVisualStyleTag = z.infer<typeof ComponentVisualStyleTagSchema>;
+
+export const ComponentStylingMetadataSchema = z
+  .object({
+    declaredTokenRoleCount: z.number().int().positive(),
+    baseArchitectureSeedRoles: z.array(z.string().min(1).max(120)),
+    themeCompatibility: z.enum([
+      'DUAL_THEME_CAPABLE',
+      'LIGHT_PREFERRED',
+      'DARK_PREFERRED',
+      'THEME_AGNOSTIC',
+    ]),
+    focusIndicatorRequired: z.boolean(),
+    motionRole: z.enum(['NONE', 'OPTIONAL_SUBTLE', 'STATE_TRANSITION', 'OVERLAY_DIALOG']),
+    tailwindRequired: z.boolean(),
+    brownfieldAdaptable: z.boolean(),
+    visualCharacteristics: z.array(ComponentVisualStyleTagSchema).min(1),
+    adaptationBoundaryNote: z.string().min(1).max(260),
+  })
+  .strict();
+export type ComponentStylingMetadata = z.infer<typeof ComponentStylingMetadataSchema>;
+
 export const ComponentDescriptorSchema = z
   .object({
     $schema: z
