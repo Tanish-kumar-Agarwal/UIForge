@@ -29,6 +29,7 @@ Open the skill at `../<name>/SKILL.md` before you write the code it covers. Open
 | Generate, differentiate, or audit visual direction candidates (Phase 08.3+) | **uiforge-direction-generation** |
 | Analyze references, score/select directions, or verify decision records (Phase 08.4–08.6) | **uiforge-design-decisions** |
 | Build, validate, or export design token architectures (Phase 09.1+) | **uiforge-design-tokens** |
+| Select fonts, weights, scales, measures, heading hierarchies, or composite typography tokens (Phase 09.2+) | **uiforge-typography** |
 | Throw, catch, or return an error | **uiforge-errors** |
 | Add or change an MCP tool, or its transport | **uiforge-mcp-tools** |
 | Read, scan, or write files in a user's project | **uiforge-project-safety** |
