@@ -83,6 +83,7 @@ export const DtcgTokenTypeSchema = z.enum([
   'shadow',
   'border',
   'transition',
+  'typography',
 ]);
 export type DtcgTokenType = z.infer<typeof DtcgTokenTypeSchema>;
 
@@ -3546,6 +3547,17 @@ export const TokenTransitionValueSchema = z
   .strict();
 export type TokenTransitionValue = z.infer<typeof TokenTransitionValueSchema>;
 
+export const TokenTypographyValueSchema = z
+  .object({
+    fontFamily: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]),
+    fontSize: z.string().min(1),
+    fontWeight: z.union([z.string().min(1), z.number().finite()]),
+    letterSpacing: z.string().min(1),
+    lineHeight: z.union([z.string().min(1), z.number().finite()]),
+  })
+  .strict();
+export type TokenTypographyValue = z.infer<typeof TokenTypographyValueSchema>;
+
 export const TokenValueSchema = z.union([
   z.string().min(1),
   z.number().finite(),
@@ -3554,6 +3566,7 @@ export const TokenValueSchema = z.union([
   TokenShadowValueSchema,
   TokenBorderValueSchema,
   TokenTransitionValueSchema,
+  TokenTypographyValueSchema,
 ]);
 export type TokenValue = z.infer<typeof TokenValueSchema>;
 
@@ -3928,3 +3941,443 @@ export const DesignTokenArchitectureSchema = z
   })
   .strict();
 export type DesignTokenArchitecture = z.infer<typeof DesignTokenArchitectureSchema>;
+
+// ============================================================================
+// 39. INTELLIGENT TYPOGRAPHY SYSTEM SCHEMA
+//     (uiforge.contract.typography-system.v1)
+// ============================================================================
+
+export const TypographyScriptSchema = z.enum([
+  'latin',
+  'latin-ext',
+  'cyrillic',
+  'greek',
+  'vietnamese',
+  'arabic',
+  'devanagari',
+  'cjk',
+  'hebrew',
+  'thai',
+]);
+export type TypographyScript = z.infer<typeof TypographyScriptSchema>;
+
+export const TypographyRoleKeySchema = z.enum([
+  'caption',
+  'label',
+  'control',
+  'bodySmall',
+  'body',
+  'bodyLarge',
+  'subheading',
+  'sectionHeading',
+  'pageHeading',
+  'display',
+  'numeric',
+  'code',
+]);
+export type TypographyRoleKey = z.infer<typeof TypographyRoleKeySchema>;
+
+export const FontRoleSlotSchema = z.enum([
+  'display',
+  'heading',
+  'body',
+  'control',
+  'numeric',
+  'code',
+]);
+export type FontRoleSlot = z.infer<typeof FontRoleSlotSchema>;
+
+export const FontAvailabilityStatusSchema = z.enum([
+  'SYSTEM_LOCAL',
+  'PACKAGE_OR_SELF_HOST_REQUIRED',
+  'EXTERNAL_CDN_OPTIONAL',
+  'UNVERIFIED_BROWNFIELD',
+  'UNAVAILABLE',
+  'UNRESOLVED',
+]);
+export type FontAvailabilityStatus = z.infer<typeof FontAvailabilityStatusSchema>;
+
+export const FontLicenseStatusSchema = z.enum([
+  'VERIFIED_OPEN_SOURCE',
+  'SYSTEM_OS_STACK',
+  'UNVERIFIED_LICENSE',
+  'COMMERCIAL_LICENSE_REQUIRED',
+  'UNKNOWN',
+]);
+export type FontLicenseStatus = z.infer<typeof FontLicenseStatusSchema>;
+
+export const FontClassificationSchema = z.enum([
+  'sans-humanist',
+  'sans-grotesk',
+  'sans-geometric',
+  'serif-transitional',
+  'serif-oldstyle',
+  'mono-coding',
+  'system-ui',
+  'system-serif',
+  'system-mono',
+  'accessible-sans',
+  'unknown',
+]);
+export type FontClassification = z.infer<typeof FontClassificationSchema>;
+
+export const FontVariableAxisSchema = z
+  .object({
+    tag: z.string().regex(/^[a-zA-Z]{4}$/),
+    min: z.number().finite(),
+    max: z.number().finite(),
+  })
+  .strict();
+export type FontVariableAxis = z.infer<typeof FontVariableAxisSchema>;
+
+export const FontCapabilityProfileSchema = z
+  .object({
+    catalogueId: z.string().min(1),
+    familyName: z.string().min(1),
+    fallbackChain: z.array(z.string().min(1)).min(1),
+    classification: FontClassificationSchema,
+    isVariable: z.boolean(),
+    variableAxes: z.array(FontVariableAxisSchema),
+    supportedWeights: z.array(z.number().int().min(1).max(1000)).min(1),
+    styles: z.array(z.enum(['normal', 'italic'])).min(1),
+    scripts: z.array(TypographyScriptSchema).min(1),
+    xHeight: z.enum(['compact', 'medium', 'tall', 'unknown']),
+    tabularNumerals: z.boolean(),
+    opticalSizeAxis: z.boolean(),
+    disambiguatedGlyphs: z.boolean(),
+    licenseName: z.string().min(1),
+    licenseStatus: FontLicenseStatusSchema,
+    availabilityStatus: FontAvailabilityStatusSchema,
+    externalNetworkRequired: z.boolean(),
+    relativeFootprint: z.enum([
+      'ZERO_DOWNLOAD',
+      'LIGHT_SINGLE_VARIABLE',
+      'MODERATE_STATIC_SUBSET',
+      'HEAVY_MULTISCRIPT',
+      'UNKNOWN',
+    ]),
+    provenance: z.string().min(1),
+    verificationStatus: z.enum(['VERIFIED_CATALOGUE', 'RECOMMENDED', 'UNVERIFIED', 'UNAVAILABLE']),
+  })
+  .strict();
+export type FontCapabilityProfile = z.infer<typeof FontCapabilityProfileSchema>;
+
+export const FontSelectionEntrySchema = z
+  .object({
+    slot: FontRoleSlotSchema,
+    catalogueId: z.string().min(1),
+    familyStack: z.array(z.string().min(1)).min(1),
+    verificationStatus: z.enum(['VERIFIED_CATALOGUE', 'RECOMMENDED', 'UNVERIFIED', 'UNAVAILABLE']),
+    availabilityStatus: FontAvailabilityStatusSchema,
+    licenseStatus: FontLicenseStatusSchema,
+    numericFeatures: z.array(z.string().min(1)),
+    selectionRationale: z.string().min(10),
+    origin: z.enum(['DIRECTION_DERIVED', 'BROWNFIELD_PRESERVED', 'EXPLICIT_OVERRIDE', 'FALLBACK']),
+    confidence: RequirementConfidenceSchema,
+  })
+  .strict();
+export type FontSelectionEntry = z.infer<typeof FontSelectionEntrySchema>;
+
+export const WeightMappingEntrySchema = z
+  .object({
+    role: z.enum([
+      'body',
+      'secondary',
+      'emphasis',
+      'control',
+      'heading',
+      'display',
+      'numeric',
+      'code',
+    ]),
+    fontSlot: FontRoleSlotSchema,
+    weight: z.number().int().min(1).max(1000),
+    style: z.enum(['normal', 'italic']),
+    supportedByFont: z.boolean(),
+    isSyntheticRisk: z.boolean(),
+    rationale: z.string().min(5),
+  })
+  .strict();
+export type WeightMappingEntry = z.infer<typeof WeightMappingEntrySchema>;
+
+export const TypographyScaleStepSchema = z
+  .object({
+    role: TypographyRoleKeySchema,
+    fontSlot: FontRoleSlotSchema,
+    sizeRem: z.number().positive().finite(),
+    sizePxNominal: z.number().positive().finite(),
+    fluid: z
+      .object({
+        minRem: z.number().positive().finite(),
+        preferred: z.string().min(1),
+        maxRem: z.number().positive().finite(),
+      })
+      .strict()
+      .optional(),
+    weight: z.number().int().min(1).max(1000),
+    lineHeight: z.number().positive().finite(),
+    letterSpacingEm: z.number().finite(),
+    letterSpacingRem: z.number().finite(),
+    textTransform: z.enum(['none', 'uppercase']).default('none'),
+    fontVariantNumeric: z.array(z.string().min(1)),
+    textAlignDefault: z.enum(['start', 'end']).default('start'),
+    tokenPath: TokenPathSchema,
+  })
+  .strict();
+export type TypographyScaleStep = z.infer<typeof TypographyScaleStepSchema>;
+
+export const ReadingMeasureRuleSchema = z
+  .object({
+    context: z.enum([
+      'editorial-article',
+      'documentation',
+      'marketing-section',
+      'form',
+      'card',
+      'dashboard-module',
+      'mobile-reading',
+    ]),
+    maxWidthRem: z.number().positive().finite(),
+    cssMeasureHint: z.string().min(1).optional(),
+    measureUnitBasis: z.enum(['latin-ch-range', 'script-aware-rem', 'container-constrained']),
+    useMaxWidthOnly: z.literal(true),
+    overflowStrategy: z.enum(['wrap', 'scroll-container-for-2d-content', 'clamp-with-full-access']),
+    rationale: z.string().min(10),
+    evidenceIds: z.array(z.string().regex(/^EVID-[A-Z0-9]+-\d{3}$/)),
+  })
+  .strict();
+export type ReadingMeasureRule = z.infer<typeof ReadingMeasureRuleSchema>;
+
+export const HeadingHierarchyMappingSchema = z
+  .object({
+    scope: z.string().min(1),
+    semanticElement: z.enum([
+      'h1',
+      'h2',
+      'h3',
+      'h4',
+      'h5',
+      'h6',
+      'p',
+      'span',
+      'label',
+      'legend',
+      'caption',
+    ]),
+    visualRole: TypographyRoleKeySchema,
+    componentRole: z.string().min(1),
+    level: z.number().int().min(1).max(6).optional(),
+    isDecorativeOnly: z.boolean(),
+    pageRoute: z.string().min(1).optional(),
+    rationale: z.string().min(5),
+  })
+  .strict();
+export type HeadingHierarchyMapping = z.infer<typeof HeadingHierarchyMappingSchema>;
+
+export const TypographyEpistemicCategorySchema = z.enum([
+  'NORMATIVE_STANDARD',
+  'ENHANCED_TARGET',
+  'EVIDENCE_HEURISTIC',
+  'CONTEXTUAL_CONVENTION',
+  'INTERNAL_POLICY',
+  'SUBJECTIVE_PREFERENCE',
+]);
+export type TypographyEpistemicCategory = z.infer<typeof TypographyEpistemicCategorySchema>;
+
+export const TypographyAccessibilityFindingSchema = z
+  .object({
+    id: z.string().regex(/^TYPA-[A-Z0-9-]+$/),
+    criterion: z.string().min(1),
+    classification: TypographyEpistemicCategorySchema,
+    status: z.enum(['PASS_STATIC', 'WARNING', 'FAIL', 'UNVERIFIED_RUNTIME']),
+    statement: z.string().min(1),
+    exceptionOrLimitation: z.string().min(1),
+  })
+  .strict();
+export type TypographyAccessibilityFinding = z.infer<typeof TypographyAccessibilityFindingSchema>;
+
+export const TypographyValidationIssueCodeSchema = z.enum([
+  'UNSUPPORTED_WEIGHT',
+  'SYNTHETIC_STYLE_RISK',
+  'MISSING_FONT_FILE',
+  'UNKNOWN_LICENSE',
+  'INVALID_FONT_CAPABILITY',
+  'INVALID_VARIABLE_AXIS',
+  'MISSING_SCRIPT_COVERAGE',
+  'PROHIBITED_EXTERNAL_FONT',
+  'INVALID_SCALE_VALUE',
+  'REVERSED_SCALE_ORDER',
+  'DUPLICATE_ROLE',
+  'INVALID_LINE_HEIGHT',
+  'INVALID_LETTER_SPACING',
+  'SCRIPT_TRACKING_VIOLATION',
+  'INVALID_READING_WIDTH',
+  'RESPONSIVE_SCALING_FAILURE',
+  'INVALID_HEADING_HIERARCHY',
+  'DECORATIVE_HEADING_MISUSE',
+  'CONTRADICTORY_TYPOGRAPHY',
+  'BROWNFIELD_FONT_CONFLICT',
+  'TOKEN_VALIDATION_ERROR',
+  'DECISION_GATE_BLOCKED',
+  'ULTRA_LIGHT_BODY_RISK',
+]);
+export type TypographyValidationIssueCode = z.infer<typeof TypographyValidationIssueCodeSchema>;
+
+export const TypographyValidationIssueSchema = z
+  .object({
+    code: TypographyValidationIssueCodeSchema,
+    severity: z.enum(['ERROR', 'WARNING', 'INFO']),
+    target: z.string().min(1),
+    message: z.string().min(1),
+    remediation: z.string().min(1),
+  })
+  .strict();
+export type TypographyValidationIssue = z.infer<typeof TypographyValidationIssueSchema>;
+
+export const TypographyValidationResultSchema = z
+  .object({
+    valid: z.boolean(),
+    errorCount: z.number().int().nonnegative(),
+    warningCount: z.number().int().nonnegative(),
+    infoCount: z.number().int().nonnegative(),
+    issues: z.array(TypographyValidationIssueSchema),
+  })
+  .strict();
+export type TypographyValidationResult = z.infer<typeof TypographyValidationResultSchema>;
+
+export const TypographyBrownfieldDecisionSchema = z
+  .object({
+    brownfieldDetected: z.boolean(),
+    preservationRequired: z.boolean(),
+    inventoryComplete: z.boolean(),
+    detectedFonts: z.array(
+      z
+        .object({
+          family: z.string().min(1),
+          source: z.string().min(1),
+          usageStatus: z.string().min(1),
+          disposition: z.enum([
+            'PRESERVED',
+            'UNVERIFIED_LICENSE',
+            'CONFLICT_WITH_OVERRIDE',
+            'IGNORED_UNUSED',
+          ]),
+          note: z.string().min(1),
+        })
+        .strict(),
+    ),
+    notes: z.array(z.string().min(1)),
+  })
+  .strict();
+export type TypographyBrownfieldDecision = z.infer<typeof TypographyBrownfieldDecisionSchema>;
+
+export const TypographySystemSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/typography-system.json')
+      .default('https://schemas.uiforge.dev/v1/typography-system.json'),
+    typographyVersion: z.literal('1.0.0').default('1.0.0'),
+    typographyId: z.string().regex(/^TYP-[A-F0-9]{12}$/),
+    typographyHash: z.string().regex(/^[a-f0-9]{64}$/),
+    engineVersion: z.string().min(1),
+    readinessStatus: TokenReadinessStatusSchema,
+    provenance: z
+      .object({
+        decisionId: z.string().regex(/^DDR-[A-F0-9]{12}$/),
+        decisionHash: z.string().regex(/^[a-f0-9]{64}$/),
+        specificationRevision: z.number().int().positive(),
+        specificationHash: z.string().regex(/^[a-f0-9]{64}$/),
+        selectedDirectionIds: z.array(VisualDirectionIdSchema),
+        productCategory: z.string().min(1),
+        scripts: z.array(TypographyScriptSchema).min(1),
+        direction: z.enum(['ltr', 'rtl']),
+        offlineOnly: z.boolean(),
+        externalFontsProhibited: z.boolean(),
+      })
+      .strict(),
+    decisionGate: DecisionEligibilityResultSchema,
+    pairingStrategy: z
+      .object({
+        mode: z.enum(['SINGLE_FAMILY', 'DUAL_FAMILY', 'TRI_FAMILY', 'UNRESOLVED']),
+        familyCount: z.number().int().nonnegative(),
+        rationale: z.string().min(10),
+        classification: TypographyEpistemicCategorySchema,
+      })
+      .strict(),
+    fontSelections: z.array(FontSelectionEntrySchema).min(1),
+    fontCapabilities: z.array(FontCapabilityProfileSchema),
+    weightMappings: z.array(WeightMappingEntrySchema).min(1),
+    typeScale: z
+      .object({
+        strategy: z.enum(['fixed', 'modular', 'fluid']),
+        ratioName: z.string().min(1),
+        ratioFactor: z.number().positive().finite(),
+        baseSizeRem: z.number().positive().finite(),
+        unitPolicy: z.literal('rem-for-browser-text-resize'),
+        steps: z.array(TypographyScaleStepSchema).min(1),
+      })
+      .strict(),
+    lineHeightStrategy: z
+      .object({
+        rationale: z.string().min(10),
+        wcagTextSpacingOverrideNote: z.string().min(15),
+        scriptAdjustmentApplied: z.string().min(1),
+      })
+      .strict(),
+    letterSpacingStrategy: z
+      .object({
+        rationale: z.string().min(10),
+        complexScriptTrackingDisabled: z.boolean(),
+        dtcgRepresentationNote: z.string().min(15),
+      })
+      .strict(),
+    readingMeasures: z.array(ReadingMeasureRuleSchema).min(1),
+    headingHierarchy: z
+      .object({
+        pageAware: z.boolean(),
+        unresolvedPagesNote: z.string().min(1).optional(),
+        mappings: z.array(HeadingHierarchyMappingSchema).min(1),
+      })
+      .strict(),
+    tokenIntegration: z
+      .object({
+        primitiveTokens: z.array(TokenDefinitionSchema),
+        semanticTokens: z.array(TokenDefinitionSchema),
+        componentTokens: z.array(TokenDefinitionSchema),
+        compositeTypographyTokens: z.array(TokenDefinitionSchema),
+        fluidScales: z.array(FluidScaleTokenSchema),
+        tokenValidation: TokenValidationResultSchema,
+      })
+      .strict(),
+    rationale: z.array(z.string().min(1)).min(1),
+    alternatives: z.array(
+      z
+        .object({
+          label: z.string().min(1),
+          families: z.array(z.string().min(1)).min(1),
+          tradeOff: z.string().min(10),
+          whyNotSelected: z.string().min(10),
+        })
+        .strict(),
+    ),
+    evidenceIds: z.array(z.string().regex(/^EVID-[A-Z0-9]+-\d{3}$/)),
+    assumptions: z.array(z.string().min(1)),
+    unresolvedRequirements: z.array(z.string().min(1)),
+    confidence: RequirementConfidenceSchema,
+    accessibilityFindings: z.array(TypographyAccessibilityFindingSchema).min(1),
+    performanceConsiderations: z
+      .object({
+        fontDisplayStrategy: z.enum(['swap', 'optional', 'fallback']),
+        estimatedRequestCount: z.number().int().nonnegative(),
+        preloadRoles: z.array(z.string().min(1)),
+        subsetRecommendation: z.string().min(10),
+        clsMitigation: z.string().min(10),
+        noSilentDownloadGuarantee: z.literal(true),
+      })
+      .strict(),
+    brownfieldPreservation: TypographyBrownfieldDecisionSchema,
+    validation: TypographyValidationResultSchema,
+    limitations: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+export type TypographySystem = z.infer<typeof TypographySystemSchema>;
