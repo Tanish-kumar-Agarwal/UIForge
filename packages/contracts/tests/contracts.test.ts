@@ -53,6 +53,11 @@ import {
   DesignSystemExportManifestSchema,
   ConsistencyValidationReportSchema,
   SafeRelativeArtifactPathSchema,
+  ComponentCategoryIdSchema,
+  ComponentIdSchema,
+  ComponentDescriptorSchema,
+  ComponentQuerySchema,
+  ComponentRegistrySnapshotSchema,
   UIForgeError,
   ErrorCode,
   ErrorCategory,
@@ -2106,6 +2111,200 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
     );
     expect(() => ConsistencyValidationReportSchema.parse({ invalid: true })).toThrow();
     expect(() => ConsistencyValidationReportSchema.parse({ reportId: 'BAD' })).toThrow();
+  });
+
+  it('45: validates ComponentRegistry taxonomy IDs, descriptor round-trip, queries, and rejects invalid shapes', () => {
+    expect(ComponentCategoryIdSchema.options).toHaveLength(16);
+    expect(ComponentIdSchema.parse('CMP-MODL-CONFIRMATION')).toBe('CMP-MODL-CONFIRMATION');
+    expect(() => ComponentIdSchema.parse('CMP-UNKNOWN-FOO')).toThrow();
+    expect(() => ComponentIdSchema.parse('bad-id')).toThrow();
+
+    const validDescriptor = {
+      version: '1.0.0',
+      id: 'CMP-INT-BUTTON',
+      name: 'Button',
+      description: 'Native interactive button trigger for user-initiated actions.',
+      primaryCategory: 'interactive' as const,
+      secondaryCategories: ['forms' as const],
+      family: 'action-control',
+      granularity: 'control' as const,
+      semanticPurpose: 'Triggers an immediate action or form submission.',
+      problemAddressed: 'Provides an accessible clickable and keyboard-activatable action control.',
+      searchTerms: ['button', 'cta', 'action', 'submit'],
+      aliases: ['btn', 'action-button'],
+      capabilities: ['click-action', 'keyboard-activation', 'loading-state'],
+      suitableContexts: ['Form submissions', 'Dialog confirmations'],
+      discouragedContexts: ['Pure navigation links to distinct URLs'],
+      misuseWarnings: ['Never use a div or span as a clickable button (ANTI-A11Y-002).'],
+      compatibleVisualDirections: ['VDIR-SWISS', 'VDIR-EDITORIAL'],
+      directionAdaptationNotes: 'Adapts corner radius, weight, and density via semantic tokens.',
+      contentSlots: [
+        {
+          name: 'label',
+          description: 'Action verb text or accessible icon name.',
+          required: true,
+          acceptedContent: 'Short verb phrase',
+        },
+      ],
+      variants: [
+        { id: 'primary', label: 'Primary', purpose: 'Highest-emphasis committed action.' },
+      ],
+      interactionComplexity: 'LOW' as const,
+      interactionStates: [
+        { state: 'default', trigger: 'Initial render', visualCue: 'Semantic action fill token' },
+      ],
+      compositionRelations: [],
+      accessibility: {
+        nativeElementPreferred: '<button type="button|submit|reset">',
+        accessibleNameRequirement: 'Visible label or explicit aria-label for icon-only actions.',
+        semanticStructure: 'Single native button element.',
+        keyboardInteractions: ['Enter activates', 'Space activates on keyup'],
+        focusBehavior: 'Visible focus-visible outline using semantic.focus.ring.',
+        screenReaderNotes: 'Exposed as button role with state announcements.',
+        touchTargetPolicy: 'WCAG 2.2 SC 2.5.8 24x24px AA minimum; 44x44px AAA/policy for touch.',
+        reducedMotionBehavior: 'Suppress transform/scale; retain instant color/border change.',
+        responsiveIntegrity: 'Wraps cleanly without clipping at 320 CSS px.',
+        epistemicClassification: 'MIXED' as const,
+        normativeStandards: ['WCAG 2.2 SC 2.1.1', 'WCAG 2.2 SC 2.4.7', 'WCAG 2.2 SC 2.5.8'],
+        requiresRuntimeVerification: ['Verify actual rendered contrast and focus-visible ring.'],
+      },
+      responsiveBehavior: 'Adapts horizontal padding while maintaining touch target floor.',
+      tokenDependencies: {
+        color: ['component.button.primary.bg', 'component.button.primary.fg'],
+        typography: ['semantic.typography.control'],
+        spacing: ['semantic.space.inline-md'],
+        radius: ['semantic.radius.control'],
+        elevation: ['semantic.elevation.none'],
+        layout: ['semantic.layout.target-min'],
+        responsive: ['semantic.sizing.control-height'],
+        motion: ['motion.duration.hover-press'],
+        focus: ['semantic.focus.ring'],
+        theme: ['semantic.action.primary-action.solid'],
+        noHardcodedValues: true as const,
+      },
+      frameworkSupport: [{ framework: 'html', status: 'FRAMEWORK_AGNOSTIC_SPEC' as const }],
+      stylingSupport: [
+        { system: 'css-custom-properties', status: 'COMPATIBLE_VIA_TOKENS' as const },
+      ],
+      runtimeDependencies: [],
+      availabilityStatus: 'UIFORGE_DESCRIPTOR' as const,
+      verificationStatus: 'STATIC_METADATA_VERIFIED' as const,
+      sourceProvenance: { originType: 'uiforge-original' as const },
+      license: {
+        status: 'OWNED_ORIGINAL' as const,
+        spdxId: 'Apache-2.0',
+        obligations: ['Preserve Apache-2.0 header when copied.'],
+      },
+      evidenceRefs: ['EVID-A11Y-003'],
+      antiPatternRefs: ['ANTI-A11Y-002'],
+      knownLimitations: ['Metadata descriptor only; contains no executable component source.'],
+    };
+    expect(ComponentDescriptorSchema.parse(validDescriptor).id).toBe('CMP-INT-BUTTON');
+    expect(() =>
+      ComponentDescriptorSchema.parse({
+        ...validDescriptor,
+        tokenDependencies: { ...validDescriptor.tokenDependencies, noHardcodedValues: false },
+      }),
+    ).toThrow();
+    expect(() => ComponentQuerySchema.parse({ maxResults: 999 })).toThrow();
+    expect(() => ComponentRegistrySnapshotSchema.parse({ registryId: 'BAD' })).toThrow();
+  });
+
+  it('45: validates ComponentRegistry taxonomy IDs, descriptor round-trip, queries, and rejects invalid shapes', () => {
+    expect(ComponentCategoryIdSchema.options).toHaveLength(16);
+    expect(ComponentIdSchema.parse('CMP-MODL-CONFIRMATION')).toBe('CMP-MODL-CONFIRMATION');
+    expect(() => ComponentIdSchema.parse('CMP-UNKNOWN-FOO')).toThrow();
+    expect(() => ComponentIdSchema.parse('bad-id')).toThrow();
+
+    const validDescriptor = {
+      version: '1.0.0',
+      id: 'CMP-INT-BUTTON',
+      name: 'Button',
+      description: 'Native interactive button trigger for user-initiated actions.',
+      primaryCategory: 'interactive' as const,
+      secondaryCategories: ['forms' as const],
+      family: 'action-control',
+      granularity: 'control' as const,
+      semanticPurpose: 'Triggers an immediate action or form submission.',
+      problemAddressed: 'Provides an accessible clickable and keyboard-activatable action control.',
+      searchTerms: ['button', 'cta', 'action', 'submit'],
+      aliases: ['btn', 'action-button'],
+      capabilities: ['click-action', 'keyboard-activation', 'loading-state'],
+      suitableContexts: ['Form submissions', 'Dialog confirmations'],
+      discouragedContexts: ['Pure navigation links to distinct URLs'],
+      misuseWarnings: ['Never use a div or span as a clickable button (ANTI-A11Y-002).'],
+      compatibleVisualDirections: ['VDIR-SWISS', 'VDIR-EDITORIAL'],
+      directionAdaptationNotes: 'Adapts corner radius, weight, and density via semantic tokens.',
+      contentSlots: [
+        {
+          name: 'label',
+          description: 'Action verb text or accessible icon name.',
+          required: true,
+          acceptedContent: 'Short verb phrase',
+        },
+      ],
+      variants: [
+        { id: 'primary', label: 'Primary', purpose: 'Highest-emphasis committed action.' },
+      ],
+      interactionComplexity: 'LOW' as const,
+      interactionStates: [
+        { state: 'default', trigger: 'Initial render', visualCue: 'Semantic action fill token' },
+      ],
+      compositionRelations: [],
+      accessibility: {
+        nativeElementPreferred: '<button type="button|submit|reset">',
+        accessibleNameRequirement: 'Visible label or explicit aria-label for icon-only actions.',
+        semanticStructure: 'Single native button element.',
+        keyboardInteractions: ['Enter activates', 'Space activates on keyup'],
+        focusBehavior: 'Visible focus-visible outline using semantic.focus.ring.',
+        screenReaderNotes: 'Exposed as button role with state announcements.',
+        touchTargetPolicy: 'WCAG 2.2 SC 2.5.8 24x24px AA minimum; 44x44px AAA/policy for touch.',
+        reducedMotionBehavior: 'Suppress transform/scale; retain instant color/border change.',
+        responsiveIntegrity: 'Wraps cleanly without clipping at 320 CSS px.',
+        epistemicClassification: 'MIXED' as const,
+        normativeStandards: ['WCAG 2.2 SC 2.1.1', 'WCAG 2.2 SC 2.4.7', 'WCAG 2.2 SC 2.5.8'],
+        requiresRuntimeVerification: ['Verify actual rendered contrast and focus-visible ring.'],
+      },
+      responsiveBehavior: 'Adapts horizontal padding while maintaining touch target floor.',
+      tokenDependencies: {
+        color: ['component.button.primary.bg', 'component.button.primary.fg'],
+        typography: ['semantic.typography.control'],
+        spacing: ['semantic.space.inline-md'],
+        radius: ['semantic.radius.control'],
+        elevation: ['semantic.elevation.none'],
+        layout: ['semantic.layout.target-min'],
+        responsive: ['semantic.sizing.control-height'],
+        motion: ['motion.duration.hover-press'],
+        focus: ['semantic.focus.ring'],
+        theme: ['semantic.action.primary-action.solid'],
+        noHardcodedValues: true as const,
+      },
+      frameworkSupport: [{ framework: 'html', status: 'FRAMEWORK_AGNOSTIC_SPEC' as const }],
+      stylingSupport: [
+        { system: 'css-custom-properties', status: 'COMPATIBLE_VIA_TOKENS' as const },
+      ],
+      runtimeDependencies: [],
+      availabilityStatus: 'UIFORGE_DESCRIPTOR' as const,
+      verificationStatus: 'STATIC_METADATA_VERIFIED' as const,
+      sourceProvenance: { originType: 'uiforge-original' as const },
+      license: {
+        status: 'OWNED_ORIGINAL' as const,
+        spdxId: 'Apache-2.0',
+        obligations: ['Preserve Apache-2.0 header when copied.'],
+      },
+      evidenceRefs: ['EVID-A11Y-003'],
+      antiPatternRefs: ['ANTI-A11Y-002'],
+      knownLimitations: ['Metadata descriptor only; contains no executable component source.'],
+    };
+    expect(ComponentDescriptorSchema.parse(validDescriptor).id).toBe('CMP-INT-BUTTON');
+    expect(() =>
+      ComponentDescriptorSchema.parse({
+        ...validDescriptor,
+        tokenDependencies: { ...validDescriptor.tokenDependencies, noHardcodedValues: false },
+      }),
+    ).toThrow();
+    expect(() => ComponentQuerySchema.parse({ maxResults: 999 })).toThrow();
+    expect(() => ComponentRegistrySnapshotSchema.parse({ registryId: 'BAD' })).toThrow();
   });
 
   it('instantiates and serializes UIForgeError with correct taxonomy', () => {
