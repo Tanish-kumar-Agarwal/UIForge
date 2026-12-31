@@ -11,8 +11,20 @@ import {
   type ComponentQueryResult,
   type ComponentRegistrySnapshot,
   type DiscoveredComponent,
+  type DiscoveryQuery,
+  type DiscoveryResult,
+  type MetadataCoverageReport,
+  type ParsedNaturalLanguageQuery,
 } from '@uiforge/contracts';
 import { ALL_CANONICAL_COMPONENTS } from './components/index.js';
+import {
+  buildDiscoveryIndex,
+  computeMetadataCoverageReport,
+  runDiscoveryPipeline,
+  type DiscoveryIndex,
+} from './discovery/engine.js';
+import { parseNaturalLanguageQuery } from './discovery/normalize.js';
+import { attachCanonicalMetadata, buildDiscoveredComponentMetadata } from './metadata/builder.js';
 import {
   CANONICAL_CATEGORIES,
   CANONICAL_CATEGORY_IDS,
@@ -74,6 +86,7 @@ export class ComponentRegistry {
   private readonly externalRefs: ReadonlyArray<ComponentExternalReference>;
   private readonly snapshot: ComponentRegistrySnapshot;
   private readonly warnings: ReadonlyArray<RegistryValidationIssue>;
+  private readonly discoveryIndex: DiscoveryIndex;
 
   constructor(descriptors: ReadonlyArray<ComponentDescriptor>, options: RegistryOptions = {}) {
     const extRefs = options.externalReferences ?? PHASE02_EXTERNAL_REFERENCES;
@@ -113,6 +126,19 @@ export class ComponentRegistry {
     this.warnings = deepFreeze(
       structuredClone(report.issues.filter((i) => i.severity === 'WARNING')),
     );
+    this.discoveryIndex = buildDiscoveryIndex(this.ordered, this.snapshot, (rawText) => {
+      const lowered = normalizeTextToken(rawText);
+      const hits: string[] = [];
+      for (const blocked of this.getBlockedExternalCandidates()) {
+        const cidNorm = normalizeTextToken(blocked.candidateId);
+        if (lowered.includes(cidNorm)) {
+          hits.push(
+            `Blocked Phase 02.5 candidate '${blocked.candidateId}' (${blocked.name}) was excluded: ${blocked.restrictionOrBlockReason ?? 'ineligible'}.`,
+          );
+        }
+      }
+      return hits;
+    });
   }
 
   getById(id: string): ComponentDescriptor | undefined {
@@ -393,6 +419,29 @@ export class ComponentRegistry {
   }
 
   /**
+   * Executes the Phase 10.3 7-stage deterministic context-aware discovery pipeline (Contract 46).
+   * Enforces hard constraints before normalized relevance scoring; never silently relaxes exclusions.
+   */
+  discover(rawQuery: DiscoveryQuery): DiscoveryResult {
+    return runDiscoveryPipeline(this.discoveryIndex, rawQuery);
+  }
+
+  /**
+   * Bounded offline natural-language query parser exposing parsed intents, polarity exclusions,
+   * negated prohibitions, ambiguities, and unrecognized tokens honestly.
+   */
+  parseNaturalLanguageQuery(text: string): ParsedNaturalLanguageQuery {
+    return parseNaturalLanguageQuery(text);
+  }
+
+  /**
+   * Computes honest structural vs verified-factual vs unknown metadata coverage across this registry.
+   */
+  getMetadataCoverageReport(): MetadataCoverageReport {
+    return computeMetadataCoverageReport(this.ordered);
+  }
+
+  /**
    * Resolves bounded composition relationships for a component descriptor without cycles.
    */
   resolveCompositions(id: string): CompositionGraphResult {
@@ -586,12 +635,12 @@ export function mapDiscoveredProjectComponent(
     responsiveBehavior: 'Unverified — inspect stylesheets for actual responsive rules.',
     tokenDependencies: base?.tokenDependencies ?? {
       color: ['semantic.foreground.primary', 'semantic.surface.canvas'],
-      typography: ['semantic.typography.body'],
+      typography: ['semantic.typography.body.size'],
       spacing: ['semantic.space.stack-md'],
       radius: ['semantic.radius.control'],
       elevation: [],
       layout: ['semantic.layout.container-padding'],
-      responsive: ['semantic.layout.breakpoint-thresholds'],
+      responsive: ['semantic.layout.gutter'],
       motion: ['motion.duration.instant'],
       focus: ['semantic.focus.ring'],
       theme: ['semantic.surface.canvas'],
@@ -633,17 +682,19 @@ export function mapDiscoveredProjectComponent(
       'Static AST discovery confirms symbol presence only; accessibility, token usage, and runtime behavior remain unverified.',
     ],
   };
+  candidate.metadata = buildDiscoveredComponentMetadata(candidate, discovered.filePath);
   return deepFreeze(throwIfInvalidDescriptor(candidate));
 }
 
 let singleton: ComponentRegistry | null = null;
 
 /**
- * Returns the canonical deeply frozen 16-category UIForge ComponentRegistry.
+ * Returns the canonical deeply frozen 16-category UIForge ComponentRegistry
+ * enriched with validated 17-dimension Phase 10.2 metadata profiles.
  */
 export function getCanonicalComponentRegistry(): ComponentRegistry {
   if (!singleton) {
-    singleton = new ComponentRegistry(ALL_CANONICAL_COMPONENTS, {
+    singleton = new ComponentRegistry(attachCanonicalMetadata(ALL_CANONICAL_COMPONENTS), {
       requireAllCategories: true,
       externalReferences: PHASE02_EXTERNAL_REFERENCES,
     });
