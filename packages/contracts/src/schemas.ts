@@ -6439,6 +6439,135 @@ export const ComponentAccessibilityStatusSchema = z
   .strict();
 export type ComponentAccessibilityStatus = z.infer<typeof ComponentAccessibilityStatusSchema>;
 
+export const ComponentComplexityAssessmentSchema = z
+  .object({
+    overallLevel: ComponentInteractionComplexitySchema,
+    dimensions: z
+      .object({
+        structural: ComponentInteractionComplexitySchema,
+        interactiveState: ComponentInteractionComplexitySchema,
+        dataRequirements: ComponentInteractionComplexitySchema,
+        dependencyBurden: ComponentInteractionComplexitySchema,
+        integrationCost: ComponentInteractionComplexitySchema,
+        accessibilityInteraction: ComponentInteractionComplexitySchema,
+        responsiveAdaptation: ComponentInteractionComplexitySchema,
+      })
+      .strict(),
+    rationale: z.string().min(10).max(360),
+    contextualNote: z.string().min(5).max(240),
+    effortClaimDisclaimer: z.string().min(10).max(200),
+  })
+  .strict();
+export type ComponentComplexityAssessment = z.infer<typeof ComponentComplexityAssessmentSchema>;
+
+export const ComponentVisualPreviewSchema = z
+  .object({
+    status: z.enum([
+      'VERIFIED_LOCAL',
+      'USER_PROVIDED',
+      'UI_FORGE_SPECIMEN',
+      'APPROVED_EXTERNAL_REF',
+      'ILLUSTRATIVE_PREVIEW',
+      'UNAVAILABLE',
+    ]),
+    unavailableReason: z.string().min(5).max(300).optional(),
+    assetRef: SafeRelativeArtifactPathSchema.optional(),
+    mediaType: z
+      .enum(['image/png', 'image/jpeg', 'image/webp', 'image/avif', 'image/svg+xml'])
+      .optional(),
+    width: z.number().int().min(1).max(16384).optional(),
+    height: z.number().int().min(1).max(16384).optional(),
+    theme: z.enum(['light', 'dark', 'dual', 'neutral']).optional(),
+    variant: z.string().min(1).max(80).optional(),
+    viewport: z.string().min(1).max(80).optional(),
+    sourceProvenance: z.string().min(1).max(240).optional(),
+    capturedVersion: z.string().min(1).max(80).optional(),
+    contentHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    authorizationStatus: z.enum(['OWNED', 'AUTHORIZED', 'NOT_APPLICABLE', 'UNVERIFIED']),
+    verificationStatus: z.enum(['VERIFIED', 'UNVERIFIED', 'MISSING']),
+  })
+  .strict();
+export type ComponentVisualPreview = z.infer<typeof ComponentVisualPreviewSchema>;
+
+export const ComponentUsageExampleSchema = z
+  .object({
+    title: z.string().min(3).max(120),
+    classification: z.enum([
+      'FRAMEWORK_NEUTRAL_SPEC',
+      'ILLUSTRATIVE_CONFIG',
+      'PROPOSED_IMPLEMENTATION',
+      'VERIFIED_EXECUTABLE',
+    ]),
+    useCase: z.string().min(10).max(320),
+    expectedInput: z.string().min(5).max(260),
+    exampleProps: z.record(
+      z.string().min(1).max(80),
+      z.union([z.string().max(200), z.number(), z.boolean(), z.null()]),
+    ),
+    variantConfig: z.string().min(1).max(180).optional(),
+    parentComposition: z.string().min(1).max(180).optional(),
+    accessibilityConsiderations: z.array(z.string().min(5).max(220)).min(1),
+    tokenUsage: z.array(z.string().min(1).max(120)).min(1),
+    expectedBehavior: z.string().min(10).max(320),
+    antiUseExample: z.string().min(10).max(300).optional(),
+    snippet: z.string().min(1).max(1200).optional(),
+  })
+  .strict();
+export type ComponentUsageExample = z.infer<typeof ComponentUsageExampleSchema>;
+
+export const ComponentCompatibilityConstraintKindSchema = z.enum([
+  'FRAMEWORK',
+  'VERSION',
+  'RUNTIME',
+  'SERVER_CLIENT',
+  'STYLING',
+  'CAPABILITY',
+  'DEPENDENCY',
+  'BROWSER',
+  'ACCESSIBILITY',
+  'THEME',
+  'MOTION',
+  'BROWNFIELD',
+  'LICENSE',
+]);
+export type ComponentCompatibilityConstraintKind = z.infer<
+  typeof ComponentCompatibilityConstraintKindSchema
+>;
+
+export const ComponentCompatibilityConstraintSchema = z
+  .object({
+    id: z.string().regex(/^CMP-CST-[A-Z0-9]+(?:-[A-Z0-9]+)*$/),
+    kind: ComponentCompatibilityConstraintKindSchema,
+    enforcement: z.enum(['HARD_INCOMPATIBILITY', 'PREFERENCE', 'UNVERIFIED']),
+    condition: z.string().min(5).max(240),
+    explanation: z.string().min(5).max(320),
+    machineRule: z
+      .object({
+        ruleType: z.enum([
+          'framework-incompatible',
+          'requires-client-runtime',
+          'requires-motion-alternative',
+          'requires-backend-service',
+          'no-external-network',
+          'dependency-approval-required',
+          'license-restriction',
+          'runtime-a11y-verification',
+          'avoid-dark-only',
+          'requires-2d-scroll-container',
+        ]),
+        value: z.string().min(1).max(120).optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+export type ComponentCompatibilityConstraint = z.infer<
+  typeof ComponentCompatibilityConstraintSchema
+>;
+
 export const ComponentDescriptorSchema = z
   .object({
     $schema: z
