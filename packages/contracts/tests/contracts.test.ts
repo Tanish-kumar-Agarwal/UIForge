@@ -47,6 +47,7 @@ import {
   TokenDefinitionSchema,
   TokenValueSchema,
   TypographySystemSchema,
+  ColorSystemSchema,
   UIForgeError,
   ErrorCode,
   ErrorCategory,
@@ -2075,6 +2076,11 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
     });
     expect(() => TypographySystemSchema.parse({ invalid: true })).toThrow();
     expect(() => TypographySystemSchema.parse({ typographyId: 'BAD' })).toThrow();
+  });
+
+  it('40: rejects malformed ColorSystem payloads strictly', () => {
+    expect(() => ColorSystemSchema.parse({ invalid: true })).toThrow();
+    expect(() => ColorSystemSchema.parse({ colorId: 'BAD' })).toThrow();
   });
 
   it('instantiates and serializes UIForgeError with correct taxonomy', () => {
