@@ -6667,6 +6667,13 @@ export const ComponentExternalReferenceSchema = z
     applicableCategories: z.array(ComponentCategoryIdSchema),
     roleSummary: z.string().min(1),
     restrictionOrBlockReason: z.string().min(1).optional(),
+    scorecardEligibility: z.enum(['ELIGIBLE', 'RESTRICTED', 'INELIGIBLE']).optional(),
+    sourceVersionStatus: z
+      .enum(['VERIFIED_PINNED', 'VERIFIED_COMMIT', 'UNVERIFIED_LATEST', 'UNKNOWN'])
+      .optional(),
+    verifiedVersion: z.string().min(1).max(80).optional(),
+    attributionRequired: z.boolean().optional(),
+    redistributionNotes: z.string().min(1).max(260).optional(),
   })
   .strict();
 export type ComponentExternalReference = z.infer<typeof ComponentExternalReferenceSchema>;
@@ -6731,3 +6738,4 @@ export const ComponentRegistrySnapshotSchema = z
   })
   .strict();
 export type ComponentRegistrySnapshot = z.infer<typeof ComponentRegistrySnapshotSchema>;
+
