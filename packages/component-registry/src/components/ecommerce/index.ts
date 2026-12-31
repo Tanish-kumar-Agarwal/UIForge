@@ -1,0 +1,653 @@
+import type { ComponentDescriptor } from '@uiforge/contracts';
+import { TOKEN_PRESETS, defineDescriptor } from '../../shared/catalog-helpers.js';
+
+const commerceGuard =
+  'Never fabricate inventory stock, discounts, delivery dates, shipping fees, taxes, payment confirmations, or order numbers.';
+
+export const ECOMMERCE_COMPONENTS: ReadonlyArray<ComponentDescriptor> = [
+  defineDescriptor({
+    id: 'CMP-ECOM-PRODUCT-LISTING',
+    name: 'Product Listing Composition',
+    description:
+      'Catalog browse composition integrating sort controls, facet filters, product grid, result count, and pagination or load-more recovery.',
+    primaryCategory: 'ecommerce',
+    secondaryCategories: ['cards', 'forms', 'navigation'],
+    family: 'catalog',
+    granularity: 'composition',
+    semanticPurpose:
+      'Enables shoppers to browse, narrow, compare, and navigate product collections.',
+    problemAddressed:
+      'Unites discovery controls and product presentation cleanly across viewports.',
+    searchTerms: ['product listing', 'plp', 'catalog', 'shop grid', 'collection page'],
+    aliases: ['plp', 'catalog-grid'],
+    capabilities: ['faceted-filtering', 'sorting', 'pagination', 'empty-filter-recovery'],
+    suitableContexts: ['Luxury ecommerce', 'Apparel stores', 'Digital/physical catalogs'],
+    discouragedContexts: ['Single-SKU landing pages'],
+    misuseWarnings: [commerceGuard],
+    contentSlots: [
+      {
+        name: 'filtersAndSort',
+        description: 'Facet rail/drawer + sort selector.',
+        required: true,
+        acceptedContent: 'Filter form + select',
+      },
+      {
+        name: 'products',
+        description: 'Product card grid or table.',
+        required: true,
+        acceptedContent: 'Product cards',
+      },
+      {
+        name: 'pagination',
+        description: 'Page navigation + honest result count.',
+        required: true,
+        acceptedContent: 'Pagination',
+      },
+    ],
+    variants: [
+      {
+        id: 'gallery-grid',
+        label: 'Editorial Gallery',
+        purpose: 'Generous image-first spacing for luxury/apparel.',
+      },
+      {
+        id: 'dense-catalog',
+        label: 'Dense Utility',
+        purpose: 'Compact specs and quick-add for B2B parts.',
+      },
+    ],
+    interactionComplexity: 'HIGH',
+    interactionStates: [
+      {
+        state: 'loading',
+        trigger: 'Filter/sort change',
+        visualCue: 'Height-stable skeleton placeholders',
+      },
+      { state: 'no-matches', trigger: '0 filtered items', visualCue: 'Clear-filters action' },
+    ],
+    compositionRelations: [
+      { targetId: 'CMP-CARD-PRODUCT', relation: 'contains', required: true },
+      { targetId: 'CMP-ECOM-PRODUCT-FILTERS', relation: 'contains', required: true },
+      { targetId: 'CMP-NAV-PAGINATION', relation: 'contains', required: true },
+    ],
+    accessibility: {
+      nativeElementPreferred: '<main> with filter <aside>, <ul> product grid, <nav> pagination',
+      accessibleNameRequirement: 'Announce updated matching product count via polite live region.',
+      semanticStructure: 'Heading precedes filter count and product list.',
+      keyboardInteractions: ['Tab flows through filters/sort → product cards → pagination'],
+      focusBehavior: 'Do not steal focus unexpectedly when toggling facet checkbox.',
+      screenReaderNotes:
+        'Clearly associate price, currency, and availability inside each product item.',
+      touchTargetPolicy: '44x44px recommended for mobile filter trigger and Quick Add.',
+      reducedMotionBehavior: 'Disable grid shuffle/fade animations.',
+      responsiveIntegrity:
+        '2-column mobile grid max; switches to 1 column at 320px if labels wrap badly.',
+      epistemicClassification: 'MIXED',
+      normativeStandards: ['WCAG 2.2 SC 1.3.1', 'WCAG 2.2 SC 1.4.10', 'WCAG 2.2 SC 4.1.3'],
+      requiresRuntimeVerification: ['Live-region count announcements', '320px card legibility'],
+    },
+    responsiveBehavior: 'Facet rail collapses behind Filter drawer on narrow viewports.',
+    tokenDependencies: TOKEN_PRESETS.card,
+    evidenceRefs: ['EVID-LAY-001', 'EVID-SYS-005'],
+    antiPatternRefs: ['ANTI-RSP-001', 'ANTI-CNT-001'],
+    externalReferenceIds: ['OS-LAYT-03'],
+    nonFrontendResponsibilities: [
+      'Inventory accuracy, pricing rules, and search indexing are backend responsibilities.',
+    ],
+  }),
+  defineDescriptor({
+    id: 'CMP-ECOM-PRODUCT-DETAIL',
+    name: 'Product Detail Composition',
+    description:
+      'Comprehensive single-product view organizing media gallery, verified price, variant selectors, availability, add-to-cart action, and specs.',
+    primaryCategory: 'ecommerce',
+    secondaryCategories: ['cards', 'interactive'],
+    family: 'product-detail',
+    granularity: 'composition',
+    semanticPurpose: 'Provides every fact required for an informed purchase decision.',
+    problemAddressed:
+      'Structures imagery, pricing, sizing/variants, and policies cleanly above and below the fold.',
+    searchTerms: ['product detail', 'pdp', 'product page', 'item view'],
+    aliases: ['pdp', 'item-detail'],
+    capabilities: ['media-gallery', 'variant-selection', 'availability-cue', 'specs-accordion'],
+    suitableContexts: ['Physical/digital product detail pages'],
+    discouragedContexts: ['Multi-product overview tables'],
+    misuseWarnings: [commerceGuard],
+    contentSlots: [
+      {
+        name: 'gallery',
+        description: 'Authorized product photos with alt text.',
+        required: true,
+        acceptedContent: 'Media gallery',
+      },
+      {
+        name: 'buyBox',
+        description: 'Title, price, variant picker, availability, add-to-cart.',
+        required: true,
+        acceptedContent: 'Purchase block',
+        fabricationGuard: commerceGuard,
+      },
+      {
+        name: 'details',
+        description: 'Materials, dimensions, care, shipping/return policy.',
+        required: true,
+        acceptedContent: 'Sections/accordion',
+      },
+    ],
+    variants: [
+      {
+        id: 'split-pdp',
+        label: 'Split Gallery + Buy Box',
+        purpose: 'Media on start, buy controls on end.',
+      },
+    ],
+    interactionComplexity: 'HIGH',
+    interactionStates: [
+      {
+        state: 'variant-pending',
+        trigger: 'Required option unselected',
+        visualCue: 'Clear prompt naming missing option',
+      },
+      {
+        state: 'unavailable',
+        trigger: 'Out-of-stock SKU',
+        visualCue: 'Explicit Unavailable status',
+      },
+    ],
+    compositionRelations: [
+      { targetId: 'CMP-ECOM-PRODUCT-VARIANTS', relation: 'contains', required: true },
+      { targetId: 'CMP-ECOM-AVAILABILITY-DELIVERY', relation: 'contains', required: true },
+      { targetId: 'CMP-INT-ACCORDION', relation: 'optional-child', required: false },
+    ],
+    accessibility: {
+      nativeElementPreferred:
+        '<main> with single <h1> product title, native gallery buttons, fieldset variant pickers',
+      accessibleNameRequirement: 'Thumbnail buttons describe view angle/color clearly.',
+      semanticStructure:
+        'Price, selected variant, and stock status announced clearly before Add button.',
+      keyboardInteractions: [
+        'Tab reaches gallery controls, variant options, add button, detail disclosures',
+      ],
+      focusBehavior: 'Visible focus ring on swatches and buttons.',
+      screenReaderNotes: 'Disable/announce unavailable SKU variants explicitly.',
+      touchTargetPolicy: '44x44px recommended for swatches and Add to Cart CTA.',
+      reducedMotionBehavior: 'Instant gallery image swap.',
+      responsiveIntegrity: 'Gallery stacks above buy box on narrow screens.',
+      epistemicClassification: 'MIXED',
+      normativeStandards: ['WCAG 2.2 SC 1.1.1', 'WCAG 2.2 SC 1.4.1', 'WCAG 2.2 SC 2.5.8'],
+      requiresRuntimeVerification: ['Thumbnail alt text & selected swatch non-color state'],
+    },
+    responsiveBehavior: 'Two-column layout stacks gallery → buy box → specifications on mobile.',
+    tokenDependencies: TOKEN_PRESETS.card,
+    evidenceRefs: ['EVID-LAY-001', 'EVID-A11Y-001'],
+    antiPatternRefs: ['ANTI-A11Y-001', 'ANTI-CNT-001'],
+    externalReferenceIds: ['OS-LAYT-03'],
+  }),
+  defineDescriptor({
+    id: 'CMP-ECOM-PRODUCT-VARIANTS',
+    name: 'Product Variant Selector',
+    description:
+      'Accessible size/color/configuration picker pairing swatch cues with explicit text labels and clear out-of-stock states.',
+    primaryCategory: 'ecommerce',
+    secondaryCategories: ['forms', 'interactive'],
+    family: 'product-detail',
+    granularity: 'control',
+    semanticPurpose: 'Lets shoppers select exact SKU options unambiguously.',
+    problemAddressed:
+      'Eliminates color-only unlabeled swatch dots that fail color-blind and screen-reader users.',
+    searchTerms: ['variant selector', 'size picker', 'color swatch', 'sku selector'],
+    aliases: ['swatch-picker', 'size-selector'],
+    capabilities: ['text-labeled-swatches', 'unavailable-cue', 'native-radio-backed'],
+    suitableContexts: ['Apparel, hardware, furniture, and configurable products'],
+    discouragedContexts: ['Single-SKU fixed products'],
+    misuseWarnings: [
+      'Never convey color swatch identity or selected/sold-out status via color alone (ANTI-A11Y-001).',
+    ],
+    contentSlots: [
+      {
+        name: 'legend',
+        description: 'Option name + currently selected value text.',
+        required: true,
+        acceptedContent: '<legend>',
+      },
+      {
+        name: 'options',
+        description: 'Radio-backed size/color choices.',
+        required: true,
+        acceptedContent: 'Native radios',
+      },
+    ],
+    variants: [
+      {
+        id: 'color-swatch',
+        label: 'Labeled Swatch',
+        purpose: 'Color chip + accessible name + ring/check state.',
+      },
+      {
+        id: 'size-buttons',
+        label: 'Size Chips',
+        purpose: 'Tabular size labels with strikethrough + text when sold out.',
+      },
+    ],
+    interactionComplexity: 'MEDIUM',
+    interactionStates: [
+      {
+        state: 'selected',
+        trigger: 'Active radio',
+        visualCue: 'Strong outer ring + selected text in legend',
+      },
+      {
+        state: 'sold-out',
+        trigger: 'Zero inventory SKU',
+        visualCue: 'Diagonal slash + "(Unavailable)" label',
+      },
+    ],
+    accessibility: {
+      nativeElementPreferred: '<fieldset><legend>Color: ...</legend><label><input type="radio">',
+      accessibleNameRequirement: 'Each swatch exposes exact color/size name and stock state.',
+      semanticStructure:
+        'Selected value reflected visually in legend text as well as checked state.',
+      keyboardInteractions: ['Arrow keys move between radios', 'Space selects'],
+      focusBehavior: 'Visible outer focus ring.',
+      screenReaderNotes: 'Clearly announces "Navy, unavailable" rather than silently disabling.',
+      nonColorStatusCues: 'Check/outline + diagonal slash + text label.',
+      touchTargetPolicy: '44x44px target area recommended for mobile swatches.',
+      reducedMotionBehavior: 'Instant selection border swap.',
+      responsiveIntegrity: 'Wraps cleanly into multi-row grid.',
+      epistemicClassification: 'NORMATIVE_STANDARD',
+      normativeStandards: ['WCAG 2.2 SC 1.3.1', 'WCAG 2.2 SC 1.4.1', 'WCAG 2.2 SC 2.5.8'],
+      requiresRuntimeVerification: ['Color-blind differentiation & sold-out announcement'],
+    },
+    responsiveBehavior: 'Flex-wrap row fitting 320px width cleanly.',
+    tokenDependencies: TOKEN_PRESETS.interactive,
+    evidenceRefs: ['EVID-A11Y-001', 'EVID-SYS-003'],
+    antiPatternRefs: ['ANTI-A11Y-001', 'ANTI-RSP-002'],
+  }),
+  defineDescriptor({
+    id: 'CMP-ECOM-PRODUCT-FILTERS',
+    name: 'Product Filter Panel',
+    description:
+      'Catalog-specific faceted filter interface covering category, attributes, price range, and availability with instant or Apply-button mobile mode.',
+    primaryCategory: 'ecommerce',
+    secondaryCategories: ['forms', 'overlays'],
+    family: 'catalog',
+    granularity: 'pattern',
+    semanticPurpose: 'Narrows large catalogs quickly by buyer constraints.',
+    problemAddressed: 'Keeps mobile filtering usable without pushing products off-screen.',
+    searchTerms: ['product filters', 'catalog facets', 'shop filter', 'price filter'],
+    aliases: ['catalog-filters'],
+    capabilities: ['facet-groups', 'active-chips', 'mobile-drawer', 'price-bounds'],
+    suitableContexts: ['Multi-category storefronts'],
+    discouragedContexts: ['Small curated drops (<8 items)'],
+    misuseWarnings: ['Never hide Clear All when zero products match active filters.'],
+    contentSlots: [
+      {
+        name: 'facets',
+        description: 'Grouped category/size/color/availability checkboxes.',
+        required: true,
+        acceptedContent: 'Fieldsets',
+      },
+      {
+        name: 'applyBar',
+        description: 'Mobile drawer Apply/Clear footer.',
+        required: false,
+        acceptedContent: 'Buttons',
+      },
+    ],
+    variants: [
+      {
+        id: 'responsive-rail-drawer',
+        label: 'Rail / Drawer',
+        purpose: 'Sidebar on desktop; drawer sheet on mobile.',
+      },
+    ],
+    interactionComplexity: 'MEDIUM',
+    interactionStates: [
+      {
+        state: 'active',
+        trigger: '1+ facet selected',
+        visualCue: 'Active filter count badge on mobile trigger',
+      },
+    ],
+    compositionRelations: [
+      { targetId: 'CMP-FORM-FILTERING', relation: 'uses-primitive', required: true },
+      { targetId: 'CMP-OVRL-DRAWER-SHEET', relation: 'optional-child', required: false },
+    ],
+    accessibility: {
+      nativeElementPreferred: '<aside aria-label="Product filters"> + <fieldset>',
+      accessibleNameRequirement: 'Mobile filter trigger exposes active filter count.',
+      semanticStructure: 'Standard filter form semantics.',
+      keyboardInteractions: ['Tab traverses groups; Escape closes mobile drawer'],
+      focusBehavior: 'Restores focus to Filter button on drawer close.',
+      screenReaderNotes: 'Live result count updated politely.',
+      touchTargetPolicy: '44x44px rows inside mobile filter sheet.',
+      reducedMotionBehavior: 'Instant drawer open/close.',
+      responsiveIntegrity: 'Full-height mobile sheet avoids viewport clipping.',
+      epistemicClassification: 'MIXED',
+      normativeStandards: ['WCAG 2.2 SC 1.3.1', 'WCAG 2.2 SC 4.1.3'],
+      requiresRuntimeVerification: ['Mobile drawer focus trap and restore'],
+    },
+    responsiveBehavior: 'Desktop rail transforms into mobile bottom/side sheet.',
+    tokenDependencies: TOKEN_PRESETS.form,
+    evidenceRefs: ['EVID-SYS-005'],
+    antiPatternRefs: ['ANTI-RSP-001', 'ANTI-INT-003'],
+  }),
+  defineDescriptor({
+    id: 'CMP-ECOM-SHOPPING-CART',
+    name: 'Shopping Cart Interface',
+    description:
+      'Line-item bag/cart view displaying item thumbnail, variant summary, quantity stepper, remove action, verified subtotal, and checkout trigger.',
+    primaryCategory: 'ecommerce',
+    secondaryCategories: ['overlays', 'interactive'],
+    family: 'checkout',
+    granularity: 'composition',
+    semanticPurpose: 'Lets buyers inspect and adjust selected items before committing to checkout.',
+    problemAddressed:
+      'Prevents checkout surprises via clear unit prices, line totals, and editable quantities.',
+    searchTerms: ['shopping cart', 'bag', 'basket', 'cart drawer'],
+    aliases: ['cart', 'cart-drawer', 'bag-summary'],
+    capabilities: [
+      'quantity-stepper',
+      'remove-line-item',
+      'empty-cart-recovery',
+      'subtotal-honesty',
+    ],
+    suitableContexts: ['Ecommerce storefronts'],
+    discouragedContexts: ['Single-click direct SaaS subscription checkouts'],
+    misuseWarnings: [
+      commerceGuard,
+      'Clearly distinguish subtotal (excluding shipping/tax) from final total.',
+    ],
+    contentSlots: [
+      {
+        name: 'lineItems',
+        description: 'Selected SKU list with quantity & remove controls.',
+        required: true,
+        acceptedContent: 'Item list',
+        fabricationGuard: commerceGuard,
+      },
+      {
+        name: 'summary',
+        description: 'Verified subtotal & note about shipping/tax calculation.',
+        required: true,
+        acceptedContent: 'Order summary',
+      },
+    ],
+    variants: [
+      { id: 'drawer', label: 'Cart Drawer', purpose: 'Slide-over bag preserving browse context.' },
+      {
+        id: 'page',
+        label: 'Full Cart Page',
+        purpose: 'Spacious review for large B2B/multi-item orders.',
+      },
+    ],
+    interactionComplexity: 'HIGH',
+    interactionStates: [
+      {
+        state: 'empty',
+        trigger: '0 items',
+        visualCue: 'Friendly empty state + link back to catalog',
+      },
+      {
+        state: 'updating',
+        trigger: 'Quantity changed',
+        visualCue: 'Live subtotal update without losing focus',
+      },
+    ],
+    compositionRelations: [
+      { targetId: 'CMP-OVRL-DRAWER-SHEET', relation: 'optional-child', required: false },
+      { targetId: 'CMP-ECOM-ORDER-SUMMARY', relation: 'contains', required: true },
+    ],
+    accessibility: {
+      nativeElementPreferred:
+        '<section>/<dialog> with <ul> line items and labeled quantity controls',
+      accessibleNameRequirement:
+        'Each Remove/Increment/Decrement button names the product ("Increase quantity of <product>").',
+      semanticStructure: 'Subtotal updates announced politely.',
+      keyboardInteractions: ['Tab navigates quantity, remove, and Checkout controls'],
+      focusBehavior:
+        'After removing an item, move focus cleanly to next item, heading, or empty CTA.',
+      screenReaderNotes: 'Avoid orphaned focus on deleted row button.',
+      touchTargetPolicy: '44x44px recommended on quantity steppers on mobile.',
+      reducedMotionBehavior: 'Instant drawer & row removal.',
+      responsiveIntegrity: 'Stacks line-item controls cleanly without clipping prices.',
+      epistemicClassification: 'MIXED',
+      normativeStandards: ['WCAG 2.2 SC 2.4.4', 'WCAG 2.2 SC 4.1.3'],
+      requiresRuntimeVerification: [
+        'Focus target after line-item removal',
+        'Subtotal announcement',
+      ],
+    },
+    responsiveBehavior: 'Full-width mobile sheet or single-column page stack.',
+    tokenDependencies: TOKEN_PRESETS.card,
+    evidenceRefs: ['EVID-DOM-001', 'EVID-SYS-005'],
+    antiPatternRefs: ['ANTI-INT-003', 'ANTI-CNT-001'],
+    nonFrontendResponsibilities: [
+      'Authoritative pricing, taxes, inventory reservation, and payment processing are backend responsibilities.',
+    ],
+  }),
+  defineDescriptor({
+    id: 'CMP-ECOM-CHECKOUT',
+    name: 'Checkout Flow Interface',
+    description:
+      'Focused low-distraction multi-step or single-page checkout UI grouping contact, delivery, payment container, and itemized final review.',
+    primaryCategory: 'ecommerce',
+    secondaryCategories: ['forms'],
+    family: 'checkout',
+    granularity: 'workflow',
+    semanticPurpose:
+      'Guides buyers from bag review to explicit confirmed order submission accurately.',
+    problemAddressed:
+      'Minimizes input error, shipping/billing confusion, and accidental duplicate charges.',
+    searchTerms: ['checkout', 'payment flow', 'shipping form', 'place order'],
+    aliases: ['checkout-flow'],
+    capabilities: [
+      'minimal-distraction-chrome',
+      'address-autocomplete',
+      'final-order-review',
+      'double-submit-guard',
+    ],
+    suitableContexts: ['Ecommerce storefronts'],
+    discouragedContexts: ['When delegated externally to a hosted payment checkout'],
+    misuseWarnings: [
+      commerceGuard,
+      'Never collect raw card numbers directly unless compliant PCI-DSS tokenized hosted fields are wired server-side.',
+    ],
+    contentSlots: [
+      {
+        name: 'steps',
+        description: 'Contact, shipping, delivery method, payment slot, review.',
+        required: true,
+        acceptedContent: 'Grouped form sections',
+      },
+      {
+        name: 'orderSummary',
+        description: 'Sticky/collapsible itemized summary with final total.',
+        required: true,
+        acceptedContent: 'Order summary',
+      },
+    ],
+    variants: [
+      {
+        id: 'two-column',
+        label: 'Form + Summary',
+        purpose: 'Steps on start; summary panel on end.',
+      },
+    ],
+    interactionComplexity: 'VERY_HIGH',
+    interactionStates: [
+      { state: 'reviewing', trigger: 'Before submit', visualCue: 'Editable summary + exact total' },
+      {
+        state: 'submitting',
+        trigger: 'Order placed',
+        visualCue: 'Pending lock preventing double charge',
+      },
+    ],
+    compositionRelations: [
+      { targetId: 'CMP-FORM-MULTI-STEP', relation: 'uses-primitive', required: false },
+      { targetId: 'CMP-ECOM-ORDER-SUMMARY', relation: 'contains', required: true },
+      { targetId: 'CMP-FORM-SUBMISSION-STATE', relation: 'contains', required: true },
+    ],
+    accessibility: {
+      nativeElementPreferred: '<main><form> with <fieldset>/<legend> and autocomplete tokens',
+      accessibleNameRequirement: 'Shipping vs Billing address sections clearly labeled.',
+      semanticStructure:
+        'WCAG 2.2 SC 3.3.4 Error Prevention (Financial): review step prior to final submit.',
+      keyboardInteractions: ['Linear Tab flow matching visual step order'],
+      focusBehavior: 'Focus moves to error summary on invalid submission.',
+      screenReaderNotes: 'Clearly announce total payable amount on review.',
+      errorCommunication: 'Inline field remediation without clearing unrelated inputs.',
+      touchTargetPolicy: '44x44px inputs and Place Order button on mobile.',
+      reducedMotionBehavior: 'Instant summary disclosure.',
+      responsiveIntegrity: 'Collapsible order summary sits cleanly at top on mobile.',
+      epistemicClassification: 'NORMATIVE_STANDARD',
+      normativeStandards: ['WCAG 2.2 SC 1.3.5', 'WCAG 2.2 SC 3.3.1', 'WCAG 2.2 SC 3.3.4'],
+      requiresRuntimeVerification: [
+        'Hosted payment iframe accessibility',
+        'WCAG 3.3.4 review/confirm flow',
+      ],
+    },
+    responsiveBehavior: 'Collapses summary into expandable top drawer on mobile.',
+    tokenDependencies: TOKEN_PRESETS.form,
+    evidenceRefs: ['EVID-SYS-004', 'EVID-DOM-001'],
+    antiPatternRefs: ['ANTI-A11Y-003', 'ANTI-INT-004'],
+    nonFrontendResponsibilities: [
+      'Payment tokenization, PCI compliance, tax/shipping calculation, and order fulfillment are backend responsibilities.',
+    ],
+  }),
+  defineDescriptor({
+    id: 'CMP-ECOM-ORDER-SUMMARY',
+    name: 'Order Summary Panel',
+    description:
+      'Transparent itemized financial recap separating line subtotal, discounts (if real), shipping, taxes, and final total using tabular numerals.',
+    primaryCategory: 'ecommerce',
+    secondaryCategories: ['cards', 'data-display'],
+    family: 'checkout',
+    granularity: 'pattern',
+    semanticPurpose: 'Eliminates hidden fees by itemizing every supplied cost component cleanly.',
+    problemAddressed: 'Builds checkout trust via scannable tabular arithmetic.',
+    searchTerms: ['order summary', 'receipt', 'subtotal', 'cart totals'],
+    aliases: ['totals-panel', 'receipt-summary'],
+    capabilities: ['tabular-currency', 'itemized-breakdown', 'honest-tbd-tax-shipping'],
+    suitableContexts: ['Cart', 'Checkout', 'Order confirmation', 'Invoices'],
+    discouragedContexts: ['Marketing hero sections'],
+    misuseWarnings: [
+      commerceGuard,
+      'Display "Calculated at checkout" when tax/shipping is not yet known — never "$0.00" prematurely.',
+    ],
+    contentSlots: [
+      {
+        name: 'rows',
+        description: 'Subtotal, real discounts, shipping, tax, total.',
+        required: true,
+        acceptedContent: 'Description list',
+        fabricationGuard: commerceGuard,
+      },
+    ],
+    variants: [
+      {
+        id: 'compact-dl',
+        label: 'Ruled Recap',
+        purpose: 'Key/value alignment with emphasized Total row.',
+      },
+    ],
+    interactionComplexity: 'LOW',
+    interactionStates: [
+      {
+        state: 'default',
+        trigger: 'Rendered',
+        visualCue: 'Right-aligned tabular figures + clear Total separator',
+      },
+    ],
+    compositionRelations: [
+      { targetId: 'CMP-DATA-DESCRIPTION-LIST', relation: 'uses-primitive', required: true },
+    ],
+    accessibility: {
+      nativeElementPreferred: '<section aria-labelledby> wrapping <dl>',
+      accessibleNameRequirement: 'Heading identifies Order Summary.',
+      semanticStructure: 'Total clearly paired with exact currency.',
+      keyboardInteractions: ['Static except optional promo-code disclosure'],
+      focusBehavior: 'Visible focus ring on promo/edit links.',
+      screenReaderNotes: 'Currency and decimal precision read cleanly.',
+      touchTargetPolicy: 'WCAG 2.2 SC 2.5.8 24x24px on promo toggle.',
+      reducedMotionBehavior: 'No animation required.',
+      responsiveIntegrity: 'Aligns cleanly at 320px without wrapping digits.',
+      epistemicClassification: 'MIXED',
+      normativeStandards: ['WCAG 2.2 SC 1.3.1', 'WCAG 2.2 SC 1.4.3'],
+      requiresRuntimeVerification: ['Decimal alignment across long totals'],
+    },
+    responsiveBehavior: 'Full-width recap row alignment on narrow viewports.',
+    tokenDependencies: TOKEN_PRESETS.card,
+    evidenceRefs: ['EVID-DOM-001'],
+    antiPatternRefs: ['ANTI-TYP-003', 'ANTI-CNT-001'],
+  }),
+  defineDescriptor({
+    id: 'CMP-ECOM-AVAILABILITY-DELIVERY',
+    name: 'Availability & Delivery Indicator',
+    description:
+      'Honest inventory status and shipping/pickup estimate block distinguishing verified live stock from unverified/unknown fulfillment states.',
+    primaryCategory: 'ecommerce',
+    secondaryCategories: ['data-display'],
+    family: 'product-detail',
+    granularity: 'pattern',
+    semanticPurpose: 'Sets truthful expectations around stock and estimated delivery windows.',
+    problemAddressed:
+      'Prevents misleading dark-pattern urgency badges and missed delivery promises.',
+    searchTerms: ['stock status', 'availability', 'shipping estimate', 'delivery date'],
+    aliases: ['inventory-status', 'delivery-info'],
+    capabilities: ['non-color-stock-cue', 'estimate-disclaimer', 'unknown-state-support'],
+    suitableContexts: ['Product detail pages', 'Cart items', 'Checkout delivery selection'],
+    discouragedContexts: ['When no inventory or fulfillment source exists (omit or state unknown)'],
+    misuseWarnings: [commerceGuard],
+    contentSlots: [
+      {
+        name: 'status',
+        description: 'Verified stock label (In stock, Out of stock, Pre-order, Unknown).',
+        required: true,
+        acceptedContent: 'Status text',
+        fabricationGuard: commerceGuard,
+      },
+      {
+        name: 'deliveryNote',
+        description: 'Optional supplied fulfillment window.',
+        required: false,
+        acceptedContent: 'Plain estimate text',
+        fabricationGuard: commerceGuard,
+      },
+    ],
+    variants: [
+      { id: 'inline', label: 'Inline Status', purpose: 'Icon + explicit stock/window text.' },
+    ],
+    interactionComplexity: 'LOW',
+    interactionStates: [
+      { state: 'available', trigger: 'Verified > 0', visualCue: 'Check icon + text' },
+      {
+        state: 'unknown',
+        trigger: 'Unverified source',
+        visualCue: 'Neutral honest text ("Check availability")',
+      },
+    ],
+    compositionRelations: [
+      { targetId: 'CMP-DATA-STATUS-INDICATOR', relation: 'uses-primitive', required: true },
+    ],
+    accessibility: {
+      nativeElementPreferred: '<p> with icon (aria-hidden) + explicit text',
+      accessibleNameRequirement: 'Self-contained readable status phrase.',
+      semanticStructure: 'Status communicated without relying solely on green/amber/red dots.',
+      keyboardInteractions: ['Static content'],
+      focusBehavior: 'Visible focus ring on optional shipping-policy link.',
+      screenReaderNotes: 'Clear phrasing avoids dark-pattern ambiguity.',
+      nonColorStatusCues: 'Icon + explicit status words.',
+      touchTargetPolicy: 'WCAG 2.2 SC 2.5.8 24x24px on policy links.',
+      reducedMotionBehavior: 'No pulsing dot animation.',
+      responsiveIntegrity: 'Wraps cleanly at 320px.',
+      epistemicClassification: 'NORMATIVE_STANDARD',
+      normativeStandards: ['WCAG 2.2 SC 1.4.1', 'WCAG 2.2 SC 1.4.3'],
+      requiresRuntimeVerification: ['Icon + text contrast'],
+    },
+    responsiveBehavior: 'Wraps cleanly on compact buy boxes.',
+    tokenDependencies: TOKEN_PRESETS.dataDisplay,
+    evidenceRefs: ['EVID-A11Y-001'],
+    antiPatternRefs: ['ANTI-A11Y-001', 'ANTI-CNT-001'],
+  }),
+];
