@@ -431,4 +431,389 @@ export const OVERRIDES_TABLES_CHARTS_CARDS_PRICING_TEST: Readonly<
     ],
   },
 
+  // ---- CHARTS (7) ----
+  'CMP-CHRT-LINE-SERIES': {
+    functionalSynonyms: ['time series chart', 'line graph', 'trend chart', 'temporal line chart'],
+    visualCharacteristics: ['structured', 'restrained', 'geometric'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p(
+        'series',
+        'ReadonlyArray<{ name: string; points: Array<{ x: string; y: number }> }>',
+        true,
+        'Ordered time-series data points.',
+      ),
+      p('unit', 'string', true, 'Explicit Y-axis unit label (e.g., USD, ms, %).'),
+      p(
+        'summaryText',
+        'string',
+        true,
+        'Screen-reader text summary describing key trend and range.',
+        { a11y: 'Required alongside companion data table.' },
+      ),
+      p(
+        'showDataTableFallback',
+        'boolean',
+        false,
+        'Exposes toggleable semantic HTML table equivalent.',
+        { defaultValue: 'true', allowedValues: ['true', 'false'] },
+      ),
+    ],
+    variantDimensions: {
+      visual: ['multi-series', 'single-series-markers'],
+      interaction: ['static-labeled', 'tooltip-inspectable'],
+      state: ['loading', 'populated', 'empty', 'error'],
+      incompatibleCombinations: ['Color-only series differentiation fails WCAG SC 1.4.1.'],
+    },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation:
+        'Thins X-axis ticks cleanly while keeping units and summary readable.',
+      overflowStrategy: 'Scales SVG/canvas proportionally without clipped labels.',
+    },
+    a11yCapabilities: [
+      'non-color-status',
+      'screen-reader-chart-summary',
+      'text-alternative',
+      'reduced-motion-safe',
+    ],
+    complexityDims: cx('MEDIUM', 'MEDIUM', 'HIGH', 'MEDIUM', 'MEDIUM', 'HIGH', 'MEDIUM'),
+    complexityRationale:
+      'Axis formatting, multi-series marker shapes, non-color distinction, and accessible summary table pairing.',
+    usageExample: ex(
+      'Monthly revenue time-series visualization',
+      'Display 12-month revenue trend with solid/dashed lines and companion table.',
+      '2 series (Actual, Forecast), unit="USD", descriptive summaryText.',
+      { unit: 'USD', showDataTableFallback: true },
+      'Renders honest continuous scale, non-color markers, and accessible summary.',
+      {
+        antiUse:
+          'Never truncate gaps in missing time buckets silently without indicating broken intervals.',
+      },
+    ),
+  },
+  'CMP-CHRT-BAR-COMPARISON': {
+    functionalSynonyms: [
+      'categorical bar chart',
+      'column chart',
+      'bar graph',
+      'category comparison chart',
+    ],
+    visualCharacteristics: ['structured', 'geometric', 'high-contrast'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p(
+        'categories',
+        'ReadonlyArray<{ label: string; value: number }>',
+        true,
+        'Discrete categories mapped to honest zero-baseline bars.',
+      ),
+      p(
+        'orientation',
+        "'vertical' | 'horizontal'",
+        false,
+        'Horizontal recommended for long category labels.',
+        { defaultValue: 'vertical', allowedValues: ['vertical', 'horizontal'] },
+      ),
+      p(
+        'summaryText',
+        'string',
+        true,
+        'Plain-language quantitative summary for assistive technology.',
+      ),
+    ],
+    variantDimensions: {
+      visual: ['grouped', 'stacked'],
+      layout: ['vertical', 'horizontal'],
+      state: ['loading', 'populated', 'empty'],
+      incompatibleCombinations: [
+        'Non-zero baseline on bar charts visually distorts proportional magnitude.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation:
+        'Switches long-label vertical bars to horizontal bars on narrow containers.',
+      overflowStrategy: 'Prevents rotated overlapping tick labels.',
+    },
+    a11yCapabilities: [
+      'non-color-status',
+      'screen-reader-chart-summary',
+      'text-alternative',
+      'reduced-motion-safe',
+    ],
+    complexityDims: cx('LOW', 'LOW', 'MEDIUM', 'MEDIUM', 'LOW', 'MEDIUM', 'MEDIUM'),
+    complexityRationale:
+      'Clean discrete encoding; zero baseline and long-label horizontal pivot keep readability solid.',
+    usageExample: ex(
+      'Quarterly regional sales bar comparison',
+      'Compare Q4 sales across 5 regions starting strictly at zero.',
+      '5 region values, orientation="horizontal" on mobile, summaryText.',
+      { orientation: 'horizontal' },
+      'Bar lengths match exact ratios with direct value labels.',
+      {
+        antiUse:
+          'Do not use a bar chart for continuous dense temporal trends where a line fits better.',
+      },
+    ),
+  },
+  'CMP-CHRT-AREA-VOLUME': {
+    functionalSynonyms: ['area chart', 'stacked area', 'cumulative volume graph'],
+    visualCharacteristics: ['layered', 'geometric', 'restrained'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p(
+        'series',
+        'ReadonlyArray<SeriesPoints>',
+        true,
+        'Ordered volume series (recommended <= 4 stacked layers).',
+      ),
+      p('stacked', 'boolean', false, 'Sums layers cumulatively when true.', {
+        defaultValue: 'false',
+        allowedValues: ['true', 'false'],
+      }),
+      p('summaryText', 'string', true, 'Accessible description of total and leading contributors.'),
+    ],
+    variantDimensions: {
+      visual: ['translucent-fill', 'patterned-stacked'],
+      interaction: ['static', 'crosshair-inspect'],
+      state: ['populated', 'empty', 'loading'],
+      incompatibleCombinations: [
+        'Stacking >5 categories makes inner band heights hard to read accurately.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation:
+        'Simplifies legend above chart and maintains readable stroke contrast.',
+      overflowStrategy: 'Wraps legend items without truncating labels.',
+    },
+    a11yCapabilities: [
+      'non-color-status',
+      'screen-reader-chart-summary',
+      'text-alternative',
+      'reduced-motion-safe',
+    ],
+    complexityDims: cx('MEDIUM', 'MEDIUM', 'HIGH', 'MEDIUM', 'MEDIUM', 'HIGH', 'MEDIUM'),
+    complexityRationale:
+      'Layer contrast management, pattern/stroke fallback, and stacked total explanation.',
+    usageExample: ex(
+      'Monthly bandwidth volume over time',
+      'Visualize total ingress vs egress GB volume over 30 days.',
+      '2 time-series layers with distinct fill opacity and stroke patterns.',
+      { stacked: true },
+      'Communicates aggregate volume honestly alongside companion table.',
+      { antiUse: 'Avoid overlapping unstacked opaque areas that hide lower series.' },
+    ),
+  },
+  'CMP-CHRT-PART-TO-WHOLE': {
+    functionalSynonyms: ['pie chart', 'donut chart', 'proportion chart', 'composition share'],
+    visualCharacteristics: ['geometric', 'minimal', 'restrained'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p(
+        'slices',
+        'ReadonlyArray<{ label: string; value: number }>',
+        true,
+        'Mutually exclusive parts summing to 100% (recommended <= 5 slices).',
+      ),
+      p('variant', "'donut' | 'pie'", false, 'Ring or filled circle encoding.', {
+        defaultValue: 'donut',
+        allowedValues: ['donut', 'pie'],
+      }),
+      p('summaryText', 'string', true, 'Accessible summary listing slice shares.'),
+    ],
+    variantDimensions: {
+      visual: ['donut', 'pie'],
+      state: ['populated', 'empty'],
+      incompatibleCombinations: [
+        'Comparing >5 slices via angle alone degrades perceptual accuracy vs bar chart.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation: 'Places percentage legend list below chart on narrow viewports.',
+      overflowStrategy: 'Explicit numeric labels prevent cramped callouts.',
+    },
+    a11yCapabilities: [
+      'non-color-status',
+      'screen-reader-chart-summary',
+      'text-alternative',
+      'reduced-motion-safe',
+    ],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'MEDIUM', 'LOW', 'MEDIUM', 'LOW'),
+    complexityRationale:
+      'Simple proportion math; legend/pattern labelling and 5-slice limit keep it accurate.',
+    usageExample: ex(
+      'Budget share donut breakdown',
+      'Show allocation across 4 cost categories summing to 100%.',
+      '4 non-negative category slices with direct percent labels.',
+      { variant: 'donut' },
+      'Renders clear proportional arcs paired with exact numeric legend.',
+      {
+        antiUse:
+          'Never encode time series or overlapping non-exclusive shares in a pie/donut chart.',
+      },
+    ),
+  },
+  'CMP-CHRT-SCATTER-CORRELATION': {
+    functionalSynonyms: ['scatter plot', 'correlation chart', 'xy plot', 'bubble distribution'],
+    visualCharacteristics: ['high-density', 'geometric', 'structured'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p(
+        'points',
+        'ReadonlyArray<{ x: number; y: number; group?: string; label?: string }>',
+        true,
+        'Paired numerical observations.',
+      ),
+      p('xLabel', 'string', true, 'X-axis metric label and unit.'),
+      p('yLabel', 'string', true, 'Y-axis metric label and unit.'),
+      p(
+        'summaryText',
+        'string',
+        true,
+        'States correlation direction/outliers without claiming causation.',
+      ),
+    ],
+    variantDimensions: {
+      visual: ['hollow-markers', 'grouped-shapes'],
+      interaction: ['inspect-point', 'brush-filter'],
+      state: ['populated', 'sparse', 'overplotted'],
+      incompatibleCombinations: [
+        'Implying causation from correlation in chart titles misleads analytical readers.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation:
+        'Adapts marker radius and tick count while preserving numeric axis units.',
+      overflowStrategy: 'Bounds axis ticks cleanly inside SVG viewBox.',
+    },
+    a11yCapabilities: [
+      'non-color-status',
+      'screen-reader-chart-summary',
+      'text-alternative',
+      'reduced-motion-safe',
+    ],
+    complexityDims: cx('HIGH', 'MEDIUM', 'HIGH', 'MEDIUM', 'MEDIUM', 'HIGH', 'MEDIUM'),
+    complexityRationale:
+      'Two quantitative axes, overplotting opacity/shape handling, and outlier accessibility summaries.',
+    usageExample: ex(
+      'Latency vs payload size scatter plot',
+      'Examine correlation between API payload KB and p95 latency ms.',
+      'Paired points with shape-coded environment groups and outlier note.',
+      { xLabel: 'Payload (KB)', yLabel: 'Latency (ms)' },
+      'Plots observations transparently with non-color shape differentiation.',
+      {
+        antiUse:
+          'Do not plot discrete ordinal categories when a box/bar chart communicates better.',
+      },
+    ),
+  },
+  'CMP-CHRT-DISTRIBUTION': {
+    functionalSynonyms: ['histogram', 'box plot', 'frequency distribution', 'spread chart'],
+    visualCharacteristics: ['structured', 'geometric', 'high-density'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p(
+        'buckets',
+        'ReadonlyArray<{ range: string; count: number }>',
+        true,
+        'Contiguous equal-width distribution bins.',
+      ),
+      p(
+        'percentiles',
+        '{ p50: number; p95: number; p99?: number }',
+        false,
+        'Optional verified quantile callouts.',
+      ),
+      p('summaryText', 'string', true, 'Accessible description of median, spread, and skew.'),
+    ],
+    variantDimensions: {
+      visual: ['histogram', 'box-whisker'],
+      state: ['populated', 'empty'],
+      incompatibleCombinations: [
+        'Unequal bin widths without density normalization distort apparent skew.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation:
+        'Re-samples axis tick labels and places quantile summary beneath plot.',
+      overflowStrategy: 'Contiguous bars preserve exact width scaling.',
+    },
+    a11yCapabilities: [
+      'non-color-status',
+      'screen-reader-chart-summary',
+      'text-alternative',
+      'reduced-motion-safe',
+    ],
+    complexityDims: cx('MEDIUM', 'LOW', 'HIGH', 'MEDIUM', 'MEDIUM', 'HIGH', 'MEDIUM'),
+    complexityRationale:
+      'Statistical bin accuracy and clear summary of central tendency and tail outliers.',
+    usageExample: ex(
+      'API response-time distribution histogram',
+      'Inspect latency skew and p95 tail across 10ms bins.',
+      'Equal-width 10ms buckets and verified p50/p95 summary.',
+      { binWidthMs: 10 },
+      'Reveals tail distribution honestly without smoothing away real spikes.',
+      { antiUse: 'Do not rely on averages alone when bimodal or skewed distributions matter.' },
+    ),
+  },
+  'CMP-CHRT-KPI-TREND': {
+    functionalSynonyms: ['sparkline', 'inline trend chart', 'mini line chart', 'kpi trend'],
+    visualCharacteristics: ['minimal', 'restrained', 'geometric'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p('values', 'ReadonlyArray<number>', true, 'Compact ordered numeric trend values.'),
+      p(
+        'ariaLabel',
+        'string',
+        true,
+        'Concise trend summary including direction and start/end values.',
+      ),
+      p(
+        'colorIntent',
+        "'neutral' | 'positive' | 'negative'",
+        false,
+        'Semantic tone paired with directional text/icon.',
+        { defaultValue: 'neutral', allowedValues: ['neutral', 'positive', 'negative'] },
+      ),
+    ],
+    variantDimensions: {
+      visual: ['line-only', 'subtle-area'],
+      size: ['inline', 'card-footer'],
+      state: ['populated', 'flat', 'missing-data'],
+      incompatibleCombinations: [
+        'Sparklines alone without explicit numeric value and timeframe mislead readers.',
+      ],
+    },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation:
+        'Compresses gracefully inside metric cards without colliding with KPI value.',
+      overflowStrategy: 'Zero axes clutter; fixed aspect ratio.',
+    },
+    a11yCapabilities: [
+      'non-color-status',
+      'screen-reader-chart-summary',
+      'text-alternative',
+      'reduced-motion-safe',
+    ],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale:
+      'Lightweight inline SVG trend enhancer with zero required external charting library.',
+    usageExample: ex(
+      'Metric card 14-day sparkline',
+      'Augment an authoritative numeric KPI with a compact directional trend.',
+      '14 daily values and explicit ariaLabel with start, end, and timeframe.',
+      { colorIntent: 'neutral' },
+      'Enhances scannability inside KPI card without requiring interactive axes.',
+      {
+        antiUse: 'Never replace a full analytical line chart when users must inspect exact dates.',
+      },
+    ),
+  },
+
 };
