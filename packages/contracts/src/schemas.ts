@@ -6322,6 +6322,123 @@ export const ComponentStylingMetadataSchema = z
   .strict();
 export type ComponentStylingMetadata = z.infer<typeof ComponentStylingMetadataSchema>;
 
+export const ComponentPropSpecSchema = z
+  .object({
+    name: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/),
+    type: z.string().min(1).max(160),
+    required: z.boolean(),
+    description: z.string().min(5).max(300),
+    allowedValues: z.array(z.string().min(1).max(80)).optional(),
+    defaultValue: z.string().min(1).max(120).optional(),
+    eventSemantics: z.string().min(1).max(200).optional(),
+    controlMode: z.enum(['CONTROLLED', 'UNCONTROLLED', 'DUAL', 'STATIC', 'NOT_APPLICABLE']),
+    validationConstraints: z.array(z.string().min(1).max(160)),
+    a11yImplications: z.string().min(1).max(220).optional(),
+    verificationStatus: z.enum([
+      'PROPOSED_FRAMEWORK_NEUTRAL',
+      'VERIFIED_IMPLEMENTATION',
+      'UNVERIFIED',
+    ]),
+  })
+  .strict();
+export type ComponentPropSpec = z.infer<typeof ComponentPropSpecSchema>;
+
+export const ComponentVariantDimensionsSchema = z
+  .object({
+    visual: z.array(z.string().min(1).max(60)),
+    size: z.array(z.string().min(1).max(60)),
+    density: z.array(z.string().min(1).max(60)),
+    layout: z.array(z.string().min(1).max(60)),
+    interaction: z.array(z.string().min(1).max(60)),
+    state: z.array(z.string().min(1).max(60)),
+    theme: z.array(z.string().min(1).max(60)),
+    incompatibleCombinations: z.array(z.string().min(5).max(220)),
+  })
+  .strict();
+export type ComponentVariantDimensions = z.infer<typeof ComponentVariantDimensionsSchema>;
+
+export const ComponentResponsiveReflowSchema = z.enum([
+  'STACK',
+  'WRAP',
+  'COLLAPSE_TO_DRAWER',
+  'LOCALIZED_SCROLL_2D',
+  'FLUID_SCALE',
+  'CAROUSEL_OR_STACK',
+  'STATIC_FLOW',
+]);
+export type ComponentResponsiveReflow = z.infer<typeof ComponentResponsiveReflowSchema>;
+
+export const ComponentResponsiveSpecSchema = z
+  .object({
+    verificationStatus: z.enum([
+      'DESIGNED_BEHAVIOR',
+      'VERIFIED_IMPLEMENTATION',
+      'RUNTIME_TESTED',
+      'UNVERIFIED',
+    ]),
+    narrowContainerAdaptation: z.string().min(5).max(260),
+    mobileBehavior: z.string().min(5).max(260),
+    reflowStrategy: ComponentResponsiveReflowSchema,
+    overflowStrategy: z.string().min(5).max(220),
+    touchFriendly: z.boolean(),
+    pointerAssumptions: z.enum([
+      'ANY',
+      'FINE_OPTIONAL',
+      'TOUCH_FIRST',
+      'POINTER_WITH_KEYBOARD_ALT',
+    ]),
+    containerQuerySuitable: z.boolean(),
+    longContentHandling: z.string().min(5).max(240),
+    rtlSupport: z.enum(['DESIGNED_LOGICAL_PROPERTIES', 'REQUIRES_ADAPTER', 'NOT_APPLICABLE']),
+    textScalingNotes: z.string().min(5).max(220),
+    orientationNotes: z.string().min(5).max(200),
+    largeScreenSuitable: z.boolean(),
+  })
+  .strict();
+export type ComponentResponsiveSpec = z.infer<typeof ComponentResponsiveSpecSchema>;
+
+export const ComponentA11yCapabilityTagSchema = z.enum([
+  'keyboard-operable',
+  'focus-restoration',
+  'modal-focus-trap',
+  'non-color-status',
+  'reduced-motion-safe',
+  'drag-drop-alternative',
+  'screen-reader-table',
+  'screen-reader-chart-summary',
+  'form-error-identification',
+  'touch-friendly-target',
+  'live-region',
+  'skip-link-pairing',
+  'text-alternative',
+  'accessible-naming',
+  'landmark-navigation',
+]);
+export type ComponentA11yCapabilityTag = z.infer<typeof ComponentA11yCapabilityTagSchema>;
+
+export const ComponentAccessibilityStatusSchema = z
+  .object({
+    status: z.enum([
+      'STATIC_REQUIREMENTS_DOCUMENTED',
+      'RUNTIME_VERIFICATION_REQUIRED',
+      'VERIFIED_WITHIN_SCOPE',
+      'KNOWN_ISSUE',
+      'UNVERIFIED',
+      'NOT_APPLICABLE',
+    ]),
+    capabilities: z.array(ComponentA11yCapabilityTagSchema),
+    wcagNormativeCriteria: z.array(z.string().min(1).max(160)),
+    apgPatterns: z.array(z.string().min(1).max(160)),
+    uiForgePolicies: z.array(z.string().min(1).max(160)),
+    aaaEnhancements: z.array(z.string().min(1).max(160)),
+    contextualHeuristics: z.array(z.string().min(1).max(160)),
+    runtimeVerified: z.boolean(),
+    knownIssues: z.array(z.string().min(1).max(240)),
+    justification: z.string().min(1).max(240).optional(),
+  })
+  .strict();
+export type ComponentAccessibilityStatus = z.infer<typeof ComponentAccessibilityStatusSchema>;
+
 export const ComponentDescriptorSchema = z
   .object({
     $schema: z
