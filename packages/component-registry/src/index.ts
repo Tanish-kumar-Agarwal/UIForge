@@ -40,9 +40,33 @@ export {
   sha256,
 } from './shared/security.js';
 export {
+  C38_SEED_TOKEN_PATHS,
   throwIfInvalidDescriptor,
   validateComponentDescriptor,
   validateRegistryIntegrity,
   type RegistryValidationIssue,
   type RegistryValidationReport,
 } from './shared/validation.js';
+export {
+  ALL_METADATA_OVERRIDES,
+  attachCanonicalMetadata,
+  buildDiscoveredComponentMetadata,
+  buildMetadataProfile,
+} from './metadata/builder.js';
+export { CATEGORY_METADATA_PROFILES } from './metadata/category-profiles.js';
+export {
+  FUNCTIONAL_SYNONYMS,
+  expandFunctionalSynonyms,
+  matchesDiscoveryPhrase,
+  matchesDiscoveryToken,
+  normalizeDiscoveryText,
+  parseNaturalLanguageQuery,
+  tokenizeNormalized,
+} from './discovery/normalize.js';
+export {
+  checkResponsiveCapability,
+  evaluateDependencyStatus,
+  evaluateFrameworkCompatibility,
+  evaluateHardConstraints,
+} from './discovery/constraints.js';
+export { computeMetadataCoverageReport, runDiscoveryPipeline } from './discovery/engine.js';
