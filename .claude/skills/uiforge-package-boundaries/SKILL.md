@@ -17,7 +17,7 @@ A package imports only from levels below its own. Same level counts as a violati
 | 1 Infrastructure | `storage`, `security` |
 | 0 Ground | `contracts` |
 
-`contracts` imports `zod` and nothing else. `config` is tooling and sits outside the levels. Currently implemented packages registered in `scripts/check-boundaries.mjs`: `config`, `contracts`, `project-analyzer`, `tokens`, `design-engine`, `core`, `mcp-server`.
+`contracts` imports `zod` and nothing else. `config` is tooling and sits outside the levels. Currently implemented packages registered in `scripts/check-boundaries.mjs`: `config`, `contracts`, `project-analyzer`, `tokens`, `component-registry`, `design-engine`, `core`, `mcp-server`.
 
 ## Place the code
 
