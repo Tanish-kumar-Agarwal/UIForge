@@ -1298,4 +1298,190 @@ export const OVERRIDES_TABLES_CHARTS_CARDS_PRICING_TEST: Readonly<
     ),
   },
 
+  // ---- TESTIMONIALS (5) ----
+  'CMP-TEST-INDIVIDUAL-QUOTE': {
+    functionalSynonyms: ['customer quote', 'blockquote testimonial', 'attributed endorsement'],
+    visualCharacteristics: ['editorial', 'spacious', 'restrained'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('quote', 'string', true, 'Verbatim authorized customer quote.'),
+      p('attributionName', 'string', true, 'Authorized customer name.'),
+      p(
+        'attributionRole',
+        'string',
+        false,
+        'Verified role/organization if approved for publication.',
+      ),
+    ],
+    variantDimensions: {
+      visual: ['editorial-pull-quote', 'bordered-quote'],
+      layout: ['centered', 'start-aligned'],
+    },
+    responsive: {
+      reflowStrategy: 'FLUID_SCALE',
+      narrowContainerAdaptation: 'Caps quote width to comfortable reading measure.',
+      overflowStrategy: 'Natural height growth.',
+    },
+    a11yCapabilities: ['text-alternative', 'reduced-motion-safe'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Semantic <blockquote> with <figure>/<figcaption> citation.',
+    usageExample: ex(
+      'Verified customer pull quote',
+      'Highlight a real signed customer quote on a case study page.',
+      'Verbatim quote, authorized name, and verified role.',
+      { visual: 'editorial-pull-quote' },
+      'Renders clear typographic citation without fabricated portraits.',
+      {
+        antiUse:
+          'Never generate fictional quotes, company names, or AI stock avatars presented as real customers.',
+      },
+    ),
+  },
+  'CMP-TEST-LIST': {
+    functionalSynonyms: ['testimonial grid', 'static quotes list', 'customer quotes'],
+    visualCharacteristics: ['structured', 'editorial', 'spacious'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p(
+        'quotes',
+        'ReadonlyArray<QuoteEntry>',
+        true,
+        'Authorized customer quotes displayed simultaneously.',
+      ),
+      p('columns', '1 | 2 | 3', false, 'Desktop column count.', {
+        defaultValue: '2',
+        allowedValues: ['1', '2', '3'],
+      }),
+    ],
+    variantDimensions: {
+      layout: ['single-column', 'balanced-grid'],
+      visual: ['subtle-rules', 'card-list'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Stacks quotes sequentially in reading order without auto-rotation.',
+      overflowStrategy: 'Supports varied quote lengths gracefully.',
+    },
+    a11yCapabilities: ['text-alternative', 'reduced-motion-safe'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Accessible static alternative to auto-advancing testimonial carousels.',
+    usageExample: ex(
+      'Static 3-quote proof section',
+      'Display real customer feedback without motion barriers or carousel controls.',
+      '3 authorized quotes in responsive grid.',
+      { columns: 3 },
+      'Every quote remains immediately readable and searchable on page load.',
+      {
+        antiUse:
+          'Avoid rotating quotes in an auto-advancing carousel when static reading works better.',
+      },
+    ),
+  },
+  'CMP-TEST-CASE-STUDY-SUMMARY': {
+    functionalSynonyms: ['customer story card', 'case study highlight', 'outcome summary'],
+    visualCharacteristics: ['editorial', 'structured', 'spacious'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('organization', 'string', true, 'Authorized customer name.'),
+      p('outcomeSummary', 'string', true, 'Verified factual outcome.'),
+      p('href', 'string', true, 'Link to full documented case study.'),
+    ],
+    variantDimensions: {
+      layout: ['split-story', 'card-summary'],
+      visual: ['editorial', 'bordered'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation: 'Stacks media/logo above summary cleanly.',
+      overflowStrategy: 'Unclipped body text.',
+    },
+    a11yCapabilities: ['accessible-naming', 'text-alternative', 'keyboard-operable'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Static link-backed case study preview requiring verified evidence.',
+    usageExample: ex(
+      'Enterprise case study preview',
+      'Summarize a documented deployment outcome with link to methodology.',
+      'organization, factual outcomeSummary, and case-study href.',
+      { layout: 'split-story' },
+      'Provides transparent link to full context behind headline metric.',
+      { antiUse: 'Never claim unverified percentage ROI improvements.' },
+    ),
+  },
+  'CMP-TEST-REVIEW-DISPLAY': {
+    functionalSynonyms: ['product reviews', 'customer rating display', 'verified review'],
+    visualCharacteristics: ['structured', 'restrained', 'high-contrast'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('rating', 'number', true, 'Verified numeric rating (e.g., 4.5 out of 5).', {
+        constraints: ['0 <= rating <= 5'],
+      }),
+      p('reviewBody', 'string', true, 'Authentic user-submitted review text.'),
+      p('verifiedPurchase', 'boolean', true, 'Explicit flag controlling "Verified Buyer" badge.', {
+        allowedValues: ['true', 'false'],
+      }),
+    ],
+    variantDimensions: {
+      layout: ['review-row', 'summary-plus-list'],
+      state: ['verified', 'unverified'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Wraps rating, date, and reviewer metadata cleanly above review body.',
+      overflowStrategy: 'Safe wrapping for long user-generated strings.',
+    },
+    a11yCapabilities: ['non-color-status', 'text-alternative'],
+    complexityDims: cx('LOW', 'LOW', 'MEDIUM', 'LOW', 'LOW', 'MEDIUM', 'LOW'),
+    complexityRationale:
+      'Numeric/text rating companion ensures stars never rely solely on color/shape.',
+    usageExample: ex(
+      'Ecommerce product review row',
+      'Display a submitted review with explicit numeric rating text.',
+      'rating=4.0, text "4.0 out of 5 stars", verifiedPurchase=true.',
+      { rating: 4, verifiedPurchase: true },
+      'Shows "Verified Buyer" badge strictly when verifiedPurchase is true.',
+      {
+        antiUse:
+          'Never fabricate star ratings or display "Verified Buyer" on unverified submissions.',
+      },
+    ),
+  },
+  'CMP-TEST-CUSTOMER-PROOF': {
+    functionalSynonyms: ['logo bar', 'trusted by band', 'customer logo strip'],
+    visualCharacteristics: ['minimal', 'restrained', 'flat'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('heading', 'string', true, 'Measured heading (e.g., "Organizations using X").'),
+      p(
+        'logos',
+        'ReadonlyArray<{ name: string; assetRef: string }>',
+        true,
+        'Authorized monochrome/accessible customer marks.',
+      ),
+    ],
+    variantDimensions: {
+      layout: ['single-row-wrap', 'balanced-grid'],
+      visual: ['monochrome-muted', 'high-contrast'],
+    },
+    responsive: {
+      reflowStrategy: 'WRAP',
+      narrowContainerAdaptation: 'Wraps marks cleanly into centered 2–3 column rows.',
+      overflowStrategy: 'Prevents uneven orphan distortion or horizontal scrolling.',
+    },
+    a11yCapabilities: ['text-alternative', 'reduced-motion-safe'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Static wrapped logo list with authorized alt names.',
+    usageExample: ex(
+      'Authorized customer logo strip',
+      'Display 5 authorized partner logos in muted balanced rhythm.',
+      'heading and 5 SVG marks with exact org names as alt text.',
+      { logoCount: 5 },
+      'Static balanced grid with zero infinite marquee scrolling.',
+      {
+        antiUse:
+          'Never include trademarked logos without authorization or run unstoppable marquees.',
+      },
+    ),
+  },
 };
