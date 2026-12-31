@@ -20,25 +20,27 @@ UIForge tells coding agents the truth about a frontend codebase. It reads, measu
 
 Open the skill at `../<name>/SKILL.md` before you write the code it covers. Open every row that matches.
 
-| You are about to | Skill |
-| --- | --- |
-| Add an import between packages, move code, or create a package | **uiforge-package-boundaries** |
-| Add or change a Zod schema, a contract, or a shared type | **uiforge-contracts** |
-| Read, extend, compare, or assess visual directions (Phase 08.1+) | **uiforge-visual-directions** |
-| Analyze product context, constraints, or brownfield identity before selection (Phase 08.2+) | **uiforge-design-context** |
-| Generate, differentiate, or audit visual direction candidates (Phase 08.3+) | **uiforge-direction-generation** |
-| Analyze references, score/select directions, or verify decision records (Phase 08.4–08.6) | **uiforge-design-decisions** |
-| Build, validate, or export design token architectures (Phase 09.1+) | **uiforge-design-tokens** |
-| Select fonts, weights, scales, measures, heading hierarchies, or composite typography tokens (Phase 09.2+) | **uiforge-typography** |
-| Select brand/neutral/semantic palettes, OKLCH ramps, contrast matrices, themes, or DTCG 2025.10 colors (Phase 09.3+) | **uiforge-color** |
-| Throw, catch, or return an error | **uiforge-errors** |
-| Add or change an MCP tool, or its transport | **uiforge-mcp-tools** |
-| Read, scan, or write files in a user's project | **uiforge-project-safety** |
-| Build storage, tokens, the component registry, or browser evaluation | **uiforge-planned-packages** |
-| Add or upgrade a dependency, including an LLM SDK | **uiforge-dependencies** |
-| Review a diff or a PR, or audit the code | **uiforge-review** |
-| Call the work done | **uiforge-verify** |
-| Commit, push, open a PR, or cut a release | **uiforge-ship** |
+| You are about to                                                                                                                      | Skill                            |
+| ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Add an import between packages, move code, or create a package                                                                        | **uiforge-package-boundaries**   |
+| Add or change a Zod schema, a contract, or a shared type                                                                              | **uiforge-contracts**            |
+| Read, extend, compare, or assess visual directions (Phase 08.1+)                                                                      | **uiforge-visual-directions**    |
+| Analyze product context, constraints, or brownfield identity before selection (Phase 08.2+)                                           | **uiforge-design-context**       |
+| Generate, differentiate, or audit visual direction candidates (Phase 08.3+)                                                           | **uiforge-direction-generation** |
+| Analyze references, score/select directions, or verify decision records (Phase 08.4–08.6)                                             | **uiforge-design-decisions**     |
+| Build, validate, or export design token architectures (Phase 09.1+)                                                                   | **uiforge-design-tokens**        |
+| Select fonts, weights, scales, measures, heading hierarchies, or composite typography tokens (Phase 09.2+)                            | **uiforge-typography**           |
+| Select brand/neutral/semantic palettes, OKLCH ramps, contrast matrices, themes, or DTCG 2025.10 colors (Phase 09.3+)                  | **uiforge-color**                |
+| Design or validate content widths, grids, spacing scales, breakpoints, containers, RTL alignment, or DTCG layout tokens (Phase 09.4+) | **uiforge-layout**               |
+| Design or validate motion durations, easings, transitions, reduced-motion policies, or DTCG motion tokens (Phase 09.5+)               | **uiforge-motion**               |
+| Throw, catch, or return an error                                                                                                      | **uiforge-errors**               |
+| Add or change an MCP tool, or its transport                                                                                           | **uiforge-mcp-tools**            |
+| Read, scan, or write files in a user's project                                                                                        | **uiforge-project-safety**       |
+| Build storage, tokens, the component registry, or browser evaluation                                                                  | **uiforge-planned-packages**     |
+| Add or upgrade a dependency, including an LLM SDK                                                                                     | **uiforge-dependencies**         |
+| Review a diff or a PR, or audit the code                                                                                              | **uiforge-review**               |
+| Call the work done                                                                                                                    | **uiforge-verify**               |
+| Commit, push, open a PR, or cut a release                                                                                             | **uiforge-ship**                 |
 
 ## When sources disagree
 
