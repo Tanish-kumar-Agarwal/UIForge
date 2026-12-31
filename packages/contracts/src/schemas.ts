@@ -6739,3 +6739,119 @@ export const ComponentRegistrySnapshotSchema = z
   .strict();
 export type ComponentRegistrySnapshot = z.infer<typeof ComponentRegistrySnapshotSchema>;
 
+// ============================================================================
+// 46. INTELLIGENT COMPONENT METADATA & DISCOVERY SCHEMAS (Part B — Discovery)
+//     (uiforge.contract.component-intelligence.v1)
+// ============================================================================
+
+export const DiscoveryStatusSchema = z.enum([
+  'RESULTS_FOUND',
+  'LIMITED_MATCHES',
+  'NO_COMPATIBLE_COMPONENTS',
+  'INSUFFICIENT_QUERY_CONTEXT',
+  'CONFLICTING_CONSTRAINTS',
+  'APPROVAL_REQUIRED',
+]);
+export type DiscoveryStatus = z.infer<typeof DiscoveryStatusSchema>;
+
+export const DiscoveryProjectContextSchema = z
+  .object({
+    framework: z.string().min(1).max(60).optional(),
+    frameworkVersion: z.string().min(1).max(40).optional(),
+    stylingSystem: z.string().min(1).max(60).optional(),
+    installedDependencies: z.array(z.string().min(1).max(120)).optional(),
+    isBrownfield: z.boolean().optional(),
+    preserveExistingIdentity: z.boolean().optional(),
+    existingComponentNames: z.array(z.string().min(1).max(100)).optional(),
+    designDirectionIds: z.array(VisualDirectionIdSchema).optional(),
+    themeMode: z.enum(['LIGHT', 'DARK', 'DUAL']).optional(),
+    motionProhibited: z.boolean().optional(),
+  })
+  .strict();
+export type DiscoveryProjectContext = z.infer<typeof DiscoveryProjectContextSchema>;
+
+export const DiscoveryResponsiveRequirementSchema = z.enum([
+  'mobile',
+  'desktop',
+  'narrow-container',
+  'touch-friendly',
+  'reflow',
+  'adaptive-navigation',
+  'rtl',
+  'localized-scroll-2d',
+  'data-heavy',
+  'large-screen',
+]);
+export type DiscoveryResponsiveRequirement = z.infer<typeof DiscoveryResponsiveRequirementSchema>;
+
+export const DiscoveryQuerySchema = z
+  .object({
+    naturalLanguageQuery: z.string().min(1).max(400).optional(),
+    ids: z.array(ComponentIdSchema).max(50).optional(),
+    categories: z.array(ComponentCategoryIdSchema).max(16).optional(),
+    categoryMatchMode: z.enum(['OR', 'AND']).default('OR'),
+    includeSecondaryCategories: z.boolean().default(true),
+    includeCompositionNeighbors: z.boolean().default(false),
+    text: z.string().min(1).max(200).optional(),
+    aliases: z.array(z.string().min(1).max(80)).max(20).optional(),
+    tags: z.array(z.string().min(1).max(80)).max(20).optional(),
+    requiredCapabilities: z.array(z.string().min(1).max(80)).max(20).optional(),
+    preferredCapabilities: z.array(z.string().min(1).max(80)).max(20).optional(),
+    visualDirectionIds: z.array(VisualDirectionIdSchema).max(4).optional(),
+    visualStyles: z.array(ComponentVisualStyleTagSchema).max(10).optional(),
+    requiredFramework: z.string().min(1).max(60).optional(),
+    preferredFramework: z.string().min(1).max(60).optional(),
+    excludeFrameworks: z.array(z.string().min(1).max(60)).max(10).optional(),
+    serverClientRequirement: z.enum(['SERVER_SAFE', 'CLIENT_INTERACTIVE', 'ANY']).optional(),
+    stylingSystem: z.string().min(1).max(60).optional(),
+    requiredAccessibilityCapabilities: z.array(ComponentA11yCapabilityTagSchema).max(15).optional(),
+    preferredAccessibilityCapabilities: z
+      .array(ComponentA11yCapabilityTagSchema)
+      .max(15)
+      .optional(),
+    strictAccessibilityVerification: z.boolean().default(false),
+    zeroDependenciesOnly: z.boolean().default(false),
+    preferMinimalDependencies: z.boolean().default(false),
+    allowedDependencies: z.array(z.string().min(1).max(120)).max(40).optional(),
+    prohibitedDependencies: z.array(z.string().min(1).max(120)).max(40).optional(),
+    excludeApprovalRequired: z.boolean().default(false),
+    requiredResponsive: z.array(DiscoveryResponsiveRequirementSchema).max(10).optional(),
+    preferredResponsive: z.array(DiscoveryResponsiveRequirementSchema).max(10).optional(),
+    noCarousels: z.boolean().default(false),
+    noAnimationRequired: z.boolean().default(false),
+    noDarkOnly: z.boolean().default(false),
+    noUnverifiedSources: z.boolean().default(false),
+    noExternalAssets: z.boolean().default(false),
+    allowedLicenseStatuses: z.array(ComponentLicenseStatusSchema).max(5).optional(),
+    availabilityStatus: z.array(ComponentAvailabilityStatusSchema).max(6).optional(),
+    excludeIds: z.array(ComponentIdSchema).max(50).optional(),
+    excludeCategories: z.array(ComponentCategoryIdSchema).max(16).optional(),
+    excludeTags: z.array(z.string().min(1).max(80)).max(30).optional(),
+    projectContext: DiscoveryProjectContextSchema.optional(),
+    maxResults: z.number().int().min(1).max(120).default(25),
+    includeExplanations: z.boolean().default(true),
+  })
+  .strict();
+export type DiscoveryQuery = z.infer<typeof DiscoveryQuerySchema>;
+
+export const ParsedNaturalLanguageQuerySchema = z
+  .object({
+    rawQuery: z.string(),
+    normalizedQuery: z.string(),
+    detectedCategories: z.array(ComponentCategoryIdSchema),
+    detectedFunctionalTerms: z.array(z.string().min(1)),
+    detectedVisualDirections: z.array(VisualDirectionIdSchema),
+    detectedVisualStyles: z.array(ComponentVisualStyleTagSchema),
+    detectedFrameworks: z.array(z.string().min(1)),
+    detectedStylingSystems: z.array(z.string().min(1)),
+    detectedA11yCapabilities: z.array(ComponentA11yCapabilityTagSchema),
+    detectedResponsive: z.array(DiscoveryResponsiveRequirementSchema),
+    detectedExclusions: z.array(z.string().min(1)),
+    negatedProhibitions: z.array(z.string().min(1)),
+    ambiguities: z.array(z.string().min(1)),
+    unparsedTerms: z.array(z.string().min(1)),
+    limitations: z.string().min(1),
+  })
+  .strict();
+export type ParsedNaturalLanguageQuery = z.infer<typeof ParsedNaturalLanguageQuerySchema>;
+
