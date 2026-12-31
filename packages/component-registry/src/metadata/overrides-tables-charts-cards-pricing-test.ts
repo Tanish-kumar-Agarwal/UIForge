@@ -1069,4 +1069,233 @@ export const OVERRIDES_TABLES_CHARTS_CARDS_PRICING_TEST: Readonly<
     ),
   },
 
+  // ---- PRICING (6) ----
+  'CMP-PRIC-SINGLE-PLAN': {
+    functionalSynonyms: ['flat pricing', 'one plan pricing', 'simple pricing card'],
+    visualCharacteristics: ['minimal', 'spacious', 'high-contrast'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('planName', 'string', true, 'Verified plan title.'),
+      p('price', 'string', true, 'Verified real price string and billing period.'),
+      p('includedFeatures', 'ReadonlyArray<string>', true, 'Factual list of included features.'),
+      p('ctaLabel', 'string', true, 'Transparent action text.'),
+    ],
+    variantDimensions: { visual: ['centered', 'split-feature-list'], state: ['default'] },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation: 'Stacks price and feature list cleanly on mobile.',
+      overflowStrategy: 'Zero fixed height clipping.',
+    },
+    a11yCapabilities: ['accessible-naming', 'non-color-status'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Simple truthful single-offer pricing structure.',
+    usageExample: ex(
+      'Open-core single flat license',
+      'Present one transparent flat-rate plan without artificial tiers.',
+      'planName, verified price, 5 factual bullets, and CTA.',
+      { planName: 'Pro', ctaLabel: 'Continue' },
+      'Shows complete terms upfront with zero hidden-fee fine print.',
+      { antiUse: 'Never invent placeholder pricing or fake strikethrough discounts.' },
+    ),
+  },
+  'CMP-PRIC-MULTI-TIER': {
+    functionalSynonyms: ['pricing plans', 'subscription plans', 'pricing tiers', 'plan cards'],
+    visualCharacteristics: ['structured', 'high-contrast', 'restrained'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p(
+        'tiers',
+        'ReadonlyArray<{ name: string; price: string; features: string[]; highlighted?: boolean }>',
+        true,
+        '2–4 verified subscription plans.',
+      ),
+      p('billingNote', 'string', true, 'Explicit currency, billing cadence, and tax caveat.'),
+    ],
+    variantDimensions: {
+      layout: ['2-column', '3-column', '4-column'],
+      visual: ['neutral', 'highlighted-recommended'],
+      state: ['default'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation: 'Stacks tiers vertically with equal button alignment.',
+      overflowStrategy: 'Prevents narrow unreadable squeezed columns on tablets.',
+    },
+    a11yCapabilities: ['accessible-naming', 'non-color-status', 'keyboard-operable'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'MEDIUM'),
+    complexityRationale:
+      'Multi-column equal-height card alignment and honest highlight labeling (text badge, not color alone).',
+    usageExample: ex(
+      'Compare SaaS subscription plans',
+      'Compare Starter, Team, and Enterprise tiers transparently.',
+      '3 verified tiers plus explicit billingNote.',
+      { tierCount: 3 },
+      'Distinguishes highlighted plan with text label and maintains accessible contrast across all tiers.',
+      { antiUse: 'Never fabricate prices, seat quotas, or fake "Most Popular" claims.' },
+    ),
+  },
+  'CMP-PRIC-FEATURE-COMPARISON': {
+    functionalSynonyms: ['pricing matrix', 'plan comparison table', 'tier feature matrix'],
+    visualCharacteristics: ['structured', 'high-density', 'restrained'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('tiers', 'ReadonlyArray<string>', true, 'Ordered tier names as column headers.'),
+      p(
+        'featureGroups',
+        'ReadonlyArray<{ category: string; rows: Array<{ name: string; values: string[] }> }>',
+        true,
+        'Grouped factual capabilities.',
+      ),
+    ],
+    variantDimensions: { density: ['compact', 'comfortable'], layout: ['grouped-sticky-head'] },
+    responsive: {
+      reflowStrategy: 'LOCALIZED_SCROLL_2D',
+      narrowContainerAdaptation:
+        'Keeps feature label pinned inside localized horizontal scroll wrapper.',
+      overflowStrategy: 'Never drops tier labels while scrolling horizontally.',
+    },
+    a11yCapabilities: ['screen-reader-table', 'accessible-naming', 'non-color-status'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'MEDIUM', 'MEDIUM'),
+    complexityRationale:
+      'Semantic grouped table with accessible text labels for included/excluded indicators.',
+    usageExample: ex(
+      'Detailed subscription capability matrix',
+      'Audit exact SSO, retention, and SLA availability across 3 plans.',
+      '3 column tiers and 2 feature groups with explicit text values.',
+      { groupCount: 2, tierCount: 3 },
+      'Announces both feature name and plan name for every matrix cell.',
+      { antiUse: 'Never use bare green/gray dots with no text alternative.' },
+    ),
+  },
+  'CMP-PRIC-USAGE-BASED': {
+    functionalSynonyms: [
+      'metered pricing',
+      'pay as you go',
+      'pricing estimator',
+      'cost calculator',
+    ],
+    visualCharacteristics: ['structured', 'restrained', 'geometric'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p('metricLabel', 'string', true, 'Unit being estimated (e.g., API requests / month).'),
+      p(
+        'rateTiers',
+        'ReadonlyArray<{ upTo: number; unitPrice: number }>',
+        true,
+        'Verified tiered rates.',
+      ),
+      p('volume', 'number', true, 'User-selected estimate input.', { controlMode: 'CONTROLLED' }),
+    ],
+    variantDimensions: {
+      interaction: ['slider-plus-input', 'table-rates-only'],
+      state: ['calculating', 'estimate-shown'],
+    },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation:
+        'Pairs touch-friendly range slider with explicit numeric input fallback.',
+      overflowStrategy: 'Clean vertical stack of estimate summary and rate caveat.',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'accessible-naming',
+      'live-region',
+      'non-color-status',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('MEDIUM', 'MEDIUM', 'MEDIUM', 'LOW', 'LOW', 'MEDIUM', 'MEDIUM'),
+    complexityRationale:
+      'Range input + numeric input sync, live estimate caveats, and transparent rate table.',
+    usageExample: ex(
+      'Metered compute estimate calculator',
+      'Estimate monthly spend from verified rate tiers before signup.',
+      'metricLabel="Events", numeric input + range slider, and disclaimer.',
+      { metricLabel: 'Events' },
+      'Announces updated estimate politely with explicit "Estimate only" label.',
+      { antiUse: 'Never omit rounding/overage rules or guarantee final invoice values.' },
+    ),
+  },
+  'CMP-PRIC-ENTERPRISE-INQUIRY': {
+    functionalSynonyms: ['contact sales pricing', 'custom quote band', 'enterprise plan'],
+    visualCharacteristics: ['restrained', 'spacious', 'high-contrast'],
+    serverClientSuitability: 'SERVER_SAFE',
+    props: [
+      p('heading', 'string', true, 'Clear enterprise offering title.'),
+      p(
+        'capabilities',
+        'ReadonlyArray<string>',
+        true,
+        'Factual governance/support options available.',
+      ),
+      p('contactHref', 'string', true, 'Direct inquiry link or form trigger.'),
+    ],
+    variantDimensions: { visual: ['horizontal-band', 'side-card'], density: ['focused'] },
+    responsive: {
+      reflowStrategy: 'STACK',
+      narrowContainerAdaptation: 'Stacks inquiry button below factual summary.',
+      overflowStrategy: 'Standard flow.',
+    },
+    a11yCapabilities: ['accessible-naming', 'keyboard-operable', 'touch-friendly-target'],
+    complexityDims: cx('LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW', 'LOW'),
+    complexityRationale: 'Simple factual offer callout without fabricated SLA guarantees.',
+    usageExample: ex(
+      'Custom enterprise deployment section',
+      'Invite organizations needing SSO or bespoke volume terms to contact sales.',
+      'heading, 4 factual capability bullets, and Contact link.',
+      { visual: 'horizontal-band' },
+      'Communicates process clearly without unverified compliance badges.',
+      { antiUse: 'Never display fake SOC 2 or HIPAA logos unless verified.' },
+    ),
+  },
+  'CMP-PRIC-BILLING-INTERVAL': {
+    functionalSynonyms: [
+      'monthly annual toggle',
+      'billing cycle switch',
+      'billing cadence control',
+    ],
+    visualCharacteristics: ['minimal', 'restrained', 'geometric'],
+    serverClientSuitability: 'CLIENT_INTERACTIVE',
+    props: [
+      p('interval', "'monthly' | 'annual'", true, 'Selected billing cycle.', {
+        allowedValues: ['monthly', 'annual'],
+        defaultValue: 'monthly',
+        controlMode: 'CONTROLLED',
+      }),
+      p(
+        'onIntervalChange',
+        '(next: "monthly" | "annual") => void',
+        true,
+        'Updates displayed prices across sibling plan cards.',
+      ),
+      p('annualSavingsLabel', 'string', false, 'Optional verified mathematical savings label.'),
+    ],
+    variantDimensions: {
+      visual: ['segmented-control', 'labeled-switch'],
+      state: ['monthly', 'annual'],
+    },
+    responsive: {
+      reflowStrategy: 'WRAP',
+      narrowContainerAdaptation: 'Wraps optional savings badge cleanly beneath toggle.',
+      overflowStrategy: 'Never clip toggle labels on 320px.',
+    },
+    a11yCapabilities: [
+      'keyboard-operable',
+      'accessible-naming',
+      'live-region',
+      'non-color-status',
+      'touch-friendly-target',
+    ],
+    complexityDims: cx('LOW', 'MEDIUM', 'LOW', 'LOW', 'LOW', 'MEDIUM', 'LOW'),
+    complexityRationale:
+      'Accessible state toggle coordinating polite price updates on linked pricing cards.',
+    usageExample: ex(
+      'Monthly / Annual plan billing switcher',
+      'Toggle displayed pricing cadence across a 3-tier pricing section.',
+      'interval="annual", annualSavingsLabel only when mathematically accurate.',
+      { interval: 'annual' },
+      'Updates displayed billing period clearly and announces total change politely.',
+      { antiUse: 'Never show "Save 20%" if actual annual math yields a different figure.' },
+    ),
+  },
+
 };
