@@ -7274,3 +7274,70 @@ export const RankingSlotRequestSchema = z
   })
   .strict();
 export type RankingSlotRequest = z.infer<typeof RankingSlotRequestSchema>;
+
+
+export const RankedComponentCandidateSchema = z
+  .object({
+    componentId: ComponentIdSchema,
+    name: z.string().min(1),
+    primaryCategory: ComponentCategoryIdSchema,
+    availabilityStatus: ComponentAvailabilityStatusSchema,
+    eligible: z.boolean(),
+    rank: z.number().int().positive().optional(),
+    totalWeightedScore: z.number().finite().min(0).max(10),
+    discoveryRelevanceScore: z.number().finite().min(0).max(1).optional(),
+    discoveryRank: z.number().int().positive().optional(),
+    rankDeltaFromDiscovery: z.number().int().optional(),
+    overallConfidence: RequirementConfidenceSchema,
+    hardGates: z.array(RankingHardGateCheckSchema).min(5),
+    failedGates: z.array(z.string().min(1)),
+    criterionEvaluations: z.array(RankingCriterionEvaluationSchema).length(8),
+    conditions: z.array(z.string().min(1)),
+    missingEvidence: z.array(z.string().min(1)),
+    tradeOffs: z.array(z.string().min(1)),
+    selectionSummary: z.string().min(10),
+  })
+  .strict();
+export type RankedComponentCandidate = z.infer<typeof RankedComponentCandidateSchema>;
+
+export const RankingSensitivityAnalysisSchema = z
+  .object({
+    perturbationDelta: z.number().finite().positive(),
+    stableTopCandidate: z.boolean(),
+    flipTriggers: z.array(
+      z
+        .object({
+          criterion: RankingCriterionKeySchema,
+          direction: z.enum(['UP', 'DOWN']),
+          newTopComponentId: ComponentIdSchema,
+        })
+        .strict(),
+    ),
+    notes: z.array(z.string().min(1)),
+  })
+  .strict();
+export type RankingSensitivityAnalysis = z.infer<typeof RankingSensitivityAnalysisSchema>;
+
+export const RankingTieAnalysisSchema = z
+  .object({
+    isTie: z.boolean(),
+    tieThreshold: z.number().finite().min(0).max(2),
+    tiedComponentIds: z.array(ComponentIdSchema),
+    resolution: z.string().min(1),
+  })
+  .strict();
+export type RankingTieAnalysis = z.infer<typeof RankingTieAnalysisSchema>;
+
+export const RawRankingWeightsSchema = z
+  .object({
+    functionalSuitability: z.number().finite().min(0),
+    designCompatibility: z.number().finite().min(0),
+    technicalCompatibility: z.number().finite().min(0),
+    accessibility: z.number().finite().min(0),
+    responsiveness: z.number().finite().min(0),
+    customization: z.number().finite().min(0),
+    dependencyCost: z.number().finite().min(0),
+    maintenanceStatus: z.number().finite().min(0),
+  })
+  .strict();
+export type RawRankingWeights = z.infer<typeof RawRankingWeightsSchema>;
