@@ -7055,7 +7055,6 @@ export const RankingCriterionEvaluationSchema = z
   .strict();
 export type RankingCriterionEvaluation = z.infer<typeof RankingCriterionEvaluationSchema>;
 
-
 export const RankingHardGateCheckSchema = z
   .object({
     gateId: z.string().regex(/^(?:RG|CG)-[A-Z0-9-]+$/),
@@ -7077,7 +7076,6 @@ export const RankingOutcomeStatusSchema = z.enum([
   'BLOCKED_PROVENANCE',
 ]);
 export type RankingOutcomeStatus = z.infer<typeof RankingOutcomeStatusSchema>;
-
 
 export const ComponentUpstreamProvenanceSchema = z
   .object({
@@ -7183,7 +7181,6 @@ export const ComponentExpectedProvenanceSchema = z
   .strict();
 export type ComponentExpectedProvenance = z.infer<typeof ComponentExpectedProvenanceSchema>;
 
-
 export const RankingDesignSystemContextSchema = z
   .object({
     availableTokenPaths: z.array(z.string().min(1)).optional(),
@@ -7275,7 +7272,6 @@ export const RankingSlotRequestSchema = z
   .strict();
 export type RankingSlotRequest = z.infer<typeof RankingSlotRequestSchema>;
 
-
 export const RankedComponentCandidateSchema = z
   .object({
     componentId: ComponentIdSchema,
@@ -7342,7 +7338,6 @@ export const RawRankingWeightsSchema = z
   .strict();
 export type RawRankingWeights = z.infer<typeof RawRankingWeightsSchema>;
 
-
 export const ComponentRankingResultSchema = z
   .object({
     $schema: z
@@ -7396,7 +7391,6 @@ export const MultiSlotRankingResultSchema = z
   .strict();
 export type MultiSlotRankingResult = z.infer<typeof MultiSlotRankingResultSchema>;
 
-
 // ============================================================================
 // 48. INTELLIGENT COMPONENT COMPOSITION & DECISION RECORD SCHEMAS
 //     (uiforge.contract.component-composition.v1)
@@ -7440,7 +7434,6 @@ export const CompositionDimensionEvaluationSchema = z
   .strict();
 export type CompositionDimensionEvaluation = z.infer<typeof CompositionDimensionEvaluationSchema>;
 
-
 export const AntiTemplateRuleIdSchema = z.enum([
   'unnecessary-hero',
   'repeated-generic-dashboard-shell',
@@ -7470,7 +7463,6 @@ export const AntiTemplateFindingSchema = z
   })
   .strict();
 export type AntiTemplateFinding = z.infer<typeof AntiTemplateFindingSchema>;
-
 
 export const VisualizationSlotSpecSchema = z
   .object({
@@ -7533,7 +7525,6 @@ export const CompositionPageSlotSpecSchema = z
   })
   .strict();
 export type CompositionPageSlotSpec = z.infer<typeof CompositionPageSlotSpecSchema>;
-
 
 export const CrossPageConventionProfileSchema = z
   .object({
@@ -7599,7 +7590,6 @@ export const PageCompositionRequestSchema = z
   })
   .strict();
 export type PageCompositionRequest = z.infer<typeof PageCompositionRequestSchema>;
-
 
 export const CompositionDependencyLedgerEntrySchema = z
   .object({
@@ -7670,3 +7660,131 @@ export const CompositionSearchReportSchema = z
   })
   .strict();
 export type CompositionSearchReport = z.infer<typeof CompositionSearchReportSchema>;
+
+export const CompositionOutcomeStatusSchema = z.enum([
+  'COMPOSED',
+  'COMPOSED_WITH_CONDITIONS',
+  'NO_VIABLE_COMPOSITION',
+  'SEARCH_BUDGET_EXHAUSTED',
+  'INCOMPLETE_SLOTS',
+  'BLOCKED_PROVENANCE',
+  'TIE_REQUIRES_APPROVAL',
+]);
+export type CompositionOutcomeStatus = z.infer<typeof CompositionOutcomeStatusSchema>;
+
+export const CompositionRejectedAlternativeSchema = z
+  .object({
+    identifier: z.string().min(1),
+    description: z.string().min(5),
+    disposition: z.enum([
+      'HARD_INVARIANT_FAILURE',
+      'LOWER_GLOBAL_SCORE',
+      'TIE_ALTERNATIVE',
+      'TRUNCATED_NOT_EVALUATED',
+    ]),
+    totalScore: z.number().finite().min(0).max(10).optional(),
+    scoreDeltaFromSelected: z.number().finite().optional(),
+    assignmentSummary: z.array(z.string().min(1)),
+    rationale: z.string().min(10),
+  })
+  .strict();
+export type CompositionRejectedAlternative = z.infer<typeof CompositionRejectedAlternativeSchema>;
+
+export const CompositionDecisionRecordSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/component-composition-decision.json')
+      .default('https://schemas.uiforge.dev/v1/component-composition-decision.json'),
+    recordVersion: z.literal('1.0.0').default('1.0.0'),
+    compositionId: z.string().regex(/^CMPG-[A-F0-9]{12}$/),
+    decisionId: z.string().regex(/^CDR-[A-F0-9]{12}$/),
+    decisionHash: z.string().regex(/^[a-f0-9]{64}$/),
+    pageId: z.string().min(1),
+    pageTitle: z.string().min(1),
+    pageArchetype: z.string().min(1),
+    outcome: CompositionOutcomeStatusSchema,
+    provenance: z
+      .object({
+        registryId: z.string().regex(/^REG-[A-F0-9]{12}$/),
+        registryHash: z.string().regex(/^[a-f0-9]{64}$/),
+        rankingHashes: z.array(z.string().regex(/^[a-f0-9]{64}$/)).min(1),
+        specificationRevision: z.number().int().positive().optional(),
+        specificationHash: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+        ddrDecisionHash: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+        designSystemHash: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+      })
+      .strict(),
+    totalGlobalScore: z.number().finite().min(0).max(10).nullable(),
+    objectiveBreakdown: z
+      .object({
+        slotSuitabilityAverage: z.number().finite().min(0).max(10),
+        visualCoherenceScore: z.number().finite().min(0).max(10),
+        technicalFitScore: z.number().finite().min(0).max(10),
+        antiTemplatePenalty: z.number().finite().min(0).max(10),
+        dependencyBloatPenalty: z.number().finite().min(0).max(10),
+        optionalAccumulationPenalty: z.number().finite().min(0).max(10),
+      })
+      .strict()
+      .nullable(),
+    selectedAssignments: z.array(ComposedSlotAssignmentSchema),
+    expandedRequiredChildren: z.array(ComponentIdSchema),
+    tokenRoleUnion: z.array(z.string().min(1)),
+    c38SeedRolesUsed: z.array(z.string().min(1)),
+    dimensionEvaluations: z.array(CompositionDimensionEvaluationSchema).length(6),
+    visualCoherenceSummary: z
+      .object({
+        score: z.number().finite().min(0).max(10),
+        strengths: z.array(z.string().min(1)),
+        concerns: z.array(z.string().min(1)),
+      })
+      .strict(),
+    technicalFitSummary: z
+      .object({
+        score: z.number().finite().min(0).max(10),
+        accessibilityFindings: z.array(
+          z
+            .object({
+              code: z.string().min(1),
+              severity: z.enum(['INFO', 'WARNING', 'ERROR']),
+              standardClass: RankingStandardClassSchema,
+              message: z.string().min(5),
+            })
+            .strict(),
+        ),
+        responsiveFindings: z.array(z.string().min(1)),
+        uncoveredRequirementIds: z.array(z.string().min(1)),
+        dependencySummary: z.string().min(5),
+        runtimeVerified: z.literal(false),
+      })
+      .strict(),
+    antiTemplateFindings: z.array(AntiTemplateFindingSchema),
+    crossPageConsistency: z
+      .object({
+        evaluatedAgainstPages: z.array(z.string().min(1)),
+        consistent: z.boolean(),
+        findings: z.array(z.string().min(1)),
+      })
+      .strict(),
+    dependencyLedger: z.array(CompositionDependencyLedgerEntrySchema),
+    hardInvariantChecks: z.array(RankingHardGateCheckSchema),
+    provenanceChecks: z.array(RankingHardGateCheckSchema),
+    searchReport: CompositionSearchReportSchema,
+    rejectedAlternatives: z.array(CompositionRejectedAlternativeSchema),
+    requiredApprovals: z.array(z.string().min(1)),
+    runtimeVerificationChecklist: z.array(z.string().min(1)),
+    warnings: z.array(z.string().min(1)),
+    limitations: z.array(z.string().min(1)).min(1),
+    selectionRationale: z.array(z.string().min(1)).min(1),
+    abstentionReason: z.string().min(1).optional(),
+  })
+  .strict();
+export type CompositionDecisionRecord = z.infer<typeof CompositionDecisionRecordSchema>;
