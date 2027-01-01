@@ -93,6 +93,20 @@ export {
 } from './ranking/sensitivity.js';
 export { rankPageSlots, rankSlotCandidates } from './ranking/engine.js';
 export {
+  evaluateSlotPlacementCompatibility,
+  type PlacementEvaluationInput,
+  type PlacementEvaluationResult,
+} from './shared/placement.js';
+export {
+  DATA_SHAPE_TO_COMPONENT_HINTS,
+  evaluateVisualizationPolicy,
+  isVisualizationItem,
+  matchesDataShape,
+  type VizPolicyEvaluation,
+  type VizSlotPair,
+} from './composition/viz-policy.js';
+export {
+  collectRequiredChildIds,
   expandAndBuildLedger,
   evaluateCompositionHardInvariants,
   isBlockedDescriptor,
