@@ -7182,3 +7182,95 @@ export const ComponentExpectedProvenanceSchema = z
   })
   .strict();
 export type ComponentExpectedProvenance = z.infer<typeof ComponentExpectedProvenanceSchema>;
+
+
+export const RankingDesignSystemContextSchema = z
+  .object({
+    availableTokenPaths: z.array(z.string().min(1)).optional(),
+    directionIds: z.array(VisualDirectionIdSchema).optional(),
+    preferredVisualStyles: z.array(ComponentVisualStyleTagSchema).optional(),
+    targetDensity: z.enum(['AIRY', 'BALANCED', 'COMPACT', 'DENSE']).optional(),
+    themeMode: z.enum(['LIGHT', 'DARK', 'DUAL']).optional(),
+    motionProhibited: z.boolean().optional(),
+    reducedMotionRequired: z.boolean().optional(),
+    maxMeasureCh: z.number().positive().max(120).optional(),
+    gridColumns: z.number().int().min(1).max(24).optional(),
+    breakpointsPx: z.array(z.number().int().positive().max(4096)).optional(),
+    spacingScaleSteps: z.number().int().min(2).max(32).optional(),
+    allowC38SeedTokens: z.boolean().default(true),
+    knownConsistencyViolations: z.array(z.string().min(1)).optional(),
+  })
+  .strict();
+export type RankingDesignSystemContext = z.infer<typeof RankingDesignSystemContextSchema>;
+
+export const RankingProjectContextSchema = z
+  .object({
+    framework: z.string().min(1).max(60).optional(),
+    frameworkVersion: z.string().min(1).max(40).optional(),
+    stylingSystem: z.string().min(1).max(60).optional(),
+    installedDependencies: z.array(z.string().min(1).max(120)).optional(),
+    installedDepVersions: z.record(z.string().min(1), z.string().min(1)).optional(),
+    existingComponentIds: z.array(z.string().min(1).max(100)).optional(),
+    existingComponentNames: z.array(z.string().min(1).max(100)).optional(),
+    isBrownfield: z.boolean().optional(),
+    preserveExistingIdentity: z.boolean().optional(),
+    serverClientRequirement: z.enum(['SERVER_SAFE', 'CLIENT_INTERACTIVE', 'ANY']).optional(),
+    projectOwnedComponentIds: z.array(z.string().min(1).max(100)).optional(),
+    deprecationNotes: z.record(z.string().min(1), z.string().min(1)).optional(),
+    verifiedUpstreamVersions: z.record(z.string().min(1), z.string().min(1)).optional(),
+    maintenanceEvidenceAgeDays: z.record(z.string().min(1), z.number().int().min(0)).optional(),
+  })
+  .strict();
+export type RankingProjectContext = z.infer<typeof RankingProjectContextSchema>;
+
+export const RankingSlotRequestSchema = z
+  .object({
+    slotId: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/),
+    slotRole: z.string().min(2).max(120),
+    pageRegion: z
+      .enum(['header', 'sidebar', 'hero', 'main', 'aside', 'footer', 'overlay-layer', 'inline'])
+      .optional(),
+    required: z.boolean().default(true),
+    expectedCategory: ComponentCategoryIdSchema.optional(),
+    requiredCapabilities: z.array(z.string().min(1).max(80)).optional(),
+    preferredCapabilities: z.array(z.string().min(1).max(80)).optional(),
+    requiredAccessibilityCapabilities: z.array(ComponentA11yCapabilityTagSchema).optional(),
+    preferredAccessibilityCapabilities: z.array(ComponentA11yCapabilityTagSchema).optional(),
+    strictAccessibilityVerification: z.boolean().default(false),
+    requiredResponsive: z.array(DiscoveryResponsiveRequirementSchema).optional(),
+    preferredResponsive: z.array(DiscoveryResponsiveRequirementSchema).optional(),
+    customizationPriority: z.enum(['LOW', 'MEDIUM', 'HIGH']).default('MEDIUM'),
+    requireThemingFlexibility: z.boolean().default(false),
+    requireVariantFlexibility: z.boolean().default(false),
+    zeroDependenciesOnly: z.boolean().default(false),
+    allowApprovalRequiredDeps: z.boolean().default(true),
+    allowRestrictedLicenses: z.boolean().default(false),
+    allowUnknownMaintenance: z.boolean().default(true),
+    prohibitedDependencies: z.array(z.string().min(1).max(120)).optional(),
+    excludeIds: z.array(ComponentIdSchema).optional(),
+    excludeCategories: z.array(ComponentCategoryIdSchema).optional(),
+    excludeFrameworks: z.array(z.string().min(1).max(60)).optional(),
+    noCarousels: z.boolean().default(false),
+    noAnimationRequired: z.boolean().default(false),
+    noDarkOnly: z.boolean().default(false),
+    isDestructiveContext: z.boolean().default(false),
+    isDataHeavy: z.boolean().default(false),
+    hasConfirmedContentVolume: z.boolean().optional(),
+    expectedItemCount: z.number().int().min(1).max(1000).optional(),
+    visualDirectionIds: z.array(VisualDirectionIdSchema).optional(),
+    visualStyles: z.array(ComponentVisualStyleTagSchema).optional(),
+    weightProfile: RankingWeightProfileIdSchema.default('DEFAULT'),
+    weightOverrides: z.record(z.string(), z.unknown()).optional(),
+    weightJustification: z.string().min(5).max(300).optional(),
+    tieThreshold: z.number().finite().min(0).max(2).default(0.15),
+    perturbationDelta: z.number().finite().positive().max(0.25).default(0.05),
+    maxRanked: z.number().int().min(1).max(120).optional(),
+    lockedComponentId: ComponentIdSchema.optional(),
+    discoveryResult: DiscoveryResultSchema,
+    designSystemContext: RankingDesignSystemContextSchema.optional(),
+    projectContext: RankingProjectContextSchema.optional(),
+    upstreamProvenance: ComponentUpstreamProvenanceSchema.optional(),
+    expectedProvenance: ComponentExpectedProvenanceSchema.optional(),
+  })
+  .strict();
+export type RankingSlotRequest = z.infer<typeof RankingSlotRequestSchema>;
