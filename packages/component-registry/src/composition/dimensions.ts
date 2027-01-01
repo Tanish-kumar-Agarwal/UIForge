@@ -245,6 +245,102 @@ export function evaluateSixCompositionDimensions(
   // -------------------------------------------------------------------------
   // 3. TYPOGRAPHY
   // -------------------------------------------------------------------------
+  const dim3: CompositionDimensionEvaluation = (() => {
+    let score = 8.0;
+    const positive: string[] = [];
+    const negative: string[] = [];
+    const diags: Diag[] = [];
+    const evidence: string[] = [];
 
-  return [dim1, dim2];
+    const withHeading = assignment
+      .filter((a) => a.slot.headingLevel !== undefined)
+      .map((a) => ({ slotId: a.slot.slotId, level: a.slot.headingLevel! }));
+    if (withHeading.length > 0) {
+      const h1s = withHeading.filter((h) => h.level === 1);
+      evidence.push(`headings=${withHeading.map((h) => `${h.slotId}:h${h.level}`).join(',')}`);
+      if (h1s.length > 1) {
+        score -= 1.4;
+        negative.push(
+          `Multiple h1 headings (${h1s.length}); single-h1 architectural convention violated.`,
+        );
+        diags.push({
+          code: 'TYP-MULTIPLE-H1',
+          severity: 'WARNING',
+          standardClass: 'INTERNAL_POLICY',
+          message: `Found ${h1s.length} h1 declarations (${h1s.map((x) => x.slotId).join(', ')}); single-h1 is an internal architectural policy (not an automatic WCAG failure).`,
+          affectedSlotIds: h1s.map((x) => x.slotId),
+        });
+      } else if (h1s.length === 1) {
+        positive.push('Single h1 page anchor declared.');
+      }
+
+      const levels = withHeading.map((h) => h.level);
+      for (let i = 1; i < levels.length; i++) {
+        if (levels[i]! > levels[i - 1]! + 1) {
+          score -= 1.1;
+          negative.push(
+            `Heading jump h${levels[i - 1]} -> h${levels[i]} skips intermediate level.`,
+          );
+          diags.push({
+            code: 'TYP-HEADING-SKIP',
+            severity: 'WARNING',
+            standardClass: 'APG_GUIDANCE',
+            message: `Heading level jumps from h${levels[i - 1]} to h${levels[i]} without intermediate section heading.`,
+            affectedSlotIds: [withHeading[i - 1]!.slotId, withHeading[i]!.slotId],
+          });
+          break;
+        }
+      }
+    }
+
+    if (ds?.maxMeasureCh !== undefined && ds.maxMeasureCh > 80) {
+      const editorialProse = assignment.some(
+        (a) =>
+          a.descriptor.primaryCategory === 'hero' ||
+          a.descriptor.primaryCategory === 'testimonials',
+      );
+      if (editorialProse) {
+        score -= 0.9;
+        negative.push(
+          `Reading measure ${ds.maxMeasureCh}ch exceeds comfortable 45-75ch prose range.`,
+        );
+        diags.push({
+          code: 'TYP-LONG-MEASURE',
+          severity: 'INFO',
+          standardClass: 'CONTEXTUAL_HEURISTIC',
+          message: `maxMeasureCh (${ds.maxMeasureCh}ch) is wide for narrative prose slots.`,
+          affectedSlotIds: assignment.map((a) => a.slot.slotId),
+        });
+      }
+    } else if (ds?.maxMeasureCh !== undefined) {
+      positive.push(`Measure ${ds.maxMeasureCh}ch stays within comfortable reading width.`);
+    }
+
+    // Check consistent font-token role presence across text-bearing components
+    const withTypeTokens = assignment.filter(
+      (a) => a.descriptor.tokenDependencies.typography.length > 0,
+    ).length;
+    evidence.push(`typographyTokenBound=${withTypeTokens}/${assignment.length}`);
+
+    return {
+      dimension: 'typography',
+      applicability: 'APPLICABLE',
+      score: clamp10(score),
+      confidence: withHeading.length > 0 || ds?.maxMeasureCh !== undefined ? 'MEDIUM' : 'LOW',
+      verificationStatus: 'STATIC_METADATA',
+      isHeuristic: true,
+      evidence,
+      positiveFactors: positive,
+      negativeFactors: negative,
+      diagnostics: diags,
+      rationale:
+        'Separates single-h1 architectural policy from APG heading progression guidance and checks reading measure and token binding.',
+    };
+  })();
+
+  // -------------------------------------------------------------------------
+  // 4. SPACING
+  // -------------------------------------------------------------------------
+
+  return [dim1, dim2, dim3];
 }
