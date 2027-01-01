@@ -650,3 +650,208 @@ describe('Post-Shipping Hardening — 25 Slot Placement Compatibility Scenarios 
   });
 });
 
+describe('Post-Shipping Hardening — 60+ Conversational Intent & Polarity Benchmark (§12–§13)', () => {
+  it('classifies destructive, recoverable, informational, excluded, double-negated, alternative, and contradictory intents deterministically', () => {
+    const cases: Array<{
+      q: string;
+      expectCat?: string;
+      forbidCat?: string;
+      expectExcl?: string;
+      forbidExcl?: string;
+      expectNegProh?: string;
+      expectAmb?: boolean;
+      expectPhrase?: string;
+    }> = [
+      // A. Destructive confirmation (8)
+      {
+        q: 'Permanently remove my account.',
+        expectCat: 'modals',
+        expectPhrase: 'destructive confirmation',
+      },
+      {
+        q: 'Confirm irreversible deletion.',
+        expectCat: 'modals',
+        expectPhrase: 'destructive confirmation',
+      },
+      {
+        q: 'Ask before erasing all records.',
+        expectCat: 'modals',
+        expectPhrase: 'destructive confirmation',
+      },
+      {
+        q: 'Remove a customer and all associated history.',
+        expectCat: 'modals',
+        expectPhrase: 'destructive confirmation',
+      },
+      {
+        q: 'Confirm before deleting a saved payment method.',
+        expectCat: 'modals',
+        expectPhrase: 'destructive confirmation',
+      },
+      {
+        q: 'Require approval before deleting selected records.',
+        expectCat: 'modals',
+        expectPhrase: 'destructive confirmation',
+      },
+      {
+        q: 'Permanently delete selected rows.',
+        expectCat: 'modals',
+        expectPhrase: 'destructive confirmation',
+      },
+      { q: 'Confirmation modal for permanently deleting records.', expectCat: 'modals' },
+      // B. Recoverable operations (6) — MUST NOT force destructive-confirm!
+      { q: 'Discard unsaved edits.', forbidCat: 'modals', expectPhrase: 'recoverable action' },
+      {
+        q: 'Remove an item that can be restored.',
+        forbidCat: 'modals',
+        expectPhrase: 'recoverable action',
+      },
+      { q: 'Archive a conversation.', forbidCat: 'modals', expectPhrase: 'recoverable action' },
+      {
+        q: 'Undo the previous operation.',
+        forbidCat: 'modals',
+        expectPhrase: 'recoverable action',
+      },
+      { q: 'Move a document to trash.', forbidCat: 'modals', expectPhrase: 'recoverable action' },
+      { q: 'Archive old records that can be restored later.', forbidCat: 'modals' },
+      // C. Informational interactions (6)
+      { q: 'Show a success message.', expectCat: 'overlays', expectPhrase: 'notification' },
+      { q: 'Explain an unavailable option.', expectCat: 'overlays', expectPhrase: 'tooltip' },
+      { q: 'Display additional details.', expectAmb: true },
+      { q: 'Show an account status.', expectCat: 'data-display', expectPhrase: 'status indicator' },
+      {
+        q: 'Notify the user that changes were saved.',
+        expectCat: 'overlays',
+        expectPhrase: 'notification',
+      },
+      { q: 'Show a toast notification.', expectCat: 'overlays' },
+      // D. Explicit exclusions & double negations (14)
+      { q: 'Do not display a deletion modal.', expectExcl: 'no-destructive-confirm' },
+      { q: 'Do not show a destructive confirmation dialog.', expectExcl: 'no-destructive-confirm' },
+      { q: 'Avoid confirmation dialogs.', expectExcl: 'no-confirmation-dialog' },
+      { q: 'Never automatically submit destructive changes.', forbidExcl: 'no-carousels' },
+      { q: 'Do not require additional dependencies.', expectExcl: 'zero-dependencies' },
+      { q: 'Zero new packages needed.', expectExcl: 'zero-dependencies' },
+      {
+        q: 'Do not disable animations.',
+        forbidExcl: 'no-animation-required',
+        expectNegProh: 'no-animation-required',
+      },
+      {
+        q: 'Do not exclude animations.',
+        forbidExcl: 'no-animation-required',
+        expectNegProh: 'no-animation-required',
+      },
+      { q: 'Neither React nor Vue.', expectExcl: 'exclude-fw:react' },
+      { q: 'Neither React nor Vue.', expectExcl: 'exclude-fw:vue' },
+      { q: 'No automatic scrolling.', expectExcl: 'no-auto-scroll' },
+      {
+        q: 'Do not exclude keyboard navigation.',
+        expectNegProh: 'exclude-keyboard',
+        forbidCat: 'navigation',
+      },
+      { q: 'No carousels allowed.', expectExcl: 'no-carousels' },
+      { q: 'Do not ban carousels.', forbidExcl: 'no-carousels', expectNegProh: 'no-carousels' },
+      // E. Functional alternatives (10)
+      {
+        q: 'Let users expand additional information.',
+        expectCat: 'interactive',
+        expectPhrase: 'disclosure',
+      },
+      {
+        q: 'Reveal optional answers individually.',
+        expectCat: 'interactive',
+        expectPhrase: 'disclosure',
+      },
+      {
+        q: 'Navigate through multiple result pages.',
+        expectCat: 'navigation',
+        expectPhrase: 'pagination',
+      },
+      {
+        q: 'Find commands using keyboard shortcuts.',
+        expectCat: 'navigation',
+        expectPhrase: 'command palette',
+      },
+      { q: 'Read the current operational status.', expectCat: 'data-display', forbidCat: 'hero' },
+      { q: 'Display a system-wide announcement.', expectCat: 'hero', expectPhrase: 'announcement' },
+      { q: 'Compare numerical values.', expectCat: 'charts', expectPhrase: 'comparison' },
+      {
+        q: 'Explore detailed transaction records.',
+        expectCat: 'tables',
+        expectPhrase: 'financial tables',
+      },
+      { q: 'Financial data table with sorting.', expectCat: 'tables' },
+      { q: 'Two-factor authentication sign-in.', expectCat: 'authentication' },
+      // F. Ambiguous & contradictory requests (8)
+      { q: 'Show a message before continuing.', expectAmb: true },
+      { q: 'Make the action safer.', expectAmb: true },
+      { q: 'Let users remove something.', expectAmb: true },
+      {
+        q: 'Require confirmation but prohibit all confirmation UI.',
+        expectAmb: true,
+        expectExcl: 'no-confirmation-dialog',
+      },
+      { q: 'Show more information without specifying interaction.', expectAmb: true },
+      { q: 'Allow users to rearrange items without dragging.', expectCat: 'interactive' },
+      { q: 'A modern clean dashboard.', expectAmb: true },
+      { q: 'Accessible component for brownfield app.', expectAmb: true },
+      // Extra formatting/punctuation/case/hyphenation/plural variants (10)
+      { q: 'DATA-DENSE financial tables!', expectCat: 'tables' },
+      { q: 'Multi-step wizard form.', expectCat: 'forms' },
+      { q: 'Time-series line chart.', expectCat: 'charts' },
+      { q: 'Low-motion settings form.', expectExcl: 'no-animation-required' },
+      { q: 'No dark-only components.', expectExcl: 'no-dark-only' },
+      { q: 'No external assets.', expectExcl: 'no-external-assets' },
+      { q: 'No unverified sources.', expectExcl: 'no-unverified-sources' },
+      { q: 'Subscription pricing tiers.', expectCat: 'pricing' },
+      { q: 'Customer testimonials and reviews.', expectCat: 'testimonials' },
+      { q: 'Empty-state and loading-state display.', expectCat: 'data-display' },
+    ];
+    expect(cases.length).toBeGreaterThanOrEqual(60);
+
+    for (const tc of cases) {
+      const p = parseNaturalLanguageQuery(tc.q);
+      if (tc.expectCat) expect(p.detectedCategories, tc.q).toContain(tc.expectCat);
+      if (tc.forbidCat) expect(p.detectedCategories, tc.q).not.toContain(tc.forbidCat);
+      if (tc.expectExcl) expect(p.detectedExclusions, tc.q).toContain(tc.expectExcl);
+      if (tc.forbidExcl) expect(p.detectedExclusions, tc.q).not.toContain(tc.forbidExcl);
+      if (tc.expectNegProh) expect(p.negatedProhibitions, tc.q).toContain(tc.expectNegProh);
+      if (tc.expectAmb) expect(p.ambiguities.length, tc.q).toBeGreaterThan(0);
+      if (tc.expectPhrase) expect(p.detectedFunctionalTerms, tc.q).toContain(tc.expectPhrase);
+    }
+
+    // Verify UR-47 root cause fix: hero announcement NEVER wins read-only status readout!
+    const ur47 = reg.rankSlotCandidates({
+      slotId: 'ur-47',
+      slotRole: 'Read-only status readout',
+      expectedCategory: 'data-display',
+      required: true,
+      weightProfile: 'MOBILE_FIRST_CONSUMER',
+      visualDirectionIds: ['VDIR-TECHNICAL'],
+      discoveryResult: reg.discover({
+        categories: ['data-display'],
+        visualDirectionIds: ['VDIR-TECHNICAL'],
+      }),
+    });
+    expect(ur47.rankedCandidates[0]?.primaryCategory).toBe('data-display');
+    expect(ur47.eliminatedCandidates.some((c) => c.componentId === 'CMP-HERO-ANNOUNCEMENT')).toBe(
+      true,
+    );
+
+    // Verify end-to-end discovery enforcement of no-confirmation-dialog (HM17)
+    const noConfDisc = reg.discover({ naturalLanguageQuery: 'Avoid confirmation dialogs.' });
+    expect(noConfDisc.matches.some((m) => m.descriptor.id === 'CMP-MODL-CONFIRMATION')).toBe(false);
+    expect(
+      noConfDisc.eliminatedByConstraint.some((e) => e.constraint === 'noConfirmationDialog'),
+    ).toBe(true);
+
+    // Verify recoverable cue overrides destructive modal classification even with mixed clause (HM18)
+    const mixedRec = parseNaturalLanguageQuery(
+      'Move a document to trash so it can be restored instead of permanently delete.',
+    );
+    expect(mixedRec.detectedCategories).not.toContain('modals');
+    expect(mixedRec.detectedFunctionalTerms).toContain('recoverable action');
+  });
+});
+
