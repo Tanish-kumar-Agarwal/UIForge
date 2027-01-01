@@ -622,6 +622,40 @@ export function evaluateCompositionHardInvariants(
     ),
   );
 
+  // 10. Phase 10.6–10.7 verified implementation closure (slots + required DAG children + locked slots!)
+  const verBlockers: string[] = [];
+  const eligMap = req.implementationEligibilityById;
+  for (const cid of expanded.allComponentIds) {
+    const elig = eligMap?.[cid];
+    if (elig && !elig.eligible) {
+      verBlockers.push(`${cid} (${elig.lifecycleState}): ${elig.reason}`);
+    } else if (!elig && req.requireVerifiedImplementations) {
+      // Only enforce on assigned slot roots when no managed impl exists for child patterns,
+      // unless explicitly tracked as ineligible above.
+      const isAssignedRoot = assignment.some((a) => a.descriptor.id === cid);
+      if (isAssignedRoot) {
+        verBlockers.push(`${cid}: missing verified executable implementation.`);
+      }
+    }
+  }
+  checks.push(
+    makeGate(
+      'CG-VERIFICATION-CLOSURE',
+      'Assigned slots and required composition children must not include failed, unverified, quarantined, or stale managed implementations.',
+      verBlockers.length === 0,
+      verBlockers.length > 0
+        ? 'VIOLATED'
+        : req.requireVerifiedImplementations
+          ? 'VERIFIED'
+          : 'UNVERIFIED',
+      verBlockers.length > 0
+        ? verBlockers.join(' | ')
+        : req.requireVerifiedImplementations
+          ? `All ${assignment.length} assigned slot(s) backed by verified eligible implementations.`
+          : 'Conceptual plan mode or zero ineligible managed implementations detected.',
+    ),
+  );
+
   return {
     passed: checks.every((c) => c.passed),
     checks,
