@@ -6967,3 +6967,90 @@ export const MetadataCoverageReportSchema = z
   })
   .strict();
 export type MetadataCoverageReport = z.infer<typeof MetadataCoverageReportSchema>;
+
+// ============================================================================
+// 47. INTELLIGENT COMPONENT RANKING SCHEMAS
+//     (uiforge.contract.component-ranking.v1)
+// ============================================================================
+
+export const RankingCriterionKeySchema = z.enum([
+  'functionalSuitability',
+  'designCompatibility',
+  'technicalCompatibility',
+  'accessibility',
+  'responsiveness',
+  'customization',
+  'dependencyCost',
+  'maintenanceStatus',
+]);
+export type RankingCriterionKey = z.infer<typeof RankingCriterionKeySchema>;
+
+export const RankingWeightsSchema = z
+  .object({
+    functionalSuitability: z.number().finite().min(0).max(1),
+    designCompatibility: z.number().finite().min(0).max(1),
+    technicalCompatibility: z.number().finite().min(0).max(1),
+    accessibility: z.number().finite().min(0).max(1),
+    responsiveness: z.number().finite().min(0).max(1),
+    customization: z.number().finite().min(0).max(1),
+    dependencyCost: z.number().finite().min(0).max(1),
+    maintenanceStatus: z.number().finite().min(0).max(1),
+  })
+  .strict();
+export type RankingWeights = z.infer<typeof RankingWeightsSchema>;
+
+export const RankingWeightProfileIdSchema = z.enum([
+  'DEFAULT',
+  'OPERATIONAL_DATA_HEAVY',
+  'EDITORIAL_MARKETING',
+  'MOBILE_FIRST_CONSUMER',
+  'STRICT_ACCESSIBILITY',
+  'ZERO_DEPENDENCY_BROWNFIELD',
+  'CUSTOM_OVERRIDE',
+]);
+export type RankingWeightProfileId = z.infer<typeof RankingWeightProfileIdSchema>;
+
+export const RankingVerificationStatusSchema = z.enum([
+  'STATIC_METADATA',
+  'PROJECT_VERIFIED',
+  'CATALOGUE_VERIFIED',
+  'UNVERIFIED',
+  'UNKNOWN',
+]);
+export type RankingVerificationStatus = z.infer<typeof RankingVerificationStatusSchema>;
+
+export const RankingStandardClassSchema = z.enum([
+  'WCAG_NORMATIVE',
+  'APG_GUIDANCE',
+  'INTERNAL_POLICY',
+  'CONTEXTUAL_HEURISTIC',
+  'AESTHETIC_PREFERENCE',
+]);
+export type RankingStandardClass = z.infer<typeof RankingStandardClassSchema>;
+
+export const RankingCriterionApplicabilitySchema = z.enum([
+  'APPLICABLE',
+  'PARTIAL',
+  'NOT_APPLICABLE',
+]);
+export type RankingCriterionApplicability = z.infer<typeof RankingCriterionApplicabilitySchema>;
+
+export const RankingCriterionEvaluationSchema = z
+  .object({
+    criterion: RankingCriterionKeySchema,
+    applicability: RankingCriterionApplicabilitySchema,
+    score: z.number().finite().min(0).max(10),
+    effectiveWeight: z.number().finite().min(0).max(1),
+    weightedContribution: z.number().finite().min(0).max(10),
+    confidence: RequirementConfidenceSchema,
+    verificationStatus: RankingVerificationStatusSchema,
+    isHeuristic: z.literal(true),
+    evidence: z.array(z.string().min(1)),
+    positiveFactors: z.array(z.string().min(1)),
+    negativeFactors: z.array(z.string().min(1)),
+    missingEvidence: z.array(z.string().min(1)),
+    relevantConstraints: z.array(z.string().min(1)),
+    rationale: z.string().min(10),
+  })
+  .strict();
+export type RankingCriterionEvaluation = z.infer<typeof RankingCriterionEvaluationSchema>;
