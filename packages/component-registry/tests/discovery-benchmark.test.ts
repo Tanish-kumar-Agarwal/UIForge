@@ -182,7 +182,7 @@ function evaluateSplit(cases: ReadonlyArray<DiscoveryBenchmarkCase>) {
   };
 }
 
-describe('Phase 10.3 — Context-Aware Discovery Engine & 126-Query Benchmark', () => {
+describe('Phase 10.3 — Context-Aware Discovery Engine & 128-Query Benchmark', () => {
   it('meets all target thresholds on overall, dev, and held-out benchmark splits with zero constraint violations', () => {
     expect(DISCOVERY_BENCHMARK_CASES.length).toBeGreaterThanOrEqual(120);
     const devCases = DISCOVERY_BENCHMARK_CASES.filter((c) => c.split === 'dev');
