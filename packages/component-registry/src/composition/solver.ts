@@ -8,12 +8,15 @@ import type {
   PageCompositionRequest,
   RankedComponentCandidate,
 } from '@uiforge/contracts';
+import { evaluateSlotPlacementCompatibility } from '../shared/placement.js';
 import { evaluateAntiTemplateRules } from './anti-template.js';
 import { evaluateSixCompositionDimensions } from './dimensions.js';
 import {
+  collectRequiredChildIds,
   evaluateCompositionHardInvariants,
   type CompositionInvariantResult,
 } from './invariants.js';
+import { matchesDataShape } from './viz-policy.js';
 
 export interface CandidateAssignmentItem {
   slot: CompositionPageSlotSpec;
@@ -228,29 +231,106 @@ export function scoreCompositionAssignment(
   };
 }
 
-function buildEquivalenceBucketKey(d: ComponentDescriptor): string {
+export interface BucketSelectionContext {
+  byId?: ReadonlyMap<string, ComponentDescriptor>;
+  slot?: CompositionPageSlotSpec;
+  req?: PageCompositionRequest;
+}
+
+function buildEquivalenceBucketKey(d: ComponentDescriptor, ctx?: BucketSelectionContext): string {
   const reqDeps = (d.metadata?.dependencyProfile.requiredDependencies ?? [])
-    .map((x) => x.packageName.toLowerCase())
+    .map((x) => `${x.packageName.toLowerCase()}@${x.versionConstraint ?? '*'}`)
     .sort()
     .join(',');
   const optDeps = (d.metadata?.dependencyProfile.optionalDependencies ?? [])
-    .map((x) => x.packageName.toLowerCase())
+    .map((x) => `${x.packageName.toLowerCase()}@${x.versionConstraint ?? '*'}`)
+    .sort()
+    .join(',');
+  const peerDeps = (d.metadata?.dependencyProfile.peerDependencies ?? [])
+    .map((x) => `${x.packageName.toLowerCase()}@${x.versionConstraint ?? '*'}`)
     .sort()
     .join(',');
   const suit = d.metadata?.frameworkCompatibility.serverClientSuitability ?? 'UNK';
   const lic = d.license.status;
-  return `${d.primaryCategory}|${suit}|${lic}|req:${reqDeps}|opt:${optDeps}`;
+  const secCats = [...d.secondaryCategories].sort().join(',');
+  const childIds = ctx?.byId ? collectRequiredChildIds(ctx.byId, d).join(',') : '';
+  const placementClass = ctx?.slot
+    ? evaluateSlotPlacementCompatibility(d, {
+        slotRole: ctx.slot.slotRole,
+        pageRegion: ctx.slot.pageRegion,
+        orientation: ctx.slot.orientation,
+        preferredRegions: ctx.slot.preferredRegions,
+        prohibitedRegions: ctx.slot.prohibitedRegions,
+        containerWidthPx: ctx.slot.containerWidthPx,
+        isReadOnlySimpleSlot: ctx.slot.isReadOnlySimpleSlot,
+        hasVisualizationSpec: ctx.slot.visualizationSpec !== undefined,
+        vizDataShape: ctx.slot.visualizationSpec?.dataShape,
+      }).status
+    : 'NA';
+  const a11yCaps = (d.metadata?.accessibilityStatus.capabilities ?? [])
+    .filter(
+      (c) =>
+        c === 'modal-focus-trap' ||
+        c === 'reduced-motion-safe' ||
+        c === 'text-alternative' ||
+        c === 'screen-reader-chart-summary' ||
+        c === 'non-color-status',
+    )
+    .sort()
+    .join(',');
+  const reflow = d.metadata?.responsive.reflowStrategy ?? 'UNK';
+  const motion = d.metadata?.stylingRequirements.motionRole ?? 'UNK';
+  const theme = d.metadata?.stylingRequirements.themeCompatibility ?? 'UNK';
+  const tokHard = d.tokenDependencies.noHardcodedValues ? 'T' : 'H';
+  const vizMatch = ctx?.slot?.visualizationSpec
+    ? matchesDataShape(d, ctx.slot.visualizationSpec.dataShape)
+      ? 'V1'
+      : 'V0'
+    : 'VN';
+  const landmark = (d.accessibility.landmarkOrRole ?? '').toLowerCase().trim();
+  const xpMatch = ctx?.req?.priorPages?.some(
+    (p) =>
+      p.primaryNavComponentId === d.id ||
+      p.buttonComponentId === d.id ||
+      p.formControlComponentId === d.id,
+  )
+    ? 'XP1'
+    : 'XP0';
+
+  return [
+    d.primaryCategory,
+    secCats,
+    d.granularity,
+    suit,
+    lic,
+    `req:${reqDeps}`,
+    `opt:${optDeps}`,
+    `peer:${peerDeps}`,
+    `ch:${childIds}`,
+    `pl:${placementClass}`,
+    `a11y:${a11yCaps}`,
+    `rf:${reflow}`,
+    `mo:${motion}`,
+    `th:${theme}`,
+    tokHard,
+    vizMatch,
+    `lm:${landmark}`,
+    xpMatch,
+  ].join('|');
 }
 
 /**
  * Selects slot candidates preserving top-K ranked items AND one representative from every
- * unique (category, runtime boundary, license, dependency signature) equivalence bucket so
- * a globally necessary rank-6+ candidate is never prematurely discarded!
+ * unique full composition equivalence bucket (category, granularity, runtime, license,
+ * required/optional/peer deps + version constraints, transitive DAG children, placement class,
+ * key a11y/responsive/motion/theme/token flags, viz-shape match, landmark, and cross-page match)
+ * so a globally necessary rank-6+ candidate is never prematurely discarded.
  */
 export function selectCandidatesWithBucketPreservation(
   fullPool: ReadonlyArray<CandidateAssignmentItem>,
   beamLimit: number,
   lockedId?: string,
+  ctx?: BucketSelectionContext,
 ): { kept: CandidateAssignmentItem[]; truncated: boolean } {
   if (fullPool.length <= beamLimit) {
     return { kept: [...fullPool], truncated: false };
@@ -266,10 +346,12 @@ export function selectCandidatesWithBucketPreservation(
     }
   }
 
-  // Always preserve at least one representative per equivalence bucket
+  // Bound unique bucket retention strictly to avoid unbounded blowup on huge synthetic pools
+  const maxBucketReps = Math.max(beamLimit, 64);
   const seenBuckets = new Set<string>();
   for (const item of fullPool) {
-    const bKey = buildEquivalenceBucketKey(item.descriptor);
+    if (kept.length >= maxBucketReps) break;
+    const bKey = buildEquivalenceBucketKey(item.descriptor, ctx);
     if (!seenBuckets.has(bKey)) {
       seenBuckets.add(bKey);
       if (!chosenIds.has(item.descriptor.id)) {
@@ -299,6 +381,7 @@ export interface SolveOutcome {
   best: EvaluatedComposition | null;
   tiedWinners: EvaluatedComposition[];
   rejectedAlternatives: CompositionRejectedAlternative[];
+  bestInfeasibleSample: EvaluatedComposition | null;
   searchReport: CompositionSearchReport;
   missingRequiredSlots: string[];
 }
@@ -383,6 +466,7 @@ export function solvePageComposition(
       best: null,
       tiedWinners: [],
       rejectedAlternatives: [],
+      bestInfeasibleSample: null,
       missingRequiredSlots,
       searchReport: {
         strategy: 'EXACT_EXHAUSTIVE',
@@ -470,6 +554,7 @@ export function solvePageComposition(
           pool.candidates,
           limit,
           pool.slot.lockedComponentId,
+          { byId, slot: pool.slot, req },
         );
         if (truncated) truncatedSlots.push(pool.slot.slotId);
 
@@ -543,7 +628,18 @@ export function solvePageComposition(
   }
   const sortedFeasible = [...uniqueFeasibleMap.values()].sort(compareEvaluated);
 
+  // Best feasible incumbent is retained monotonically across all expansion passes
   const best = sortedFeasible[0] ?? null;
+  const bestInfeasibleSample =
+    infeasibleSamples.find((s) =>
+      s.dimensions.some(
+        (d) =>
+          d.dimension === 'dataVisualizationConsistency' &&
+          d.diagnostics.some((diag) => diag.enforcementClass === 'MANDATORY_CONFLICT'),
+      ),
+    ) ??
+    infeasibleSamples[0] ??
+    null;
   const tiedWinners =
     best !== null
       ? sortedFeasible.filter((ev) => Math.abs(best.totalGlobalScore - ev.totalGlobalScore) <= 0.01)
@@ -608,6 +704,7 @@ export function solvePageComposition(
     best,
     tiedWinners,
     rejectedAlternatives,
+    bestInfeasibleSample,
     missingRequiredSlots: [],
     searchReport: {
       strategy,
