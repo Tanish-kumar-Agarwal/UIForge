@@ -422,6 +422,117 @@ export function evaluateEightCriteria(
   }
 
   // =========================================================================
+  // 3. TECHNICAL COMPATIBILITY (default 15% — framework, RSC, styling, reuse)
+  // =========================================================================
+  {
+    const pc = req.projectContext;
+    let score = 6.2;
+    const evidence: string[] = [];
+    const positive: string[] = [];
+    const negative: string[] = [];
+    const missing: string[] = [];
+    const constraints: string[] = [];
+
+    if (pc?.framework) {
+      const fw = evaluateFrameworkCompatibility(d, pc.framework);
+      evidence.push(`framework=${fw.status}`);
+      if (fw.exact) {
+        score += 1.6;
+        posNote(positive, `Framework compatibility: ${fw.status} for '${pc.framework}'.`);
+      } else if (fw.compatible) {
+        score += 0.6;
+        posNote(positive, `Adaptable to '${pc.framework}' (${fw.status}).`);
+      } else {
+        score -= 3.5;
+        posNote(negative, fw.note);
+      }
+    } else {
+      missing.push('No target project framework supplied.');
+    }
+
+    if (pc?.serverClientRequirement && pc.serverClientRequirement !== 'ANY' && m) {
+      const suit = m.frameworkCompatibility.serverClientSuitability;
+      evidence.push(`serverClient=${suit}`);
+      if (pc.serverClientRequirement === 'SERVER_SAFE' && suit === 'SERVER_SAFE') {
+        score += 0.9;
+        posNote(positive, 'SERVER_SAFE compatible (zero client JS boundary required).');
+      } else if (
+        pc.serverClientRequirement === 'CLIENT_INTERACTIVE' &&
+        suit === 'CLIENT_INTERACTIVE'
+      ) {
+        score += 0.8;
+        posNote(positive, 'Matches CLIENT_INTERACTIVE boundary.');
+      } else if (suit === 'HYBRID') {
+        score += 0.5;
+        posNote(positive, 'HYBRID server/client pattern.');
+      }
+    }
+
+    if (pc?.stylingSystem) {
+      const target = pc.stylingSystem.trim().toLowerCase();
+      const hit = d.stylingSupport.find(
+        (s) => s.system.toLowerCase() === target && s.status !== 'INCOMPATIBLE',
+      );
+      if (hit) {
+        score += 0.8;
+        posNote(positive, `Compatible with styling system '${pc.stylingSystem}'.`);
+      } else {
+        score -= 1.5;
+        posNote(negative, `Styling system '${pc.stylingSystem}' not listed compatible.`);
+      }
+      evidence.push(`styling=${pc.stylingSystem}:${hit ? hit.status : 'MISSING'}`);
+    }
+
+    if (pc?.isBrownfield) {
+      constraints.push('brownfield-preservation');
+      const existingHit =
+        (pc.existingComponentIds?.includes(d.id) ?? false) ||
+        (pc.existingComponentNames?.some(
+          (n) => normalizeDiscoveryText(n) === normalizeDiscoveryText(d.name),
+        ) ??
+          false);
+      if (existingHit) {
+        score += 1.4;
+        posNote(
+          positive,
+          'Existing brownfield project already owns/uses a matching component (reuse bonus).',
+        );
+        evidence.push('brownfieldReuse=true');
+      } else {
+        missing.push(
+          'No matching existing brownfield component detected; integration/migration required.',
+        );
+      }
+    }
+
+    if (d.interactionComplexity === 'VERY_HIGH') {
+      score -= 0.4;
+      posNote(negative, 'VERY_HIGH interaction complexity increases integration engineering risk.');
+    } else if (d.interactionComplexity === 'LOW') {
+      score += 0.3;
+      posNote(positive, 'Low interaction complexity reduces integration risk.');
+    }
+
+    results.push(
+      buildEval({
+        criterion: 'technicalCompatibility',
+        score,
+        weight: weights.technicalCompatibility,
+        confidence: pc?.framework && pc?.stylingSystem ? 'MEDIUM' : 'LOW',
+        verificationStatus:
+          d.availabilityStatus === 'UIFORGE_DESCRIPTOR' ? 'STATIC_METADATA' : 'PROJECT_VERIFIED',
+        evidence,
+        positiveFactors: positive,
+        negativeFactors: negative,
+        missingEvidence: missing,
+        relevantConstraints: constraints,
+        rationale:
+          'Evaluates framework portability, server/client boundary, styling stack, brownfield reuse, and interaction complexity.',
+      }),
+    );
+  }
+
+  // =========================================================================
 
   return results;
 }
