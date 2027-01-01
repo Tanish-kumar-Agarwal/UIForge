@@ -67,6 +67,14 @@ import {
   DiscoveryQuerySchema,
   DiscoveryResultSchema,
   MetadataCoverageReportSchema,
+  ComponentLifecycleStateSchema,
+  ComponentIngestionRecordSchema,
+  ComponentVerificationReportSchema,
+  VerificationGateIdSchema,
+  VerificationGateStatusSchema,
+  AttributionLedgerEntrySchema,
+  ScreenshotArtifactRecordSchema,
+  UpdateDetectionResultSchema,
   UIForgeError,
   ErrorCode,
   ErrorCategory,
@@ -2414,6 +2422,314 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
         decisionId: 'DDR-0123456789AB',
       }),
     ).toThrow();
+  });
+
+  it('49-50: validates ComponentIngestionRecord and ComponentVerificationReport contracts', () => {
+    const rev = {
+      revisionId: 'REV-0123456789AB',
+      implementationId: 'IMP-0123456789AB',
+      canonicalComponentId: 'CMP-INT-BUTTON',
+      sourceId: 'SRC-UIFORGE-SPEC',
+      packageVersion: '1.0.0',
+      isPinned: true,
+      contentDigest: sha256,
+      manifestHash: sha256,
+      metadataRevision: '1.0.0',
+      registrySchemaVersion: '1.0.0',
+      verificationPolicyVersion: '1.0.0',
+      licensePolicyVersion: '1.0.0',
+      environmentFingerprint: sha256,
+      dependencyFingerprint: sha256,
+      revisionStatus: 'PENDING_UPDATE',
+      files: [
+        {
+          relativePath: 'button.tsx',
+          role: 'entry',
+          byteSize: 120,
+          sha256,
+        },
+      ],
+      integrityDisclaimer:
+        'Content hashes provide integrity evidence only and are not cryptographic signatures.',
+    };
+    const att = {
+      attributionId: 'ATT-0123456789AB',
+      implementationId: 'IMP-0123456789AB',
+      canonicalComponentId: 'CMP-INT-BUTTON',
+      sourceId: 'SRC-UIFORGE-SPEC',
+      sourceRevision: '1.0.0',
+      sourceName: 'UIForge Specimen',
+      spdxExpression: 'Apache-2.0',
+      licenseScope: 'SOURCE',
+      consumptionMode: 'OWNED_ORIGINAL',
+      copyrightNotices: ['Copyright UIForge'],
+      requiredLicenseTextIncluded: true,
+      noticeFileRequired: false,
+      obligations: ['Preserve Apache-2.0 notice'],
+      redistributionPermitted: true,
+      modificationPermitted: true,
+    };
+    expect(AttributionLedgerEntrySchema.parse(att).attributionId).toBe('ATT-0123456789AB');
+    expect(ComponentLifecycleStateSchema.parse('VERIFICATION_PENDING')).toBe(
+      'VERIFICATION_PENDING',
+    );
+    const ing = {
+      ingestionId: 'ING-0123456789AB',
+      implementationId: 'IMP-0123456789AB',
+      canonicalComponentId: 'CMP-INT-BUTTON',
+      componentName: 'Button',
+      artifactKind: 'VERIFICATION_SPECIMEN',
+      lifecycleState: 'VERIFICATION_PENDING',
+      sourceId: 'SRC-UIFORGE-SPEC',
+      sourceType: 'LOCAL_DIRECTORY',
+      sourceLocation: 'fixtures/specimens/spec-button',
+      entryFile: 'button.tsx',
+      files: rev.files,
+      framework: 'react',
+      variantTag: 'default',
+      duplicateClassification: 'UNIQUE_NEW',
+      revision: rev,
+      extractedMetadata: {
+        extractionVersion: '1.0.0',
+        parserId: 'typescript-ast',
+        status: 'COMPLETE_STATIC',
+        componentName: 'Button',
+        framework: 'react',
+        directive: 'none',
+        namedExports: ['Button'],
+        reExports: [],
+        imports: [],
+        localFileEdges: [],
+        props: [],
+        events: ['onClick'],
+        slots: ['children'],
+        controlMode: 'STATIC',
+        variants: ['primary'],
+        cssCustomPropsUsed: ['--uif-color-surface'],
+        tokenRefsUsed: ['semantic.surface.canvas'],
+        responsiveDeclarations: [],
+        motionDeclarations: [],
+        themeHints: ['light'],
+        semanticElements: ['button'],
+        ariaAttributes: [],
+        unsupportedPatterns: [],
+        contradictions: [],
+        originBreakdown: { STATIC_EXTRACTED: 1 },
+        limitations: ['Static AST only; runtime unverified.'],
+      },
+      licenseEvaluation: {
+        policyVersion: '1.0.0',
+        disposition: 'APPROVED',
+        spdxExpression: 'Apache-2.0',
+        parsedSpdxTokens: ['Apache-2.0'],
+        sourceLicense: 'Apache-2.0',
+        fileSpecificLicenses: {},
+        assetLicenses: {},
+        fontLicenses: {},
+        aliasMatchDetected: false,
+        missingLicenseFile: false,
+        conflictingSignals: [],
+        blockingReasons: [],
+        conditions: [],
+        attributionEntries: [att],
+        legalCertificationDisclaimer:
+          'Policy enforcement check only; not automated legal certification.',
+      },
+      dependencyValidation: {
+        valid: true,
+        dependencyFingerprint: sha256,
+        zeroAdditionalDependencies: true,
+        lockfileParity: 'NOT_PROVIDED',
+        entries: [],
+        missingRequired: [],
+        undeclaredImports: [],
+        peerConflicts: [],
+        versionConflicts: [],
+        quarantinedPackages: [],
+        prohibitedPackages: [],
+        restrictedPackages: [],
+        externalNetworkDependencies: [],
+        duplicatePackages: [],
+        brokenLocalImports: [],
+        dynamicUnknownImports: [],
+        vulnerabilitySummary: 'Offline mode: vulnerability advisory scan unverified.',
+        blockingReasons: [],
+        warnings: [],
+      },
+      attributionLedger: [att],
+      screenshots: [],
+      eligibleForAdoption: false,
+      eligibilityBlockers: ['Mandatory verification gates pending.'],
+      limitations: ['Static ingestion does not verify runtime behavior.'],
+    };
+    expect(ComponentIngestionRecordSchema.parse(ing).implementationId).toBe('IMP-0123456789AB');
+    expect(() => ComponentIngestionRecordSchema.parse({ ...ing, extraField: true })).toThrow();
+    expect(() =>
+      ComponentIngestionRecordSchema.parse({ ...ing, entryFile: '../escape.tsx' }),
+    ).toThrow();
+
+    const gateIds = VerificationGateIdSchema.options;
+    const gateResults = gateIds.map((gateId) => ({
+      gateId,
+      status: VerificationGateStatusSchema.parse('PASSED'),
+      method: 'test-method',
+      toolExecuted: true,
+      toolIdentity: 'unit-test',
+      evidenceSummary: ['ok'],
+      diagnostics: [],
+      artifactRefs: [],
+      remediationSuggestions: [],
+      limitations: ['Scoped check only.'],
+    }));
+    const report = {
+      verificationId: 'VER-0123456789AB',
+      reportHash: sha256,
+      canonicalComponentId: 'CMP-INT-BUTTON',
+      implementationId: 'IMP-0123456789AB',
+      sourceId: 'SRC-UIFORGE-SPEC',
+      revisionId: 'REV-0123456789AB',
+      sourceContentHash: sha256,
+      extractedMetadataRevision: '1.0.0',
+      registrySnapshotHash: sha256,
+      licensePolicyVersion: '1.0.0',
+      dependencyFingerprint: sha256,
+      designSystemFingerprint: sha256,
+      verificationPolicyVersion: '1.0.0',
+      fixtureIdentity: 'spec-button',
+      environmentFingerprint: sha256,
+      trustTier: 'CONTROLLED_TRUSTED_SPECIMEN',
+      gateResults,
+      responsiveMeasurements: [],
+      accessibilityFindings: [],
+      axeCoreStatus: 'NOT_INSTALLED',
+      manualVerificationRequired: ['Screen-reader comprehension'],
+      screenshotArtifacts: [],
+      visualDiffs: [],
+      visualCritique: [],
+      attributionLedger: [att],
+      requiredApprovals: [],
+      unresolvedIssues: [],
+      verificationScope: 'Specimen verification only.',
+      publicationEligibility: {
+        eligible: true,
+        targetLifecycleState: 'ELIGIBLE_FOR_ADOPTION',
+        passedChecks: ['all-six-gates'],
+        blockingReasons: [],
+        requiredApprovals: [],
+        conditions: [],
+      },
+      limitations: ['Automated checks do not prove complete WCAG conformance.'],
+    };
+    expect(ComponentVerificationReportSchema.parse(report).verificationId).toBe('VER-0123456789AB');
+    const enrichedReport = ComponentVerificationReportSchema.parse({
+      ...report,
+      buildProofLevel: 'RUNTIME_MOUNT_PASSED',
+      adoptionTier: 'TRUSTED_FIXTURE_VERIFIED',
+      sourceRenderProvenance: {
+        sourceContentHash: sha256,
+        emittedJsHash: sha256,
+        runtimeKind: 'UIFORGE_COMPILED_JSX_DOM_SHIM',
+        mountedExport: 'ActionButton',
+        propsJson: '{"label":"Save"}',
+        phase09VarsHash: sha256,
+      },
+    });
+    expect(enrichedReport.buildProofLevel).toBe('RUNTIME_MOUNT_PASSED');
+    expect(enrichedReport.adoptionTier).toBe('TRUSTED_FIXTURE_VERIFIED');
+    expect(enrichedReport.sourceRenderProvenance?.runtimeKind).toBe(
+      'UIFORGE_COMPILED_JSX_DOM_SHIM',
+    );
+    const fullReactReport = ComponentVerificationReportSchema.parse({
+      ...report,
+      axeCoreStatus: 'EXECUTED',
+      axeVersion: '4.14.1',
+      axeSummary: {
+        passes: 12,
+        violations: 0,
+        incomplete: 1,
+        inapplicable: 48,
+        tags: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'],
+      },
+      buildProofLevel: 'FRAMEWORK_BUILD_PASSED',
+      adoptionTier: 'PRODUCTION_ELIGIBLE',
+      sourceRenderProvenance: {
+        sourceContentHash: sha256,
+        emittedJsHash: sha256,
+        runtimeKind: 'REACT_DOM',
+        mountedExport: 'ActionButton',
+        propsJson: '{"label":"Save"}',
+        fixturePropsHash: sha256,
+        phase09VarsHash: sha256,
+        designSystemHash: sha256,
+        dependencyLockfileHash: sha256,
+        reactVersion: '19.2.0',
+        reactDomVersion: '19.2.0',
+        buildTool: 'esbuild@0.28.2',
+      },
+    });
+    expect(fullReactReport.axeVersion).toBe('4.14.1');
+    expect(fullReactReport.sourceRenderProvenance?.reactVersion).toBe('19.2.0');
+    expect(() =>
+      ComponentVerificationReportSchema.parse({
+        ...report,
+        axeSummary: {
+          passes: -1,
+          violations: 0,
+          incomplete: 0,
+          inapplicable: 0,
+          tags: [],
+        },
+      }),
+    ).toThrow();
+    expect(() =>
+      ComponentVerificationReportSchema.parse({
+        ...report,
+        adoptionTier: 'FAKE_CERTIFIED',
+      }),
+    ).toThrow();
+    expect(() =>
+      ComponentVerificationReportSchema.parse({
+        ...report,
+        sourceRenderProvenance: {
+          sourceContentHash: sha256,
+          emittedJsHash: 'not-a-hash',
+          runtimeKind: 'UIFORGE_COMPILED_JSX_DOM_SHIM',
+          mountedExport: 'ActionButton',
+          propsJson: '{}',
+          phase09VarsHash: sha256,
+        },
+      }),
+    ).toThrow();
+    expect(() =>
+      ComponentVerificationReportSchema.parse({ ...report, gateResults: gateResults.slice(0, 5) }),
+    ).toThrow();
+    expect(() =>
+      ScreenshotArtifactRecordSchema.parse({
+        artifactId: 'BAD',
+      }),
+    ).toThrow();
+    expect(
+      UpdateDetectionResultSchema.parse({
+        implementationId: 'IMP-0123456789AB',
+        previousRevisionId: 'REV-0123456789AB',
+        classification: 'COMPATIBLE_UPDATE',
+        changedFiles: ['button.tsx'],
+        changedDimensions: ['source'],
+        invalidatedCacheScopes: ['build-verification'],
+        breakingReasons: [],
+        requiresReVerification: true,
+        upstreamChecked: false,
+        offlineMode: true,
+        summary: 'Local source file changed.',
+      }).requiresReVerification,
+    ).toBe(true);
+    expect(
+      DiscoveryQuerySchema.parse({
+        executableOnly: true,
+        verifiedOnly: true,
+        screenshotAvailableOnly: true,
+      }).verifiedOnly,
+    ).toBe(true);
   });
 
   it('instantiates and serializes UIForgeError with correct taxonomy', () => {
