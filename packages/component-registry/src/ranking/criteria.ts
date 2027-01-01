@@ -92,8 +92,11 @@ export function evaluateEightCriteria(
         posNote(positive, `Primary category '${d.primaryCategory}' matches slot category.`);
         evidence.push(`primaryCategory=${d.primaryCategory}`);
       } else if (d.secondaryCategories.includes(req.expectedCategory)) {
-        score += 0.4;
-        posNote(positive, `Secondary category includes '${req.expectedCategory}'.`);
+        score += 0.1;
+        posNote(
+          positive,
+          `Secondary category includes '${req.expectedCategory}' (lower precedence than primary category match).`,
+        );
         evidence.push(`secondaryCategories includes ${req.expectedCategory}`);
       } else {
         score -= 2.0;
