@@ -398,3 +398,67 @@ export function rankSlotCandidates(
 /**
  * Ranks candidate slates independently for every requested page slot.
  */
+export function rankPageSlots(
+  byId: ReadonlyMap<string, ComponentDescriptor>,
+  registryId: string,
+  registryHash: string,
+  requests: ReadonlyArray<RankingSlotRequest>,
+): MultiSlotRankingResult {
+  if (requests.length === 0) {
+    throw new UIForgeError({
+      code: ErrorCode.ERR_VALIDATION_SCHEMA_MISMATCH,
+      category: ErrorCategory.VALIDATION,
+      message: 'rankPageSlots requires at least one RankingSlotRequest.',
+      remediationHint: 'Provide one or more page slot ranking requests.',
+    });
+  }
+  const seenSlots = new Set<string>();
+  const slotRankings: ComponentRankingResult[] = [];
+  for (const r of requests) {
+    if (seenSlots.has(r.slotId)) {
+      throw new UIForgeError({
+        code: ErrorCode.ERR_VALIDATION_SCHEMA_MISMATCH,
+        category: ErrorCategory.VALIDATION,
+        message: `Duplicate slotId '${r.slotId}' in rankPageSlots.`,
+        remediationHint: 'Assign a unique slotId to every page slot.',
+      });
+    }
+    seenSlots.add(r.slotId);
+    slotRankings.push(rankSlotCandidates(byId, registryId, registryHash, r));
+  }
+
+  const blockedSlots = slotRankings
+    .filter((s) => s.outcome === 'BLOCKED_PROVENANCE')
+    .map((s) => s.slotId);
+  const noViableSlots = slotRankings
+    .filter((s) => s.outcome === 'NO_VIABLE_CANDIDATES' || s.outcome === 'INSUFFICIENT_CONTEXT')
+    .map((s) => s.slotId);
+  const tiedSlots = slotRankings
+    .filter((s) => s.outcome === 'TIE_REQUIRES_APPROVAL')
+    .map((s) => s.slotId);
+
+  const warnings: string[] = [];
+  if (blockedSlots.length > 0)
+    warnings.push(`Blocked provenance slot(s): ${blockedSlots.join(', ')}.`);
+  if (noViableSlots.length > 0)
+    warnings.push(`Slots with no viable candidates: ${noViableSlots.join(', ')}.`);
+  if (tiedSlots.length > 0)
+    warnings.push(`Slots with unresolved ties requiring approval: ${tiedSlots.join(', ')}.`);
+
+  const rankingSetHash = sha256({
+    registryHash,
+    slotHashes: slotRankings.map((s) => ({ slotId: s.slotId, hash: s.rankingHash })),
+  });
+
+  const out = MultiSlotRankingResultSchema.parse({
+    rankingSetHash,
+    registryId,
+    registryHash,
+    slotRankings,
+    blockedSlots,
+    noViableSlots,
+    tiedSlots,
+    warnings,
+  });
+  return deepFreeze(out) as MultiSlotRankingResult;
+}
