@@ -1,0 +1,174 @@
+import type {
+  ComponentDescriptor,
+  CompositionDimensionDiagnostic,
+  CompositionPageSlotSpec,
+  VisualizationSlotSpec,
+} from '@uiforge/contracts';
+
+/**
+ * Single authoritative mapping from visualization data shapes to recommended component IDs.
+ * Shared by dimension scoring, readiness enforcement, and adaptive beam equivalence bucketing.
+ */
+export const DATA_SHAPE_TO_COMPONENT_HINTS: Readonly<Record<string, ReadonlyArray<string>>> = {
+  'time-series': ['CMP-CHRT-LINE-SERIES', 'CMP-CHRT-AREA-VOLUME', 'CMP-CHRT-KPI-TREND'],
+  'category-comparison': ['CMP-CHRT-BAR-COMPARISON', 'CMP-TBL-COMPARISON', 'CMP-TBL-SORTABLE'],
+  'part-to-whole': ['CMP-CHRT-PART-TO-WHOLE'],
+  correlation: ['CMP-CHRT-SCATTER-CORRELATION'],
+  distribution: ['CMP-CHRT-DISTRIBUTION'],
+  'single-kpi': [
+    'CMP-CARD-METRIC',
+    'CMP-DATA-STATISTIC',
+    'CMP-CHRT-KPI-TREND',
+    'CMP-DASH-KPI-SUMMARY',
+  ],
+  'tabular-record-set': [
+    'CMP-TBL-BASIC-DATA',
+    'CMP-TBL-SORTABLE',
+    'CMP-TBL-FILTERABLE',
+    'CMP-TBL-SELECTABLE-ROWS',
+    'CMP-TBL-DENSE-OPERATIONAL',
+    'CMP-TBL-PAGINATED-VIRTUAL',
+  ],
+};
+
+export function matchesDataShape(d: ComponentDescriptor, dataShape: string): boolean {
+  const ideal = DATA_SHAPE_TO_COMPONENT_HINTS[dataShape];
+  if (ideal?.includes(d.id)) return true;
+  const hay =
+    `${d.family} ${d.name} ${d.description} ${d.capabilities.join(' ')} ${d.searchTerms.join(' ')}`.toLowerCase();
+  switch (dataShape) {
+    case 'time-series':
+      return (
+        d.primaryCategory === 'charts' &&
+        /\b(?:line[- ]series|time[- ]series|area[- ]volume|trend|temporal)\b/.test(hay) &&
+        !/\b(?:pie|donut|part[- ]to[- ]whole|scatter|distribution|histogram)\b/.test(
+          d.family.toLowerCase(),
+        )
+      );
+    case 'category-comparison':
+      return (
+        (d.primaryCategory === 'charts' && /\b(?:bar|column|comparison)\b/.test(hay)) ||
+        (d.primaryCategory === 'tables' && /\b(?:comparison|sortable)\b/.test(hay))
+      );
+    case 'part-to-whole':
+      return (
+        d.primaryCategory === 'charts' &&
+        /\b(?:part[- ]to[- ]whole|pie|donut|proportion)\b/.test(hay)
+      );
+    case 'correlation':
+      return d.primaryCategory === 'charts' && /\b(?:scatter|correlation|bubble)\b/.test(hay);
+    case 'distribution':
+      return (
+        d.primaryCategory === 'charts' &&
+        /\b(?:distribution|histogram|box[- ]plot|density)\b/.test(hay)
+      );
+    case 'single-kpi':
+      return /\b(?:kpi|metric|statistic|stat summary)\b/.test(hay);
+    case 'tabular-record-set':
+      return d.primaryCategory === 'tables';
+    default:
+      return true;
+  }
+}
+
+export interface VizSlotPair {
+  slot: CompositionPageSlotSpec;
+  d: ComponentDescriptor;
+  v: VisualizationSlotSpec;
+}
+
+export interface VizPolicyEvaluation {
+  applicable: boolean;
+  vizItems: ReadonlyArray<{ slot: CompositionPageSlotSpec; descriptor: ComponentDescriptor }>;
+  tableItems: ReadonlyArray<{ slot: CompositionPageSlotSpec; descriptor: ComponentDescriptor }>;
+  specs: VizSlotPair[];
+  diagnostics: CompositionDimensionDiagnostic[];
+  mandatoryConflicts: CompositionDimensionDiagnostic[];
+  conditionalItems: CompositionDimensionDiagnostic[];
+  advisoryWarnings: CompositionDimensionDiagnostic[];
+  scorePenalty: number;
+  positiveFactors: string[];
+  negativeFactors: string[];
+  evidence: string[];
+}
+
+export function isVisualizationItem(
+  slot: CompositionPageSlotSpec,
+  descriptor: ComponentDescriptor,
+): boolean {
+  return (
+    slot.visualizationSpec !== undefined ||
+    descriptor.primaryCategory === 'charts' ||
+    descriptor.family.toLowerCase().includes('kpi') ||
+    descriptor.family.toLowerCase().includes('metric') ||
+    descriptor.family.toLowerCase().includes('statistic')
+  );
+}
+
+/**
+ * Context-aware visualization correctness & readiness policy.
+ * Distinguishes:
+ * - MANDATORY_CONFLICT (BLOCKS_COMPOSITION): incompatible units/unseparated currencies/conflicting
+ *   semantic colors on same metric, confirmed inappropriate encoding on a mandatory task, or missing
+ *   required accessible alternative.
+ * - CONDITIONAL_EVIDENCE (REQUIRES_CONDITION_OR_APPROVAL): missing VisualizationSlotSpec, partial
+ *   unit/currency context, or unlabeled mixed timezones/dates.
+ * - ADVISORY_WARNING (ADVISORY_ONLY): library fragmentation, minor precision/palette differences,
+ *   direct-labeled legend omission, or justified exceptions.
+ */
+export function evaluateVisualizationPolicy(
+  assignment: ReadonlyArray<{ slot: CompositionPageSlotSpec; descriptor: ComponentDescriptor }>,
+): VizPolicyEvaluation {
+  const vizItems = assignment.filter((a) => isVisualizationItem(a.slot, a.descriptor));
+  const tableItems = assignment.filter((a) => a.descriptor.primaryCategory === 'tables');
+
+  if (vizItems.length === 0) {
+    return {
+      applicable: false,
+      vizItems,
+      tableItems,
+      specs: [],
+      diagnostics: [],
+      mandatoryConflicts: [],
+      conditionalItems: [],
+      advisoryWarnings: [],
+      scorePenalty: 0,
+      positiveFactors: [
+        'Page contains no visualization, chart, or KPI slots; dimension marked NOT_APPLICABLE.',
+      ],
+      negativeFactors: [],
+      evidence: ['zeroVisualizationSlots=true'],
+    };
+  }
+
+  const positive: string[] = [];
+  const negative: string[] = [];
+  const diagnostics: CompositionDimensionDiagnostic[] = [];
+  const evidence: string[] = [`vizSlots=${vizItems.length}`, `tableSlots=${tableItems.length}`];
+  let penalty = 0;
+
+  const specs: VizSlotPair[] = [...vizItems, ...tableItems]
+    .filter((a) => a.slot.visualizationSpec !== undefined)
+    .map((a) => ({ slot: a.slot, d: a.descriptor, v: a.slot.visualizationSpec! }));
+
+  const reqRefs = (items: ReadonlyArray<VizSlotPair>): string[] => [
+    ...new Set(items.flatMap((x) => x.slot.requirementIds)),
+  ];
+  const compIds = (items: ReadonlyArray<VizSlotPair>): ComponentDescriptor['id'][] => [
+    ...new Set(items.map((x) => x.d.id)),
+  ];
+  const seriesKeys = (items: ReadonlyArray<VizSlotPair>): string[] => [
+    ...new Set(items.map((x) => x.v.metricKey).filter((m): m is string => Boolean(m))),
+  ];
+
+  const pushDiag = (d: CompositionDimensionDiagnostic, pen: number, neg?: string) => {
+    penalty += pen;
+    diagnostics.push(d);
+    if (neg) negative.push(neg);
+  };
+
+  const mandatoryConflicts = diagnostics.filter((d) => d.enforcementClass === 'MANDATORY_CONFLICT');
+  const conditionalItems = diagnostics.filter((d) => d.enforcementClass === 'CONDITIONAL_EVIDENCE');
+  const advisoryWarnings = diagnostics.filter((d) => d.enforcementClass === 'ADVISORY_WARNING');
+  return { applicable: true, vizItems, tableItems, specs, diagnostics, mandatoryConflicts, conditionalItems, advisoryWarnings, scorePenalty: penalty, positiveFactors: positive, negativeFactors: negative, evidence };
+}
