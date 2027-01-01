@@ -12,6 +12,27 @@ import {
 import { MAX_RECURSION_DEPTH } from '../shared/security.js';
 import { C38_SEED_TOKEN_PATHS } from '../shared/validation.js';
 
+export function collectRequiredChildIds(
+  byId: ReadonlyMap<string, ComponentDescriptor>,
+  root: ComponentDescriptor,
+): string[] {
+  const children = new Set<string>();
+  const visited = new Set<string>([root.id]);
+  const walk = (node: ComponentDescriptor, depth: number): void => {
+    if (depth >= MAX_RECURSION_DEPTH) return;
+    for (const rel of node.compositionRelations) {
+      if (!rel.required || rel.relation === 'alternative-to') continue;
+      if (visited.has(rel.targetId)) continue;
+      visited.add(rel.targetId);
+      children.add(rel.targetId);
+      const child = byId.get(rel.targetId);
+      if (child) walk(child, depth + 1);
+    }
+  };
+  walk(root, 0);
+  return [...children].sort();
+}
+
 export interface ExpandedCompositionInfo {
   requiredChildrenBySlot: Map<string, string[]>;
   allRequiredChildren: string[];
