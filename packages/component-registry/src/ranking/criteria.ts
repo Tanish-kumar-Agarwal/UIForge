@@ -682,6 +682,156 @@ export function evaluateEightCriteria(
   }
 
   // =========================================================================
+  // 6. CUSTOMIZATION (default 8% — independent deep evaluation!)
+  // =========================================================================
+  {
+    let score = 5.0;
+    const evidence: string[] = [];
+    const positive: string[] = [];
+    const negative: string[] = [];
+    const missing: string[] = [];
+    const constraints: string[] = [];
+
+    if (d.tokenDependencies.noHardcodedValues) {
+      score += 1.3;
+      posNote(
+        positive,
+        'Token-driven styling (noHardcodedValues=true) supports rebranding without forks.',
+      );
+    } else {
+      score -= 2.2;
+      posNote(
+        negative,
+        'Contains hardcoded styling values requiring manual source edits to customize.',
+      );
+    }
+
+    if (m) {
+      const seedCount = m.stylingRequirements.baseArchitectureSeedRoles.length;
+      if (seedCount === 0) {
+        score += 0.5;
+        posNote(positive, 'Zero C38 seed-token overrides needed for full customization.');
+      } else {
+        score -= Math.min(0.8, seedCount * 0.2);
+        posNote(negative, `Depends on ${seedCount} C38 base-architecture seed token(s).`);
+      }
+
+      const populatedDims = [
+        m.variantDimensions.visual,
+        m.variantDimensions.size,
+        m.variantDimensions.density,
+        m.variantDimensions.layout,
+        m.variantDimensions.interaction,
+        m.variantDimensions.state,
+        m.variantDimensions.theme,
+      ].filter((a) => a.length > 0).length;
+      score += Math.min(1.4, (populatedDims - 2) * 0.3);
+      evidence.push(`variantDimensions=${populatedDims}/7`);
+      if (populatedDims >= 5) {
+        posNote(positive, `High variant flexibility (${populatedDims}/7 structured dimensions).`);
+      } else if (req.requireVariantFlexibility && populatedDims < 4) {
+        score -= 1.0;
+        posNote(
+          negative,
+          `Limited variant flexibility (${populatedDims}/7) for requireVariantFlexibility=true.`,
+        );
+      }
+
+      const totalVariantOpts =
+        m.variantDimensions.visual.length +
+        m.variantDimensions.size.length +
+        m.variantDimensions.density.length +
+        m.variantDimensions.layout.length;
+      if (totalVariantOpts >= 8) {
+        score += 0.4;
+        posNote(
+          positive,
+          `Rich preset matrix (${totalVariantOpts} visual/size/density/layout options).`,
+        );
+      }
+
+      if (
+        m.stylingRequirements.themeCompatibility === 'DUAL_THEME_CAPABLE' ||
+        m.stylingRequirements.themeCompatibility === 'THEME_AGNOSTIC'
+      ) {
+        score += 0.6;
+        posNote(positive, 'Full theme adaptability without custom overrides.');
+      } else if (req.requireThemingFlexibility) {
+        score -= 1.5;
+        posNote(
+          negative,
+          `Theme mode '${m.stylingRequirements.themeCompatibility}' restricts theming flexibility.`,
+        );
+      }
+
+      if (!m.stylingRequirements.tailwindRequired) {
+        score += 0.5;
+        posNote(positive, 'Styling-system agnostic (Tailwind not required).');
+      } else {
+        score -= 0.7;
+        posNote(negative, 'Tightly coupled to Tailwind utility classes.');
+      }
+
+      if (m.stylingRequirements.brownfieldAdaptable) {
+        score += 0.4;
+        posNote(positive, 'Explicitly adaptable to brownfield token systems.');
+      }
+
+      const configurableProps = m.props.filter(
+        (p) =>
+          p.controlMode === 'CONTROLLED' ||
+          p.controlMode === 'DUAL' ||
+          (p.allowedValues?.length ?? 0) > 0,
+      ).length;
+      score += Math.min(0.8, configurableProps * 0.25);
+      evidence.push(`configurableProps=${configurableProps}/${m.props.length}`);
+      if (m.props.some((p) => Boolean(p.a11yImplications))) {
+        score += 0.3;
+        posNote(positive, 'Documents accessibility-preserving prop constraints.');
+      }
+
+      // Integration coupling via required composition children
+      const reqChildren = d.compositionRelations.filter((r) => r.required).length;
+      if (reqChildren >= 2) {
+        score -= Math.min(1.0, reqChildren * 0.35);
+        posNote(
+          negative,
+          `Coupled to ${reqChildren} required child component(s); customization affects composite subtree.`,
+        );
+      }
+
+      if (req.customizationPriority === 'HIGH' && m.variantDimensions.density.length === 0) {
+        score -= 0.6;
+        posNote(negative, 'No density configurability declared under HIGH customizationPriority.');
+      }
+      constraints.push(`customizationPriority=${req.customizationPriority}`);
+    }
+
+    if (d.availabilityStatus === 'UIFORGE_DESCRIPTOR') {
+      missing.push(
+        'Descriptor-only: source-copy modification effort cannot be measured until emitted.',
+      );
+    }
+
+    results.push(
+      buildEval({
+        criterion: 'customization',
+        score,
+        weight: weights.customization,
+        confidence: m ? 'MEDIUM' : 'LOW',
+        verificationStatus: 'STATIC_METADATA',
+        evidence,
+        positiveFactors: positive,
+        negativeFactors: negative,
+        missingEvidence: missing,
+        relevantConstraints: constraints,
+        rationale:
+          'Evaluates token adaptability, variant flexibility, theme/density/typography configurability, a11y-safe props, Tailwind coupling, and child integration coupling.',
+      }),
+    );
+  }
+
+  // =========================================================================
 
   return results;
 }
