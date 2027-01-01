@@ -1026,4 +1026,318 @@ describe('Phase 10.5 — Intelligent Component Composition Engine & CDR (Contrac
     );
   });
 
+  it('enforces all Phase 2 zero-trust P1 remediations (granularity, slotId/hash integrity, large weights, destructive exclusion, locked exclusions, rank-10+ feasibility)', () => {
+    const reg = getCanonicalComponentRegistry();
+
+    // 1. RG-GRANULARITY: dashboard shells never enter focused table/chart slots even under max design fit
+    const tblRank = reg.rankSlotCandidates({
+      slotId: 'gran-tbl',
+      slotRole: 'Sortable ledger table',
+      expectedCategory: 'tables',
+      required: true,
+      visualDirectionIds: ['VDIR-DATA-DENSE'],
+      weightOverrides: { designCompatibility: 0.9, functionalSuitability: 0.1 },
+      discoveryResult: reg.discover({ categories: ['tables'] }),
+    });
+    expect(tblRank.rankedCandidates.some((c) => c.componentId === 'CMP-DASH-ANALYTICAL')).toBe(
+      false,
+    );
+    expect(
+      tblRank.eliminatedCandidates
+        .find((c) => c.componentId === 'CMP-DASH-ANALYTICAL')
+        ?.failedGates.includes('RG-GRANULARITY'),
+    ).toBe(true);
+
+    const formRank = reg.rankSlotCandidates({
+      slotId: 'gran-form',
+      slotRole: 'Standalone contact form',
+      expectedCategory: 'forms',
+      required: true,
+      discoveryResult: reg.discover({ categories: ['forms'] }),
+    });
+    expect(formRank.rankedCandidates.some((c) => c.componentId === 'CMP-MODL-FORM-DIALOG')).toBe(
+      false,
+    );
+
+    const cardRank = reg.rankSlotCandidates({
+      slotId: 'gran-card',
+      slotRole: 'Product summary card',
+      expectedCategory: 'cards',
+      required: true,
+      discoveryResult: reg.discover({ categories: ['cards'] }),
+    });
+    expect(cardRank.rankedCandidates.some((c) => c.componentId === 'CMP-ECOM-PRODUCT-DETAIL')).toBe(
+      false,
+    );
+
+    // 2. CG-PROV-SLOTID & CG-PROV-INT: foreign slotId and tampered rankingHash/score rejected
+    const foreignSlotRes = reg.composePage({
+      pageId: 'p-foreign-slot',
+      pageTitle: 'Foreign Slot Check',
+      pageArchetype: 'GENERAL',
+      requiredRequirementIds: [],
+      slots: [
+        {
+          slotId: 'other-slot',
+          slotRole: 'Table',
+          pageRegion: 'main',
+          required: true,
+          requirementIds: [],
+          ranking: tblRank,
+        },
+      ],
+    });
+    expect(foreignSlotRes.outcome).toBe('BLOCKED_PROVENANCE');
+
+    const tamperedHashRes = reg.composePage({
+      pageId: 'p-tampered-hash',
+      pageTitle: 'Tampered Hash Check',
+      pageArchetype: 'GENERAL',
+      requiredRequirementIds: [],
+      slots: [
+        {
+          slotId: 'gran-tbl',
+          slotRole: 'Table',
+          pageRegion: 'main',
+          required: true,
+          requirementIds: [],
+          ranking: { ...tblRank, rankingHash: 'f'.repeat(64) },
+        },
+      ],
+    });
+    expect(tamperedHashRes.outcome).toBe('BLOCKED_PROVENANCE');
+
+    const tamperedScoreRes = reg.composePage({
+      pageId: 'p-tampered-score',
+      pageTitle: 'Tampered Score Check',
+      pageArchetype: 'GENERAL',
+      requiredRequirementIds: [],
+      slots: [
+        {
+          slotId: 'gran-tbl',
+          slotRole: 'Table',
+          pageRegion: 'main',
+          required: true,
+          requirementIds: [],
+          ranking: {
+            ...tblRank,
+            rankedCandidates: [
+              { ...tblRank.rankedCandidates[0]!, totalWeightedScore: 9.99 },
+              ...tblRank.rankedCandidates.slice(1),
+            ],
+          },
+        },
+      ],
+    });
+    expect(tamperedScoreRes.outcome).toBe('BLOCKED_PROVENANCE');
+
+    // 3. Large finite positive weight ratios normalize cleanly (RawRankingWeightsSchema)
+    const bigW = reg.rankSlotCandidates({
+      slotId: 'big-w',
+      slotRole: 'Table',
+      expectedCategory: 'tables',
+      required: true,
+      weightOverrides: { accessibility: 1e9 },
+      discoveryResult: reg.discover({ ids: ['CMP-TBL-SORTABLE'] }),
+    });
+    expect(bigW.effectiveWeights.accessibility).toBe(1);
+
+    // 4. Negated destructive confirmation dialog must NOT return CMP-MODL-DESTRUCTIVE-CONFIRM
+    const noDestr = reg.discover({
+      naturalLanguageQuery: 'Do not show a destructive confirmation dialog.',
+    });
+    expect(noDestr.status).toBe('NO_COMPATIBLE_COMPONENTS');
+    expect(noDestr.parsedNaturalLanguage?.detectedExclusions).toContain('no-destructive-confirm');
+    expect(noDestr.matches.some((m) => m.descriptor.id === 'CMP-MODL-DESTRUCTIVE-CONFIRM')).toBe(
+      false,
+    );
+
+    // 5. Locked brownfield carousel under page-level noCarousels fails closed
+    const carRank = reg.rankSlotCandidates({
+      slotId: 'lk-car',
+      slotRole: 'Interactive',
+      required: true,
+      discoveryResult: reg.discover({ ids: ['CMP-INT-CAROUSEL'] }),
+    });
+    const lkBlocked = reg.composePage({
+      pageId: 'lk-blocked',
+      pageTitle: 'Locked Excluded Carousel',
+      pageArchetype: 'GENERAL',
+      requiredRequirementIds: [],
+      noCarousels: true,
+      slots: [
+        {
+          slotId: 'lk-car',
+          slotRole: 'Interactive',
+          pageRegion: 'main',
+          required: true,
+          lockedComponentId: 'CMP-INT-CAROUSEL',
+          requirementIds: [],
+          ranking: carRank,
+        },
+      ],
+    });
+    expect(lkBlocked.outcome).toBe('NO_VIABLE_COMPOSITION');
+
+    // 6. Rank-10 globally necessary candidate survives equivalence-bucket adaptive beam search
+    const tblBase = reg.getById('CMP-TBL-BASIC-DATA')!;
+    const mk10 = (id: ComponentId, depPkg?: string): ComponentDescriptor => ({
+      ...structuredClone(tblBase),
+      id,
+      name: `Syn10 ${id}`,
+      runtimeDependencies: depPkg
+        ? [
+            {
+              packageName: depPkg,
+              scope: 'required-when-implemented',
+              spdxId: 'MIT',
+              installedInWorkspace: false,
+              reason: 'Test required dep.',
+            },
+          ]
+        : [],
+      metadata: {
+        ...structuredClone(tblBase.metadata!),
+        dependencyProfile: {
+          ...structuredClone(tblBase.metadata!.dependencyProfile),
+          zeroDependencyPattern: !depPkg,
+          requiredDependencies: depPkg
+            ? [
+                {
+                  packageName: depPkg,
+                  spdxId: 'MIT',
+                  localAvailability: 'NOT_INSTALLED',
+                  approvalRequired: true,
+                  reason: 'Test required dep.',
+                },
+              ]
+            : [],
+          adoptionReadiness: depPkg ? 'APPROVAL_REQUIRED' : 'IMMEDIATELY_COMPATIBLE',
+        },
+      },
+    });
+    const ten = [
+      ...Array.from({ length: 9 }, (_, i) =>
+        mk10(`CMP-TBL-TEN-${i + 1}` as ComponentId, '@conflict/ten-pkg'),
+      ),
+      mk10('CMP-TBL-TEN-10' as ComponentId),
+    ];
+    const ext10 = reg.extend(ten);
+    const rk10 = ext10.rankSlotCandidates({
+      slotId: 'ten-slot',
+      slotRole: 'Table slot',
+      expectedCategory: 'tables',
+      required: true,
+      allowApprovalRequiredDeps: true,
+      weightOverrides: {
+        maintenanceStatus: 0.6,
+        dependencyCost: 0.01,
+        functionalSuitability: 0.39,
+      },
+      projectContext: { deprecationNotes: { 'CMP-TBL-TEN-10': 'Legacy zero-dep fallback.' } },
+      discoveryResult: ext10.discover({ ids: ten.map((x) => x.id) }),
+    });
+    expect(rk10.rankedCandidates[9]!.componentId).toBe('CMP-TBL-TEN-10');
+    const c10 = ext10.composePage({
+      pageId: 'rank10-test',
+      pageTitle: 'Rank-10 Feasible',
+      pageArchetype: 'DASHBOARD',
+      requiredRequirementIds: [],
+      allowApprovalRequiredDeps: false,
+      searchOptions: {
+        exactThreshold: 1,
+        initialBeamPerSlot: 5,
+        maxBeamWidth: 8,
+        maxSearchStates: 100,
+      },
+      slots: [
+        {
+          slotId: 'ten-slot',
+          slotRole: 'Table slot',
+          pageRegion: 'main',
+          required: true,
+          requirementIds: [],
+          ranking: rk10,
+        },
+      ],
+    });
+    expect(['COMPOSED', 'COMPOSED_WITH_CONDITIONS']).toContain(c10.outcome);
+    expect(c10.selectedAssignments[0]!.componentId).toBe('CMP-TBL-TEN-10');
+    expect(c10.searchReport.expansionPasses).toBe(1);
+
+    // 7. Direct RG-LICENSE gate on restricted OS-DASH-05 (CMP-DASH-MONITORING)
+    const monRank = reg.rankSlotCandidates({
+      slotId: 'mon-lic',
+      slotRole: 'Monitoring dashboard',
+      expectedCategory: 'dashboards',
+      required: true,
+      allowRestrictedLicenses: false,
+      discoveryResult: reg.discover({ ids: ['CMP-DASH-MONITORING', 'CMP-DASH-ANALYTICAL'] }),
+    });
+    const monElim = monRank.eliminatedCandidates.find(
+      (c) => c.componentId === 'CMP-DASH-MONITORING',
+    );
+    expect(monElim?.failedGates).toContain('RG-LICENSE');
+
+    // 8. Transitive CG-QUARANTINE-CLOSURE: unblocked parent with quarantined required DAG child
+    const blockedParentBase = reg.getById('CMP-TBL-SORTABLE' as ComponentId)!;
+    const blockedChild: ComponentDescriptor = {
+      ...structuredClone(blockedParentBase),
+      id: 'CMP-TBL-SYNTH-BLK-CHILD' as ComponentId,
+      name: 'Synthetic Blocked Child',
+      availabilityStatus: 'ABSTRACT_PATTERN',
+      license: {
+        ...structuredClone(blockedParentBase.license),
+        status: 'BLOCKED_INELIGIBLE',
+      },
+      metadata: {
+        ...structuredClone(blockedParentBase.metadata!),
+        licensing: {
+          ...structuredClone(blockedParentBase.metadata!.licensing),
+          classification: 'QUARANTINED',
+        },
+      },
+    };
+    const cleanParent: ComponentDescriptor = {
+      ...structuredClone(blockedParentBase),
+      id: 'CMP-TBL-SYNTH-PARENT' as ComponentId,
+      name: 'Synthetic Parent With Blocked Child',
+      compositionRelations: [
+        {
+          targetId: 'CMP-TBL-SYNTH-BLK-CHILD' as ComponentId,
+          relation: 'uses-primitive',
+          required: true,
+          notes: 'Synthetic quarantine closure test.',
+        },
+      ],
+    };
+    const extQ = reg.extend([blockedChild, cleanParent]);
+    const qRank = extQ.rankSlotCandidates({
+      slotId: 'q-slot',
+      slotRole: 'Table slot',
+      expectedCategory: 'tables',
+      required: true,
+      discoveryResult: extQ.discover({ ids: ['CMP-TBL-SYNTH-PARENT'] }),
+    });
+    const qComp = extQ.composePage({
+      pageId: 'q-closure-test',
+      pageTitle: 'Quarantine Closure Test',
+      pageArchetype: 'DASHBOARD',
+      requiredRequirementIds: [],
+      slots: [
+        {
+          slotId: 'q-slot',
+          slotRole: 'Table slot',
+          pageRegion: 'main',
+          required: true,
+          requirementIds: [],
+          ranking: qRank,
+        },
+      ],
+    });
+    expect(qComp.outcome).toBe('NO_VIABLE_COMPOSITION');
+    expect(
+      qComp.rejectedAlternatives.some((r) => r.rationale.includes('CG-QUARANTINE-CLOSURE')),
+    ).toBe(true);
+  });
 });
