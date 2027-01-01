@@ -17,6 +17,7 @@ import {
   findBlockedExternalMatch,
   isExternalCandidateBlocked,
 } from '../shared/external-ecosystem.js';
+import { evaluateSlotPlacementCompatibility } from '../shared/placement.js';
 
 export interface ProvenanceEvaluation {
   blocked: boolean;
@@ -606,6 +607,42 @@ export function evaluateCandidateHardGates(
     ),
   );
   if (granFail) failedGates.push('RG-GRANULARITY');
+
+  // 11. Region, orientation, and structural slot-placement compatibility (shared with Phase 10.5!)
+  const placement = evaluateSlotPlacementCompatibility(d, {
+    slotRole: req.slotRole,
+    pageRegion: req.pageRegion,
+    expectedCategory: req.expectedCategory,
+    orientation: req.orientation,
+    preferredRegions: req.preferredRegions,
+    prohibitedRegions: req.prohibitedRegions,
+    containerWidthPx: req.containerWidthPx,
+    isReadOnlySimpleSlot: req.isReadOnlySimpleSlot,
+  });
+  const placementPass = placement.status !== 'INCOMPATIBLE' || req.allowAdaptedPlacement === true;
+  if (placement.status === 'INCOMPATIBLE' && req.allowAdaptedPlacement === true) {
+    conditions.push(`Adapted placement override active: ${placement.reason}`);
+  } else if (
+    placement.status === 'CONDITIONAL_ADAPTATION' ||
+    placement.status === 'UNKNOWN_COMPATIBILITY'
+  ) {
+    conditions.push(`Placement status '${placement.status}': ${placement.reason}`);
+  }
+  gates.push(
+    makeGate(
+      'RG-PLACEMENT',
+      'Candidate must be structurally compatible with target region, orientation, and slot responsibility.',
+      placementPass,
+      !placementPass
+        ? 'VIOLATED'
+        : placement.status === 'CONDITIONAL_ADAPTATION' ||
+            placement.status === 'UNKNOWN_COMPATIBILITY'
+          ? 'UNVERIFIED'
+          : 'VERIFIED',
+      placement.reason,
+    ),
+  );
+  if (!placementPass) failedGates.push('RG-PLACEMENT');
 
   return {
     passed: failedGates.length === 0,
