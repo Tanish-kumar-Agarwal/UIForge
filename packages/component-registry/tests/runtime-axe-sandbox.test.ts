@@ -28,7 +28,6 @@ if (requireBrowser && !hasPlaywright) {
   throw new Error('UIFORGE_REQUIRE_BROWSER=1 set, but Playwright/Chromium is unavailable.');
 }
 const browserAdapter = createPlaywrightBrowserAdapter();
-const sandboxProbe = probeContainerSandbox();
 
 describe('Phase 10.6–10.7 — Real React 19 Runtime, axe-core, Adversarial Provenance & OS Sandbox', () => {
   it('verifies real React 19 + React DOM + esbuild availability (no fake shim fallback)', () => {
@@ -360,10 +359,11 @@ describe('Phase 10.6–10.7 — Real React 19 Runtime, axe-core, Adversarial Pro
       }),
     ).toThrow(/sensitive/i);
 
+    const liveProbe = probeContainerSandbox();
     if (requireSandbox) {
-      expect(sandboxProbe.available).toBe(true);
+      expect(liveProbe.available).toBe(true);
     }
-    if (sandboxProbe.available) {
+    if (liveProbe.available) {
       const selfTest = runSandboxAdversarialSelfTest();
       console.info(`[UIFORGE_SANDBOX] ${JSON.stringify(selfTest)}`);
       expect(selfTest.executed).toBe(true);
