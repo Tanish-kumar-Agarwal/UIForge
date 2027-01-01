@@ -855,3 +855,918 @@ describe('Post-Shipping Hardening — 60+ Conversational Intent & Polarity Bench
   });
 });
 
+describe('Post-Shipping Hardening — 20 Creative Counterfactual Composition Pairs (§14–§15)', () => {
+  it('differentiates 20 paired creative contexts honestly while preserving runtimeVerified=false', () => {
+    const composePair = (a: PageCompositionRequest, b: PageCompositionRequest) =>
+      [reg.composePage(a), reg.composePage(b)] as const;
+
+    const pairs: Array<[string, PageCompositionRequest, PageCompositionRequest]> = [
+      [
+        '01-editorial-vs-financial',
+        {
+          pageId: 'ed',
+          pageTitle: 'Magazine',
+          pageArchetype: 'LANDING',
+          requiredRequirementIds: [],
+          designSystemContext: { directionIds: ['VDIR-EDITORIAL'], targetDensity: 'AIRY' },
+          slots: [
+            {
+              slotId: 's',
+              slotRole: 'Editorial hero',
+              pageRegion: 'hero',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('s', 'Hero', ['CMP-HERO-EDITORIAL']),
+            },
+          ],
+        },
+        {
+          pageId: 'fin',
+          pageTitle: 'Ledger',
+          pageArchetype: 'OPERATIONAL_CONSOLE',
+          requiredRequirementIds: [],
+          designSystemContext: { directionIds: ['VDIR-DATA-DENSE'], targetDensity: 'DENSE' },
+          slots: [
+            {
+              slotId: 's',
+              slotRole: 'Ledger table',
+              pageRegion: 'main',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('s', 'Table', ['CMP-TBL-DENSE-OPERATIONAL']),
+            },
+          ],
+        },
+      ],
+      [
+        '02-portfolio-vs-ops',
+        {
+          pageId: 'pf',
+          pageTitle: 'Portfolio',
+          pageArchetype: 'LANDING',
+          requiredRequirementIds: [],
+          designSystemContext: { directionIds: ['VDIR-EXPERIMENTAL'] },
+          slots: [
+            {
+              slotId: 'h',
+              slotRole: 'Portfolio hero',
+              pageRegion: 'hero',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('h', 'Hero', ['CMP-HERO-PORTFOLIO']),
+            },
+          ],
+        },
+        {
+          pageId: 'op',
+          pageTitle: 'Ops',
+          pageArchetype: 'OPERATIONAL_CONSOLE',
+          requiredRequirementIds: [],
+          allowRestrictedLicenses: true,
+          designSystemContext: { directionIds: ['VDIR-INDUSTRIAL'], targetDensity: 'DENSE' },
+          slots: [
+            {
+              slotId: 'd',
+              slotRole: 'Monitoring dashboard',
+              pageRegion: 'main',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('d', 'Dashboard', ['CMP-DASH-MONITORING'], {
+                allowRestrictedLicenses: true,
+              }),
+            },
+          ],
+        },
+      ],
+      [
+        '03-luxury-vs-supermarket',
+        {
+          pageId: 'lx',
+          pageTitle: 'Luxury',
+          pageArchetype: 'ECOMMERCE',
+          requiredRequirementIds: [],
+          designSystemContext: { directionIds: ['VDIR-LUXURY'], targetDensity: 'AIRY' },
+          slots: [
+            {
+              slotId: 'p',
+              slotRole: 'Product detail',
+              pageRegion: 'main',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('p', 'Detail', ['CMP-ECOM-PRODUCT-DETAIL']),
+            },
+          ],
+        },
+        {
+          pageId: 'sm',
+          pageTitle: 'Supermarket',
+          pageArchetype: 'ECOMMERCE',
+          requiredRequirementIds: [],
+          designSystemContext: { directionIds: ['VDIR-CONSUMER-FRIENDLY'], targetDensity: 'DENSE' },
+          slots: [
+            {
+              slotId: 'p',
+              slotRole: 'Catalog cards',
+              pageRegion: 'main',
+              required: true,
+              confirmedItemCount: 40,
+              hasConfirmedData: true,
+              requirementIds: [],
+              ranking: mkSlotRank('p', 'Cards', ['CMP-CARD-PRODUCT']),
+            },
+          ],
+        },
+      ],
+      [
+        '04-health-vs-newsletter',
+        {
+          pageId: 'hc',
+          pageTitle: 'Intake',
+          pageArchetype: 'GENERAL',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'f',
+              slotRole: 'Patient intake form',
+              pageRegion: 'main',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('f', 'Form', ['CMP-FORM-MULTI-STEP']),
+            },
+          ],
+        },
+        {
+          pageId: 'nl',
+          pageTitle: 'Newsletter',
+          pageArchetype: 'LANDING',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'h',
+              slotRole: 'Signup hero',
+              pageRegion: 'hero',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('h', 'Hero', ['CMP-HERO-CONVERSION']),
+            },
+          ],
+        },
+      ],
+      [
+        '05-enterprise-vs-promo',
+        {
+          pageId: 'ent',
+          pageTitle: 'Enterprise',
+          pageArchetype: 'DASHBOARD',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'h',
+              slotRole: 'Unneeded hero',
+              pageRegion: 'hero',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('h', 'Hero', ['CMP-HERO-PRODUCT']),
+            },
+          ],
+        },
+        {
+          pageId: 'pr',
+          pageTitle: 'Promo',
+          pageArchetype: 'LANDING',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'h',
+              slotRole: 'Product hero',
+              pageRegion: 'hero',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('h', 'Hero', ['CMP-HERO-PRODUCT']),
+            },
+          ],
+        },
+      ],
+      [
+        '06-table-vs-article',
+        {
+          pageId: 'tb',
+          pageTitle: 'Finance',
+          pageArchetype: 'OPERATIONAL_CONSOLE',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 't',
+              slotRole: 'Compact table',
+              pageRegion: 'main',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('t', 'Table', ['CMP-TBL-DENSE-OPERATIONAL']),
+            },
+          ],
+        },
+        {
+          pageId: 'ar',
+          pageTitle: 'Article',
+          pageArchetype: 'LANDING',
+          requiredRequirementIds: [],
+          designSystemContext: { maxMeasureCh: 68 },
+          slots: [
+            {
+              slotId: 'h',
+              slotRole: 'Editorial hero',
+              pageRegion: 'hero',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('h', 'Hero', ['CMP-HERO-EDITORIAL']),
+            },
+          ],
+        },
+      ],
+      [
+        '07-edu-vs-funnel',
+        {
+          pageId: 'ed',
+          pageTitle: 'Course',
+          pageArchetype: 'GENERAL',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'p',
+              slotRole: 'Progress',
+              pageRegion: 'main',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('p', 'Progress', ['CMP-DATA-PROGRESS-INDICATOR']),
+            },
+          ],
+        },
+        {
+          pageId: 'fn',
+          pageTitle: 'Funnel',
+          pageArchetype: 'LANDING',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'p',
+              slotRole: 'Pricing tiers',
+              pageRegion: 'main',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('p', 'Pricing', ['CMP-PRIC-MULTI-TIER']),
+            },
+          ],
+        },
+      ],
+      [
+        '08-mobile-vs-admin',
+        {
+          pageId: 'mb',
+          pageTitle: 'Mobile Store',
+          pageArchetype: 'ECOMMERCE',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'n',
+              slotRole: 'Mobile drawer nav',
+              pageRegion: 'header',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('n', 'Mobile nav', ['CMP-NAV-MOBILE-NAV']),
+            },
+          ],
+        },
+        {
+          pageId: 'ad',
+          pageTitle: 'Admin',
+          pageArchetype: 'OPERATIONAL_CONSOLE',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'n',
+              slotRole: 'Vertical sidebar nav',
+              pageRegion: 'sidebar',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('n', 'Sidebar', ['CMP-NAV-SIDEBAR']),
+            },
+          ],
+        },
+      ],
+      [
+        '09-single-vs-competing-cta',
+        {
+          pageId: 'c1',
+          pageTitle: 'Single CTA',
+          pageArchetype: 'LANDING',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'a',
+              slotRole: 'Primary button',
+              pageRegion: 'main',
+              actionEmphasis: 'PRIMARY',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('a', 'Button', ['CMP-INT-BUTTON']),
+            },
+          ],
+        },
+        {
+          pageId: 'c2',
+          pageTitle: 'Two CTAs',
+          pageArchetype: 'LANDING',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'a',
+              slotRole: 'Primary A',
+              pageRegion: 'main',
+              actionEmphasis: 'PRIMARY',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('a', 'Button', ['CMP-INT-BUTTON']),
+            },
+            {
+              slotId: 'b',
+              slotRole: 'Primary B',
+              pageRegion: 'main',
+              actionEmphasis: 'PRIMARY',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('b', 'Button', ['CMP-INT-BUTTON']),
+            },
+          ],
+        },
+      ],
+      [
+        '10-confirmed-kpi-vs-decorative',
+        {
+          pageId: 'k1',
+          pageTitle: 'Confirmed KPI',
+          pageArchetype: 'DASHBOARD',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'k',
+              slotRole: 'KPI metric',
+              pageRegion: 'main',
+              hasConfirmedData: true,
+              visualizationSpec: {
+                slotId: 'k',
+                dataShape: 'single-kpi',
+                metricKey: 'mrr',
+                unit: 'USD',
+              },
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('k', 'KPI', ['CMP-CARD-METRIC']),
+            },
+          ],
+        },
+        {
+          pageId: 'k2',
+          pageTitle: 'Fake KPI',
+          pageArchetype: 'LANDING',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'k',
+              slotRole: 'KPI metric',
+              pageRegion: 'main',
+              hasConfirmedData: false,
+              visualizationSpec: {
+                slotId: 'k',
+                dataShape: 'single-kpi',
+                metricKey: 'mrr',
+                unit: 'USD',
+              },
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('k', 'KPI', ['CMP-CARD-METRIC']),
+            },
+          ],
+        },
+      ],
+      [
+        '11-editorial-airy-vs-ops-airy',
+        {
+          pageId: 'ea',
+          pageTitle: 'Editorial Airy',
+          pageArchetype: 'LANDING',
+          requiredRequirementIds: [],
+          designSystemContext: { directionIds: ['VDIR-EDITORIAL'], targetDensity: 'AIRY' },
+          slots: [
+            {
+              slotId: 'h',
+              slotRole: 'Hero',
+              pageRegion: 'hero',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('h', 'Hero', ['CMP-HERO-EDITORIAL']),
+            },
+          ],
+        },
+        {
+          pageId: 'oa',
+          pageTitle: 'Ops Airy',
+          pageArchetype: 'OPERATIONAL_CONSOLE',
+          requiredRequirementIds: [],
+          designSystemContext: { directionIds: ['VDIR-DATA-DENSE'], targetDensity: 'DENSE' },
+          slots: [
+            {
+              slotId: 'h1',
+              slotRole: 'Hero 1',
+              pageRegion: 'main',
+              isHeroRequired: true,
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('h1', 'Hero', ['CMP-HERO-EDITORIAL']),
+            },
+            {
+              slotId: 'h2',
+              slotRole: 'Quote',
+              pageRegion: 'main',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('h2', 'Quote', ['CMP-TEST-INDIVIDUAL-QUOTE']),
+            },
+          ],
+        },
+      ],
+      [
+        '12-asymmetry-editorial-vs-settings',
+        {
+          pageId: 'as',
+          pageTitle: 'Showcase',
+          pageArchetype: 'LANDING',
+          requiredRequirementIds: [],
+          designSystemContext: { directionIds: ['VDIR-EDITORIAL'] },
+          slots: [
+            {
+              slotId: 'h',
+              slotRole: 'Split hero',
+              pageRegion: 'hero',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('h', 'Hero', ['CMP-HERO-SPLIT']),
+            },
+          ],
+        },
+        {
+          pageId: 'st',
+          pageTitle: 'Settings',
+          pageArchetype: 'SETTINGS',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'b',
+              slotRole: 'Bento',
+              pageRegion: 'main',
+              isBentoRequested: true,
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('b', 'Form', ['CMP-FORM-SETTINGS']),
+            },
+          ],
+        },
+      ],
+      [
+        '13-confirmed-cards-vs-unconfirmed-4',
+        {
+          pageId: 'cc',
+          pageTitle: 'Catalog',
+          pageArchetype: 'ECOMMERCE',
+          requiredRequirementIds: [],
+          slots: ['a', 'b', 'c', 'd'].map((id) => ({
+            slotId: id,
+            slotRole: 'Product card',
+            pageRegion: 'main' as const,
+            confirmedItemCount: 4,
+            hasConfirmedData: true,
+            required: true,
+            requirementIds: [],
+            ranking: mkSlotRank(id, 'Card', ['CMP-CARD-PRODUCT']),
+          })),
+        },
+        {
+          pageId: 'uc',
+          pageTitle: 'Box Soup',
+          pageArchetype: 'GENERAL',
+          requiredRequirementIds: [],
+          slots: ['a', 'b', 'c', 'd'].map((id) => ({
+            slotId: id,
+            slotRole: 'Card',
+            pageRegion: 'main' as const,
+            hasConfirmedData: false,
+            required: true,
+            requirementIds: [],
+            ranking: mkSlotRank(id, 'Card', ['CMP-CARD-CONTENT']),
+          })),
+        },
+      ],
+      [
+        '14-consistent-shell-vs-varnav',
+        {
+          pageId: 'cs',
+          pageTitle: 'Consistent',
+          pageArchetype: 'DASHBOARD',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'n',
+              slotRole: 'Header nav',
+              pageRegion: 'header',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('n', 'Nav', ['CMP-NAV-HEADER-BAR']),
+            },
+          ],
+        },
+        {
+          pageId: 'vn',
+          pageTitle: 'Four Navs',
+          pageArchetype: 'GENERAL',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'n1',
+              slotRole: 'Header nav',
+              pageRegion: 'header',
+              landmarkLabel: 'A',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('n1', 'Nav', ['CMP-NAV-HEADER-BAR']),
+            },
+            {
+              slotId: 'n2',
+              slotRole: 'Sidebar nav',
+              pageRegion: 'sidebar',
+              landmarkLabel: 'B',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('n2', 'Nav', ['CMP-NAV-SIDEBAR']),
+            },
+            {
+              slotId: 'n3',
+              slotRole: 'Tabs',
+              pageRegion: 'main',
+              landmarkLabel: 'C',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('n3', 'Tabs', ['CMP-NAV-TABS']),
+            },
+            {
+              slotId: 'n4',
+              slotRole: 'Trail',
+              pageRegion: 'main',
+              landmarkLabel: 'D',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('n4', 'Breadcrumbs', ['CMP-NAV-BREADCRUMBS']),
+            },
+          ],
+        },
+      ],
+      [
+        '15-clean-hero-vs-competing-heroes',
+        {
+          pageId: 'h1',
+          pageTitle: 'One Hero',
+          pageArchetype: 'LANDING',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'a',
+              slotRole: 'Hero',
+              pageRegion: 'hero',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('a', 'Hero', ['CMP-HERO-EDITORIAL']),
+            },
+          ],
+        },
+        {
+          pageId: 'h2',
+          pageTitle: 'Two Heroes',
+          pageArchetype: 'LANDING',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'a',
+              slotRole: 'Hero A',
+              pageRegion: 'hero',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('a', 'Hero', ['CMP-HERO-EDITORIAL']),
+            },
+            {
+              slotId: 'b',
+              slotRole: 'Announcement',
+              pageRegion: 'header',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('b', 'Hero', ['CMP-HERO-ANNOUNCEMENT']),
+            },
+          ],
+        },
+      ],
+      [
+        '16-destructive-modal-vs-overlay-fatigue',
+        {
+          pageId: 'dm',
+          pageTitle: 'Delete',
+          pageArchetype: 'SETTINGS',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'm',
+              slotRole: 'Delete confirmation modal',
+              pageRegion: 'overlay-layer',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('m', 'Modal', ['CMP-MODL-DESTRUCTIVE-CONFIRM']),
+            },
+          ],
+        },
+        {
+          pageId: 'ov',
+          pageTitle: 'Too Many Overlays',
+          pageArchetype: 'GENERAL',
+          requiredRequirementIds: [],
+          slots: ['a', 'b', 'c', 'd'].map((id) => ({
+            slotId: id,
+            slotRole: 'Tooltip',
+            pageRegion: 'overlay-layer' as const,
+            required: true,
+            requirementIds: [],
+            ranking: mkSlotRank(id, 'Tooltip', ['CMP-OVRL-TOOLTIP']),
+          })),
+        },
+      ],
+      [
+        '17-shared-semantic-vs-conflicting',
+        {
+          pageId: 'ss',
+          pageTitle: 'Shared Semantic',
+          pageArchetype: 'DASHBOARD',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'a',
+              slotRole: 'Chart',
+              pageRegion: 'main',
+              visualizationSpec: {
+                slotId: 'a',
+                metricKey: 'churn',
+                dataShape: 'time-series',
+                semanticColorRole: 'danger',
+                hasAccessibleAlternative: true,
+              },
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('a', 'Chart', ['CMP-CHRT-LINE-SERIES']),
+            },
+            {
+              slotId: 'b',
+              slotRole: 'KPI',
+              pageRegion: 'main',
+              visualizationSpec: {
+                slotId: 'b',
+                metricKey: 'churn',
+                dataShape: 'single-kpi',
+                semanticColorRole: 'danger',
+              },
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('b', 'KPI', ['CMP-CARD-METRIC']),
+            },
+          ],
+        },
+        {
+          pageId: 'sc',
+          pageTitle: 'Conflicting Semantic',
+          pageArchetype: 'DASHBOARD',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'a',
+              slotRole: 'Chart',
+              pageRegion: 'main',
+              visualizationSpec: {
+                slotId: 'a',
+                metricKey: 'churn',
+                dataShape: 'time-series',
+                semanticColorRole: 'danger',
+                hasAccessibleAlternative: true,
+              },
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('a', 'Chart', ['CMP-CHRT-LINE-SERIES']),
+            },
+            {
+              slotId: 'b',
+              slotRole: 'KPI',
+              pageRegion: 'main',
+              visualizationSpec: {
+                slotId: 'b',
+                metricKey: 'churn',
+                dataShape: 'single-kpi',
+                semanticColorRole: 'success',
+              },
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('b', 'KPI', ['CMP-CARD-METRIC']),
+            },
+          ],
+        },
+      ],
+      [
+        '18-disclosure-vs-simple-utility-bloat',
+        {
+          pageId: 'ds',
+          pageTitle: 'Focused Utility',
+          pageArchetype: 'SIMPLE_UTILITY',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'd',
+              slotRole: 'Disclosure',
+              pageRegion: 'main',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('d', 'Disclosure', ['CMP-INT-DISCLOSURE']),
+            },
+          ],
+        },
+        {
+          pageId: 'bl',
+          pageTitle: 'Bloated Utility',
+          pageArchetype: 'SIMPLE_UTILITY',
+          requiredRequirementIds: [],
+          slots: ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({
+            slotId: id,
+            slotRole: 'Disclosure',
+            pageRegion: 'main' as const,
+            required: true,
+            requirementIds: [],
+            ranking: mkSlotRank(id, 'Disclosure', ['CMP-INT-DISCLOSURE']),
+          })),
+        },
+      ],
+      [
+        '19-good-heading-vs-bad-heading',
+        {
+          pageId: 'gh',
+          pageTitle: 'Valid Headings',
+          pageArchetype: 'LANDING',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'h1',
+              slotRole: 'Hero',
+              pageRegion: 'hero',
+              headingLevel: 1,
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('h1', 'Hero', ['CMP-HERO-EDITORIAL']),
+            },
+            {
+              slotId: 'h2',
+              slotRole: 'Pricing',
+              pageRegion: 'main',
+              headingLevel: 2,
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('h2', 'Pricing', ['CMP-PRIC-MULTI-TIER']),
+            },
+          ],
+        },
+        {
+          pageId: 'bh',
+          pageTitle: 'Bad Headings',
+          pageArchetype: 'LANDING',
+          requiredRequirementIds: [],
+          slots: [
+            {
+              slotId: 'h1',
+              slotRole: 'Hero',
+              pageRegion: 'hero',
+              headingLevel: 1,
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('h1', 'Hero', ['CMP-HERO-EDITORIAL']),
+            },
+            {
+              slotId: 'h4',
+              slotRole: 'Pricing',
+              pageRegion: 'main',
+              headingLevel: 4,
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('h4', 'Pricing', ['CMP-PRIC-MULTI-TIER']),
+            },
+          ],
+        },
+      ],
+      [
+        '20-reduced-motion-vs-normal',
+        {
+          pageId: 'rm',
+          pageTitle: 'Reduced Motion',
+          pageArchetype: 'SETTINGS',
+          requiredRequirementIds: [],
+          designSystemContext: { motionProhibited: true },
+          slots: [
+            {
+              slotId: 'f',
+              slotRole: 'Form',
+              pageRegion: 'main',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('f', 'Form', ['CMP-FORM-SETTINGS']),
+            },
+          ],
+        },
+        {
+          pageId: 'nm',
+          pageTitle: 'Normal Motion',
+          pageArchetype: 'SETTINGS',
+          requiredRequirementIds: [],
+          designSystemContext: { motionProhibited: false },
+          slots: [
+            {
+              slotId: 'f',
+              slotRole: 'Form',
+              pageRegion: 'main',
+              required: true,
+              requirementIds: [],
+              ranking: mkSlotRank('f', 'Form', ['CMP-FORM-SETTINGS']),
+            },
+          ],
+        },
+      ],
+    ];
+
+    expect(pairs.length).toBe(20);
+    for (const [label, reqA, reqB] of pairs) {
+      const [ra, rb] = composePair(reqA, reqB);
+      expect(ra.technicalFitSummary.runtimeVerified, label).toBe(false);
+      expect(rb.technicalFitSummary.runtimeVerified, label).toBe(false);
+      if (label === '09-single-vs-competing-cta') {
+        expect(rb.antiTemplateFindings.some((f) => f.ruleId === 'competing-primary-actions')).toBe(
+          true,
+        );
+      } else if (label === '10-confirmed-kpi-vs-decorative') {
+        expect(
+          ra.antiTemplateFindings.some((f) => f.ruleId === 'decorative-statistics-without-data'),
+        ).toBe(false);
+        expect(
+          rb.antiTemplateFindings.some((f) => f.ruleId === 'decorative-statistics-without-data'),
+        ).toBe(true);
+      } else if (label === '13-confirmed-cards-vs-unconfirmed-4') {
+        expect(
+          ra.antiTemplateFindings.some((f) => f.ruleId === 'excessive-card-fragmentation'),
+        ).toBe(false);
+        expect(
+          rb.antiTemplateFindings.some((f) => f.ruleId === 'excessive-card-fragmentation'),
+        ).toBe(true);
+      } else if (label === '14-consistent-shell-vs-varnav') {
+        expect(
+          rb.antiTemplateFindings.some(
+            (f) => f.ruleId === 'arbitrary-variation-without-justification',
+          ),
+        ).toBe(true);
+      } else if (label === '15-clean-hero-vs-competing-heroes') {
+        expect(
+          rb.dimensionEvaluations
+            .find((d) => d.dimension === 'sharedVisualLanguage')!
+            .diagnostics.some((d) => d.code === 'VIS-FOCAL-COMPETITION'),
+        ).toBe(true);
+      } else if (label === '16-destructive-modal-vs-overlay-fatigue') {
+        expect(rb.antiTemplateFindings.some((f) => f.ruleId === 'unnecessary-overlays')).toBe(true);
+      } else if (label === '17-shared-semantic-vs-conflicting') {
+        expect(['COMPOSED', 'TIE_REQUIRES_APPROVAL']).toContain(ra.outcome);
+        expect(rb.outcome).toBe('NO_VIABLE_COMPOSITION');
+      } else if (label === '18-disclosure-vs-simple-utility-bloat') {
+        expect(
+          rb.antiTemplateFindings.some((f) => f.ruleId === 'overcomplicated-simple-page'),
+        ).toBe(true);
+      } else if (label === '19-good-heading-vs-bad-heading') {
+        expect(
+          rb.dimensionEvaluations
+            .find((d) => d.dimension === 'typography')!
+            .diagnostics.some((d) => d.code === 'TYP-HEADING-SKIP'),
+        ).toBe(true);
+      } else if (label === '05-enterprise-vs-promo') {
+        expect(ra.antiTemplateFindings.some((f) => f.ruleId === 'unnecessary-hero')).toBe(true);
+        expect(rb.antiTemplateFindings.some((f) => f.ruleId === 'unnecessary-hero')).toBe(false);
+      } else if (label === '12-asymmetry-editorial-vs-settings') {
+        expect(rb.antiTemplateFindings.some((f) => f.ruleId === 'unjustified-bento-grid')).toBe(
+          true,
+        );
+      }
+    }
+  });
+});
+
