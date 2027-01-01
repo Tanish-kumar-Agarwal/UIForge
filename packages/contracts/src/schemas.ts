@@ -7341,3 +7341,57 @@ export const RawRankingWeightsSchema = z
   })
   .strict();
 export type RawRankingWeights = z.infer<typeof RawRankingWeightsSchema>;
+
+
+export const ComponentRankingResultSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/component-ranking.json')
+      .default('https://schemas.uiforge.dev/v1/component-ranking.json'),
+    rankingVersion: z.literal('1.0.0').default('1.0.0'),
+    rankingId: z.string().regex(/^RNK-[A-F0-9]{12}$/),
+    rankingHash: z.string().regex(/^[a-f0-9]{64}$/),
+    slotId: z.string().min(1),
+    slotRole: z.string().min(1),
+    pageRegion: z
+      .enum(['header', 'sidebar', 'hero', 'main', 'aside', 'footer', 'overlay-layer', 'inline'])
+      .optional(),
+    required: z.boolean(),
+    outcome: RankingOutcomeStatusSchema,
+    registryId: z.string().regex(/^REG-[A-F0-9]{12}$/),
+    registryHash: z.string().regex(/^[a-f0-9]{64}$/),
+    selectedTopComponentId: ComponentIdSchema.optional(),
+    weightProfile: RankingWeightProfileIdSchema,
+    requestedWeights: RawRankingWeightsSchema.optional(),
+    effectiveWeights: RankingWeightsSchema,
+    weightJustifications: z.record(RankingCriterionKeySchema, z.string().min(5)),
+    rankedCandidates: z.array(RankedComponentCandidateSchema),
+    eliminatedCandidates: z.array(RankedComponentCandidateSchema),
+    tieAnalysis: RankingTieAnalysisSchema,
+    sensitivityAnalysis: RankingSensitivityAnalysisSchema,
+    provenanceChecks: z.array(RankingHardGateCheckSchema),
+    warnings: z.array(z.string().min(1)),
+    abstentionReason: z.string().min(1).optional(),
+    heuristicDisclaimer: z.string().min(20),
+    determinismNote: z.string().min(1),
+  })
+  .strict();
+export type ComponentRankingResult = z.infer<typeof ComponentRankingResultSchema>;
+
+export const MultiSlotRankingResultSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/component-multi-slot-ranking.json')
+      .default('https://schemas.uiforge.dev/v1/component-multi-slot-ranking.json'),
+    rankingSetVersion: z.literal('1.0.0').default('1.0.0'),
+    rankingSetHash: z.string().regex(/^[a-f0-9]{64}$/),
+    registryId: z.string().regex(/^REG-[A-F0-9]{12}$/),
+    registryHash: z.string().regex(/^[a-f0-9]{64}$/),
+    slotRankings: z.array(ComponentRankingResultSchema).min(1),
+    blockedSlots: z.array(z.string().min(1)),
+    noViableSlots: z.array(z.string().min(1)),
+    tiedSlots: z.array(z.string().min(1)),
+    warnings: z.array(z.string().min(1)),
+  })
+  .strict();
+export type MultiSlotRankingResult = z.infer<typeof MultiSlotRankingResultSchema>;
