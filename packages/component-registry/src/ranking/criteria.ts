@@ -533,6 +533,85 @@ export function evaluateEightCriteria(
   }
 
   // =========================================================================
+  // 4. ACCESSIBILITY (default 15% — honest static vs runtime separation)
+  // =========================================================================
+  {
+    const mA11y = m?.accessibilityStatus;
+    let score = 5.4;
+    const evidence: string[] = [];
+    const positive: string[] = [];
+    const negative: string[] = [];
+    const missing: string[] = [];
+    const constraints: string[] = [];
+
+    const targets = [
+      ...(req.requiredAccessibilityCapabilities ?? []),
+      ...(req.preferredAccessibilityCapabilities ?? []),
+    ];
+    const owned = new Set(mA11y?.capabilities ?? []);
+    if (targets.length > 0) {
+      const hits = targets.filter((t) => owned.has(t));
+      const ratio = hits.length / targets.length;
+      score += ratio * 2.2 - (1 - ratio) * 1.4;
+      evidence.push(`a11yTagHits=${hits.length}/${targets.length}`);
+      if (hits.length > 0) posNote(positive, `Static metadata covers: ${hits.join(', ')}.`);
+      if (hits.length < targets.length) {
+        posNote(
+          negative,
+          `Missing requested/preferred a11y tag(s): ${targets.filter((t) => !owned.has(t)).join(', ')}.`,
+        );
+      }
+    } else {
+      score += Math.min(1.2, owned.size * 0.25);
+    }
+
+    if ((mA11y?.wcagNormativeCriteria.length ?? 0) >= 3) {
+      score += 0.5;
+      posNote(
+        positive,
+        `Documents ${mA11y!.wcagNormativeCriteria.length} normative WCAG 2.2 criteria.`,
+      );
+    }
+    if ((mA11y?.apgPatterns.length ?? 0) > 0) {
+      score += 0.3;
+      posNote(positive, `References APG pattern(s): ${mA11y!.apgPatterns.join(', ')}.`);
+    }
+    if ((mA11y?.knownIssues.length ?? 0) > 0) {
+      score -= Math.min(2.5, mA11y!.knownIssues.length * 1.0);
+      posNote(negative, `Known accessibility issue(s): ${mA11y!.knownIssues.join('; ')}.`);
+    }
+
+    if (mA11y?.runtimeVerified) {
+      score += 1.4;
+      posNote(positive, 'Runtime accessibility verified within documented scope.');
+    } else {
+      // Static descriptors NEVER claim 10/10 accessibility!
+      score = Math.min(score, 8.2);
+      constraints.push('runtime-a11y-verification-required');
+      missing.push(
+        'Runtime DOM, keyboard focus, screen-reader, and contrast checks remain unverified (runtimeVerified=false).',
+      );
+    }
+
+    results.push(
+      buildEval({
+        criterion: 'accessibility',
+        score,
+        weight: weights.accessibility,
+        confidence: mA11y?.runtimeVerified ? 'HIGH' : 'MEDIUM',
+        verificationStatus: mA11y?.runtimeVerified ? 'PROJECT_VERIFIED' : 'STATIC_METADATA',
+        evidence: [...evidence, `runtimeVerified=${Boolean(mA11y?.runtimeVerified)}`],
+        positiveFactors: positive,
+        negativeFactors: negative,
+        missingEvidence: missing,
+        relevantConstraints: constraints,
+        rationale:
+          'Evaluates static WCAG/APG coverage, known issues, and runtime verification status honestly.',
+      }),
+    );
+  }
+
+  // =========================================================================
 
   return results;
 }
