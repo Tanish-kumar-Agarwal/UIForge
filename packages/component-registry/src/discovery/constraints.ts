@@ -309,7 +309,13 @@ export function evaluateHardConstraints(
 
   // 5. Explicit polarity exclusions
   const noDestructiveConfirm = effectiveExclusions.has('no-destructive-confirm');
-  if (noDestructiveConfirm && d.id === 'CMP-MODL-DESTRUCTIVE-CONFIRM') {
+  if (
+    noDestructiveConfirm &&
+    (d.id === 'CMP-MODL-DESTRUCTIVE-CONFIRM' ||
+      d.capabilities.some(
+        (c) => c.includes('cancel-default-focus') || c.includes('danger-semantics'),
+      ))
+  ) {
     return {
       passed: false,
       eliminatedBy: 'noDestructiveConfirm',
@@ -318,7 +324,26 @@ export function evaluateHardConstraints(
       frameworkCompatibilityNote: fwEval.note,
     };
   }
-  const noCarousels = q.noCarousels || effectiveExclusions.has('no-carousels');
+  const noConfirmDialog = effectiveExclusions.has('no-confirmation-dialog');
+  if (
+    noConfirmDialog &&
+    d.primaryCategory === 'modals' &&
+    (d.family.toLowerCase().includes('confirm') ||
+      d.family.toLowerCase().includes('alert') ||
+      d.name.toLowerCase().includes('confirm'))
+  ) {
+    return {
+      passed: false,
+      eliminatedBy: 'noConfirmationDialog',
+      eliminatedReason: 'Excluded by explicit no-confirmation-dialog constraint.',
+      dependencyStatus: depEval.status,
+      frameworkCompatibilityNote: fwEval.note,
+    };
+  }
+  const noCarousels =
+    q.noCarousels ||
+    effectiveExclusions.has('no-carousels') ||
+    effectiveExclusions.has('no-auto-scroll');
   if (
     noCarousels &&
     (d.id === 'CMP-INT-CAROUSEL' ||
