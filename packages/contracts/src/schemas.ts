@@ -7054,3 +7054,26 @@ export const RankingCriterionEvaluationSchema = z
   })
   .strict();
 export type RankingCriterionEvaluation = z.infer<typeof RankingCriterionEvaluationSchema>;
+
+
+export const RankingHardGateCheckSchema = z
+  .object({
+    gateId: z.string().regex(/^(?:RG|CG)-[A-Z0-9-]+$/),
+    description: z.string().min(1),
+    passed: z.boolean(),
+    nonCompensable: z.literal(true),
+    verificationStatus: z.enum(['VERIFIED', 'VIOLATED', 'UNVERIFIED']),
+    evidence: z.string().min(1),
+  })
+  .strict();
+export type RankingHardGateCheck = z.infer<typeof RankingHardGateCheckSchema>;
+
+export const RankingOutcomeStatusSchema = z.enum([
+  'RANKED',
+  'RANKED_WITH_CONDITIONS',
+  'NO_VIABLE_CANDIDATES',
+  'TIE_REQUIRES_APPROVAL',
+  'INSUFFICIENT_CONTEXT',
+  'BLOCKED_PROVENANCE',
+]);
+export type RankingOutcomeStatus = z.infer<typeof RankingOutcomeStatusSchema>;
