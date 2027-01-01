@@ -7077,3 +7077,108 @@ export const RankingOutcomeStatusSchema = z.enum([
   'BLOCKED_PROVENANCE',
 ]);
 export type RankingOutcomeStatus = z.infer<typeof RankingOutcomeStatusSchema>;
+
+
+export const ComponentUpstreamProvenanceSchema = z
+  .object({
+    specificationRevision: z.number().int().positive().optional(),
+    specificationHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    ddrDecisionId: z
+      .string()
+      .regex(/^DDR-[A-F0-9]{12}$/)
+      .optional(),
+    ddrDecisionHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    ddrOutcome: SelectionOutcomeStatusSchema.optional(),
+    ddrUnverifiedMandatoryRules: z.array(z.string().min(1)).optional(),
+    projectAnalysisHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    tokenArchitectureHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    typographyHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    colorHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    layoutHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    motionHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    exportIntegrityHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    consistencyReportHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    registryHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    isStale: z.boolean().optional(),
+    sourceMode: z.enum(['GREENFIELD', 'BROWNFIELD']).optional(),
+  })
+  .strict();
+export type ComponentUpstreamProvenance = z.infer<typeof ComponentUpstreamProvenanceSchema>;
+
+export const ComponentExpectedProvenanceSchema = z
+  .object({
+    specificationRevision: z.number().int().positive().optional(),
+    specificationHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    ddrDecisionHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    tokenArchitectureHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    typographyHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    colorHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    layoutHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    motionHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    registryHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    declaredDirectionIds: z.array(VisualDirectionIdSchema).optional(),
+    declaredThemeMode: z.enum(['LIGHT', 'DARK', 'DUAL']).optional(),
+    declaredMotionProhibited: z.boolean().optional(),
+    declaredFramework: z.string().min(1).max(60).optional(),
+    declaredExclusions: z.array(z.string().min(1)).optional(),
+    declaredDataHeavy: z.boolean().optional(),
+  })
+  .strict();
+export type ComponentExpectedProvenance = z.infer<typeof ComponentExpectedProvenanceSchema>;
