@@ -270,3 +270,189 @@ export function evaluateUpstreamProvenance(args: {
   };
 }
 
+export interface HardGateResult {
+  passed: boolean;
+  gates: RankingHardGateCheck[];
+  failedGates: string[];
+  conditions: string[];
+}
+
+/**
+ * Non-compensable hard gates run strictly BEFORE weighted 8-criterion ranking.
+ */
+export function evaluateCandidateHardGates(
+  d: ComponentDescriptor,
+  req: RankingSlotRequest,
+  installedDeps: ReadonlySet<string>,
+  effectiveMotionProhibited: boolean,
+  effectiveNoCarousels: boolean,
+): HardGateResult {
+  const gates: RankingHardGateCheck[] = [];
+  const conditions: string[] = [];
+
+  // 1. Phase 02.5 quarantine / license block
+  const blockedHit =
+    d.license.status === 'BLOCKED_INELIGIBLE' ||
+    (d.sourceProvenance.candidateId &&
+      isExternalCandidateBlocked(d.sourceProvenance.candidateId)) ||
+    (d.externalReferenceIds ?? []).some((ref) => isExternalCandidateBlocked(ref)) ||
+    (d.sourceProvenance.repositoryUrl &&
+      Boolean(findBlockedExternalMatch(d.sourceProvenance.repositoryUrl))) ||
+    d.runtimeDependencies.some(
+      (dep) =>
+        (dep.candidateId && isExternalCandidateBlocked(dep.candidateId)) ||
+        Boolean(findBlockedExternalMatch(dep.packageName)),
+    );
+  gates.push(
+    makeGate(
+      'RG-QUARANTINE',
+      'Candidate must not reference a quarantined Phase 02.5 Tier 5 blocked source.',
+      !blockedHit,
+      blockedHit ? 'VIOLATED' : 'VERIFIED',
+      blockedHit
+        ? `Component '${d.id}' references a blocked Phase 02.5 candidate or ineligible license.`
+        : 'No quarantined Phase 02.5 references detected.',
+    ),
+  );
+
+  // 2. Restricted license handling
+  const hasRestrictedLicense =
+    d.license.status === 'APPROVED_WITH_RESTRICTIONS' ||
+    d.metadata?.licensing.classification === 'RESTRICTED_OPTIONAL' ||
+    d.metadata?.licensing.classification === 'UNKNOWN';
+  const licensePass = !hasRestrictedLicense || req.allowRestrictedLicenses;
+  if (hasRestrictedLicense && req.allowRestrictedLicenses) {
+    conditions.push(
+      `Restricted license/review requirement present (${d.metadata?.licensing.phase025Restrictions.join('; ') || d.license.status}); explicit legal/user approval required before adoption.`,
+    );
+  }
+  gates.push(
+    makeGate(
+      'RG-LICENSE',
+      'Restricted license candidates require explicit allowRestrictedLicenses permission.',
+      licensePass,
+      licensePass ? (hasRestrictedLicense ? 'UNVERIFIED' : 'VERIFIED') : 'VIOLATED',
+      hasRestrictedLicense
+        ? req.allowRestrictedLicenses
+          ? 'Allowed conditionally pending explicit approval.'
+          : `Blocked restricted license/review classification '${d.metadata?.licensing.classification ?? d.license.status}' (descriptor license='${d.license.status}').`
+        : `License status '${d.license.status}' permitted.`,
+    ),
+  );
+
+  // 3. Explicit exclusions
+  let exclusionFail: string | undefined;
+  if (req.excludeIds?.includes(d.id)) {
+    exclusionFail = `Explicitly excluded component ID '${d.id}'.`;
+  } else if (req.excludeCategories?.includes(d.primaryCategory)) {
+    exclusionFail = `Primary category '${d.primaryCategory}' is explicitly excluded.`;
+  } else if (
+    effectiveNoCarousels &&
+    (d.id === 'CMP-INT-CAROUSEL' ||
+      d.searchTerms.some((t) => normalizeDiscoveryText(t).includes('carousel')) ||
+      d.family.toLowerCase().includes('carousel'))
+  ) {
+    exclusionFail = 'Excluded by explicit no-carousels constraint.';
+  } else if (
+    effectiveMotionProhibited &&
+    d.metadata &&
+    (d.metadata.stylingRequirements.motionRole === 'STATE_TRANSITION' ||
+      d.metadata.stylingRequirements.motionRole === 'OVERLAY_DIALOG') &&
+    !d.metadata.accessibilityStatus.capabilities.includes('reduced-motion-safe')
+  ) {
+    exclusionFail = 'Uses state/overlay motion without documented reduced-motion-safe fallback.';
+  } else if (
+    req.noDarkOnly &&
+    d.metadata?.stylingRequirements.themeCompatibility === 'DARK_PREFERRED'
+  ) {
+    exclusionFail = 'Component is dark-theme-only/preferred while noDarkOnly is active.';
+  }
+  gates.push(
+    makeGate(
+      'RG-EXCLUSION',
+      'Candidate must satisfy explicit ID, category, carousel, motion, and dark-only exclusions.',
+      !exclusionFail,
+      exclusionFail ? 'VIOLATED' : 'VERIFIED',
+      exclusionFail ?? 'No explicit exclusion triggered.',
+    ),
+  );
+
+  // 4. Framework & server/client compatibility
+  const fwTarget = req.projectContext?.framework;
+  const fwEval = fwTarget
+    ? evaluateFrameworkCompatibility(d, fwTarget)
+    : { compatible: true, exact: false, status: 'NOT_FILTERED', note: 'No framework constraint.' };
+  let fwExclFail: string | undefined;
+  if (fwTarget && !fwEval.compatible) {
+    fwExclFail = fwEval.note;
+  }
+  if (!fwExclFail && req.excludeFrameworks && req.excludeFrameworks.length > 0) {
+    for (const exFw of req.excludeFrameworks) {
+      const target = exFw.trim().toLowerCase();
+      const entry = d.metadata?.frameworkCompatibility.frameworks.find(
+        (f) => f.framework.toLowerCase() === target,
+      );
+      if (entry?.compatibilityClass === 'VERIFIED_IMPLEMENTATION') {
+        fwExclFail = `Bound to excluded framework '${exFw}'.`;
+        break;
+      }
+    }
+  }
+  const scReq = req.projectContext?.serverClientRequirement;
+  if (!fwExclFail && scReq && scReq !== 'ANY') {
+    const suit = d.metadata?.frameworkCompatibility.serverClientSuitability ?? 'UNKNOWN';
+    if (scReq === 'SERVER_SAFE' && suit !== 'SERVER_SAFE') {
+      fwExclFail = `Requires SERVER_SAFE suitability, but descriptor is '${suit}'.`;
+    } else if (
+      scReq === 'CLIENT_INTERACTIVE' &&
+      suit !== 'CLIENT_INTERACTIVE' &&
+      suit !== 'HYBRID'
+    ) {
+      fwExclFail = `Requires client interactivity, but descriptor is '${suit}'.`;
+    }
+  }
+  gates.push(
+    makeGate(
+      'RG-FRAMEWORK',
+      'Candidate must satisfy target framework, excluded frameworks, and server/client requirements.',
+      !fwExclFail,
+      fwExclFail ? 'VIOLATED' : fwTarget ? 'VERIFIED' : 'UNVERIFIED',
+      fwExclFail ?? fwEval.note,
+    ),
+  );
+
+  // 5. Required capabilities
+  let capFail: string | undefined;
+  if (req.requiredCapabilities && req.requiredCapabilities.length > 0) {
+    const capWords = [...d.capabilities, ...d.searchTerms, ...d.aliases]
+      .map(normalizeDiscoveryText)
+      .flatMap((s) => s.split(' '))
+      .filter(Boolean);
+    const missing = req.requiredCapabilities.filter((rc) => {
+      const norm = normalizeDiscoveryText(rc);
+      return (
+        !d.capabilities.some((c) => normalizeDiscoveryText(c) === norm) &&
+        !norm.split(' ').every((tok) => matchesDiscoveryToken(capWords, tok))
+      );
+    });
+    if (missing.length > 0) {
+      capFail = `Missing required capabilities: ${missing.join(', ')}.`;
+    }
+  }
+  gates.push(
+    makeGate(
+      'RG-CAPABILITY',
+      'Candidate must satisfy all required functional capabilities.',
+      !capFail,
+      capFail ? 'VIOLATED' : 'VERIFIED',
+      capFail ??
+        (req.requiredCapabilities?.length
+          ? `Satisfies all ${req.requiredCapabilities.length} required capabilities.`
+          : 'No mandatory capability filter supplied.'),
+    ),
+  );
+
+
+  const failedGates = gates.filter((g) => !g.passed).map((g) => g.gateId);
+  return { passed: failedGates.length === 0, gates, failedGates, conditions };
+}
