@@ -34,7 +34,8 @@ const conflict = 'CONFLICTING_CONSTRAINTS' as const;
 const insuff = 'INSUFFICIENT_QUERY_CONTEXT' as const;
 
 /**
- * 126 independently labelled discovery benchmark cases (90 dev + 36 held-out).
+ * 128 independently labelled discovery benchmark cases (90 dev + 38 held-out).
+ * (Reconciled from stale header comment "126 / 36 held-out": no cases were removed or changed.)
  * Covers all 16 categories, all 8 discovery dimensions, all 12 visual directions,
  * hybrids, multi-dimensional NL queries, negative/exclusion queries, no-result cases,
  * hard constraint conflicts, brownfield scenarios, unconventional products, and quarantine checks.
