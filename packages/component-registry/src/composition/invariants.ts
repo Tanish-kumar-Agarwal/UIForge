@@ -279,3 +279,257 @@ export function expandAndBuildLedger(
   };
 }
 
+export interface CompositionInvariantResult {
+  passed: boolean;
+  checks: RankingHardGateCheck[];
+  conditions: string[];
+  expanded: ExpandedCompositionInfo;
+}
+
+/**
+ * Evaluates non-compensable whole-page composition invariants.
+ * Carefully avoids false accessibility violations (e.g., distinct labelled <nav> landmarks,
+ * header+sidebar shells, managed nested dialogs, and confirmed repeated cards remain VALID).
+ */
+export function evaluateCompositionHardInvariants(
+  byId: ReadonlyMap<string, ComponentDescriptor>,
+  assignment: ReadonlyArray<{ slot: CompositionPageSlotSpec; descriptor: ComponentDescriptor }>,
+  req: PageCompositionRequest,
+): CompositionInvariantResult {
+  const expanded = expandAndBuildLedger(byId, assignment, req);
+  const checks: RankingHardGateCheck[] = [];
+  const conditions: string[] = [];
+
+  // 1. Required slots satisfied
+  const assignedIds = new Set(assignment.map((a) => a.slot.slotId));
+  const missingReqSlots = req.slots
+    .filter((s) => s.required && !assignedIds.has(s.slotId))
+    .map((s) => s.slotId);
+  checks.push(
+    makeGate(
+      'CG-REQUIRED-SLOTS',
+      'All required page slots must receive a valid component assignment.',
+      missingReqSlots.length === 0,
+      missingReqSlots.length === 0 ? 'VERIFIED' : 'VIOLATED',
+      missingReqSlots.length === 0
+        ? `All ${req.slots.filter((s) => s.required).length} required slot(s) filled.`
+        : `Missing required slot(s): ${missingReqSlots.join(', ')}.`,
+    ),
+  );
+
+  // 2. Transitive Phase 02.5 quarantine check
+  checks.push(
+    makeGate(
+      'CG-QUARANTINE-CLOSURE',
+      'Neither selected components nor their required composition children may reference blocked Phase 02.5 sources.',
+      expanded.blockedComponents.length === 0,
+      expanded.blockedComponents.length === 0 ? 'VERIFIED' : 'VIOLATED',
+      expanded.blockedComponents.length === 0
+        ? `Checked ${expanded.allComponentIds.length} component(s) including required DAG children; zero blocked sources.`
+        : `Blocked Phase 02.5 component(s) introduced: ${expanded.blockedComponents.join(', ')}.`,
+    ),
+  );
+
+  // 3. Restricted licenses
+  const licFail = expanded.restrictedLicenseComponents.length > 0 && !req.allowRestrictedLicenses;
+  if (expanded.restrictedLicenseComponents.length > 0 && req.allowRestrictedLicenses) {
+    conditions.push(
+      `Restricted optional component(s) require approval: ${expanded.restrictedLicenseComponents.join(', ')}.`,
+    );
+  }
+  checks.push(
+    makeGate(
+      'CG-LICENSE-CLOSURE',
+      'Restricted license components in slots or children require allowRestrictedLicenses=true.',
+      !licFail,
+      licFail
+        ? 'VIOLATED'
+        : expanded.restrictedLicenseComponents.length > 0
+          ? 'UNVERIFIED'
+          : 'VERIFIED',
+      expanded.restrictedLicenseComponents.length === 0
+        ? 'No restricted license components present.'
+        : licFail
+          ? `Restricted license component(s) blocked: ${expanded.restrictedLicenseComponents.join(', ')}.`
+          : `Conditionally permitted with approval: ${expanded.restrictedLicenseComponents.join(', ')}.`,
+    ),
+  );
+
+  // 4. Deduplicated dependency budget & conflicts
+  const depOverBudget =
+    req.maxDependencyCount !== undefined && expanded.externalPackageCount > req.maxDependencyCount;
+  const depUnapproved = !req.allowApprovalRequiredDeps && expanded.approvalRequiredDeps.length > 0;
+  const depConflict = expanded.versionConflictMessages.length > 0;
+  if (!depUnapproved && expanded.approvalRequiredDeps.length > 0) {
+    conditions.push(
+      `Uninstalled required package(s) require approval: ${expanded.approvalRequiredDeps.join(', ')}.`,
+    );
+  }
+  const depPass = !depOverBudget && !depUnapproved && !depConflict;
+  checks.push(
+    makeGate(
+      'CG-DEP-BUDGET',
+      'Deduplicated page dependencies must respect maxDependencyCount, approval policy, and version compatibility.',
+      depPass,
+      depPass ? 'VERIFIED' : 'VIOLATED',
+      depPass
+        ? `${expanded.externalPackageCount} deduplicated package(s) across ${expanded.allComponentIds.length} component(s); zero version conflicts.`
+        : [
+            depOverBudget
+              ? `Deduplicated package count ${expanded.externalPackageCount} exceeds maxDependencyCount ${req.maxDependencyCount}.`
+              : '',
+            depUnapproved
+              ? `Unapproved required package(s): ${expanded.approvalRequiredDeps.join(', ')}.`
+              : '',
+            depConflict ? expanded.versionConflictMessages.join('; ') : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
+    ),
+  );
+
+  // 5. Framework & server/client compatibility across whole page
+  let fwConflict: string | undefined;
+  if (req.projectContext?.framework) {
+    const targetFw = req.projectContext.framework.trim().toLowerCase();
+    for (const a of assignment) {
+      const entry = a.descriptor.metadata?.frameworkCompatibility.frameworks.find(
+        (f) => f.framework.toLowerCase() === targetFw,
+      );
+      if (entry?.compatibilityClass === 'UNSUPPORTED') {
+        fwConflict = `Slot '${a.slot.slotId}' ('${a.descriptor.id}') is UNSUPPORTED on '${req.projectContext.framework}'.`;
+        break;
+      }
+    }
+  }
+  if (!fwConflict && req.projectContext?.serverClientRequirement === 'SERVER_SAFE') {
+    for (const a of assignment) {
+      const suit = a.descriptor.metadata?.frameworkCompatibility.serverClientSuitability;
+      if (suit && suit !== 'SERVER_SAFE') {
+        fwConflict = `Slot '${a.slot.slotId}' ('${a.descriptor.id}') requires '${suit}', violating SERVER_SAFE page policy.`;
+        break;
+      }
+    }
+  }
+  checks.push(
+    makeGate(
+      'CG-RUNTIME-BOUNDARY',
+      'All composed slots must satisfy page framework and server/client boundary constraints.',
+      !fwConflict,
+      fwConflict ? 'VIOLATED' : 'VERIFIED',
+      fwConflict ?? 'All assigned components compatible with page framework/runtime boundary.',
+    ),
+  );
+
+  // 6. Nuanced landmark & focus-trap accessibility invariants (NO false positives!)
+  // - Multiple <nav> landmarks WITH distinct labels (e.g. header nav + sidebar nav) are VALID.
+  // - Multiple <main> regions without visibility separation are INVALID (WCAG SC 1.3.1 / 4.1.2).
+  // - Concurrent unmanaged modal focus traps are INVALID (WCAG SC 2.1.2); managed nested dialogs are VALID.
+  const mainSlots = assignment.filter((a) => a.slot.pageRegion === 'main');
+  const distinctMainRegions = mainSlots.length;
+  // Treat separate slots assigned to `main` region as sections INSIDE a single <main> landmark,
+  // unless two full dashboard shells both declare an independent <main> role!
+  const shellMainComponents = assignment.filter(
+    (a) =>
+      a.descriptor.primaryCategory === 'dashboards' &&
+      (a.descriptor.accessibility.landmarkOrRole ?? '').toLowerCase().includes('main'),
+  );
+  const dupMainLandmark = shellMainComponents.length > 1;
+
+  const concurrentUnmanagedModals = assignment.filter(
+    (a) =>
+      a.descriptor.primaryCategory === 'modals' &&
+      a.slot.isModalConcurrent &&
+      !a.slot.isNestedDialogManaged,
+  );
+  const focusTrapConflict = concurrentUnmanagedModals.length > 1;
+
+  const a11yHardPass = !dupMainLandmark && !focusTrapConflict;
+  checks.push(
+    makeGate(
+      'CG-A11Y-STRUCTURAL',
+      'Composed page must avoid duplicate main-landmark shells and concurrent unmanaged modal focus traps.',
+      a11yHardPass,
+      a11yHardPass ? 'VERIFIED' : 'VIOLATED',
+      a11yHardPass
+        ? `No duplicate <main> shells (${distinctMainRegions} content slot(s) inside main) and no concurrent unmanaged focus traps.`
+        : [
+            dupMainLandmark
+              ? `Multiple dashboard shells declare separate <main> landmarks: ${shellMainComponents.map((x) => x.descriptor.id).join(', ')}.`
+              : '',
+            focusTrapConflict
+              ? `Concurrent unmanaged modal focus traps: ${concurrentUnmanagedModals.map((x) => `${x.slot.slotId}(${x.descriptor.id})`).join(', ')}.`
+              : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
+    ),
+  );
+
+  // 7. Declared mutual incompatibility, locked-slot respect & page-level exclusions (even on locked!)
+  let exclFail: string | undefined;
+  for (const a of assignment) {
+    const d = a.descriptor;
+    if (req.excludeIds?.includes(d.id)) {
+      exclFail = `Slot '${a.slot.slotId}' component '${d.id}' violates page excludeIds.`;
+      break;
+    }
+    if (
+      req.noCarousels &&
+      (d.id === 'CMP-INT-CAROUSEL' ||
+        d.searchTerms.some((t) => t.toLowerCase().includes('carousel')))
+    ) {
+      exclFail = `Slot '${a.slot.slotId}' component '${d.id}' violates page noCarousels exclusion.`;
+      break;
+    }
+    if (
+      (req.noAnimationRequired || req.designSystemContext?.motionProhibited) &&
+      d.metadata &&
+      (d.metadata.stylingRequirements.motionRole === 'STATE_TRANSITION' ||
+        d.metadata.stylingRequirements.motionRole === 'OVERLAY_DIALOG') &&
+      !d.metadata.accessibilityStatus.capabilities.includes('reduced-motion-safe')
+    ) {
+      exclFail = `Slot '${a.slot.slotId}' component '${d.id}' lacks reduced-motion-safe fallback.`;
+      break;
+    }
+    if (req.noDarkOnly && d.metadata?.stylingRequirements.themeCompatibility === 'DARK_PREFERRED') {
+      exclFail = `Slot '${a.slot.slotId}' component '${d.id}' violates page noDarkOnly exclusion.`;
+      break;
+    }
+  }
+  checks.push(
+    makeGate(
+      'CG-PAGE-EXCLUSIONS',
+      'No assigned slot (including locked brownfield slots) may violate active page-level exclusions.',
+      !exclFail,
+      exclFail ? 'VIOLATED' : 'VERIFIED',
+      exclFail ?? 'All active page-level exclusions honored across assigned slots.',
+    ),
+  );
+
+  let lockFail: string | undefined;
+  for (const s of req.slots) {
+    if (!s.lockedComponentId) continue;
+    const assigned = assignment.find((a) => a.slot.slotId === s.slotId);
+    if (assigned && assigned.descriptor.id !== s.lockedComponentId) {
+      lockFail = `Locked slot '${s.slotId}' must keep '${s.lockedComponentId}', got '${assigned.descriptor.id}'.`;
+      break;
+    }
+  }
+  checks.push(
+    makeGate(
+      'CG-LOCKED-SLOTS',
+      'Locked brownfield slots must preserve their assigned existing component.',
+      !lockFail,
+      lockFail ? 'VIOLATED' : 'VERIFIED',
+      lockFail ?? 'All locked brownfield slots preserved.',
+    ),
+  );
+
+  return {
+    passed: checks.every((c) => c.passed),
+    checks,
+    conditions,
+    expanded,
+  };
+}
