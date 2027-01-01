@@ -378,5 +378,60 @@ export function evaluateSlotPlacementCompatibility(
     };
   }
 
-  return { status: 'DIRECTLY_COMPATIBLE', reason: 'Compatible.', evidence };
+  // 4. Unknown placement evidence check (never invent a mandatory restriction!)
+  const hasPlacementEvidence =
+    d.metadata !== undefined || landmark.length > 0 || roleAndName.length > 0;
+  if (!hasPlacementEvidence) {
+    return {
+      status: 'UNKNOWN_COMPATIBILITY',
+      reason: `Component '${d.name}' lacks structural placement metadata; compatibility cannot be statically established.`,
+      evidence,
+    };
+  }
+  if (!d.metadata && !input.expectedCategory && !input.orientation && !input.pageRegion) {
+    return {
+      status: 'UNKNOWN_COMPATIBILITY',
+      reason: `Insufficient slot and descriptor placement metadata for '${d.name}'.`,
+      evidence,
+    };
+  }
+
+  // 5. Soft preferredRegions evaluation & adaptable secondary-category match
+  const preferredMatched =
+    input.pageRegion && input.preferredRegions && input.preferredRegions.length > 0
+      ? input.preferredRegions.includes(input.pageRegion)
+      : undefined;
+
+  if (
+    input.expectedCategory &&
+    d.primaryCategory !== input.expectedCategory &&
+    d.secondaryCategories.includes(input.expectedCategory)
+  ) {
+    return {
+      status: 'CONDITIONAL_ADAPTATION',
+      reason: `Component '${d.name}' belongs to '${d.primaryCategory}' and matches '${input.expectedCategory}' only via secondary category membership.`,
+      evidence: [...evidence, `secondaryCategoryMatch=${input.expectedCategory}`],
+      ...(preferredMatched !== undefined ? { preferredMatched } : {}),
+    };
+  }
+
+  if (preferredMatched === false) {
+    return {
+      status: 'SUPPORTED_ADAPTATION',
+      reason: `Component '${d.name}' is structurally usable in '${input.pageRegion}', though preferred region(s) are [${input.preferredRegions!.join(', ')}].`,
+      evidence: [...evidence, `preferredRegions=${input.preferredRegions!.join('|')}`],
+      preferredMatched: false,
+    };
+  }
+
+  return {
+    status: 'DIRECTLY_COMPATIBLE',
+    reason: `Component '${d.name}' (${d.primaryCategory}, ${d.granularity}) is compatible with slot '${input.slotRole}'${input.pageRegion ? ` in region '${input.pageRegion}'` : ''}.`,
+    evidence: [
+      ...evidence,
+      ...(input.pageRegion ? [`pageRegion=${input.pageRegion}`] : []),
+      ...(input.orientation ? [`orientation=${input.orientation}`] : []),
+    ],
+    ...(preferredMatched !== undefined ? { preferredMatched } : {}),
+  };
 }
