@@ -1930,14 +1930,29 @@ export function buildCompositionBenchmarkCases(): CompositionScenarioSpec[] {
         slots: ['CMP-NAV-HEADER-BAR', 'CMP-NAV-SIDEBAR', 'CMP-NAV-TABS', 'CMP-NAV-BREADCRUMBS'].map(
           (id, i) => ({
             slotId: `n${i}`,
-            slotRole: `Nav ${i}`,
-            pageRegion: 'header' as const,
+            slotRole:
+              id === 'CMP-NAV-SIDEBAR'
+                ? 'Sidebar navigation'
+                : id === 'CMP-NAV-HEADER-BAR'
+                  ? 'Header navigation bar'
+                  : `Nav ${i}`,
+            pageRegion:
+              id === 'CMP-NAV-SIDEBAR'
+                ? ('sidebar' as const)
+                : id === 'CMP-NAV-HEADER-BAR'
+                  ? ('header' as const)
+                  : ('main' as const),
             landmarkLabel: `Unique nav ${i}`,
             required: true,
             requirementIds: [],
             ranking: rank({
               slotId: `n${i}`,
-              slotRole: 'Nav',
+              slotRole:
+                id === 'CMP-NAV-SIDEBAR'
+                  ? 'Sidebar navigation'
+                  : id === 'CMP-NAV-HEADER-BAR'
+                    ? 'Header navigation bar'
+                    : 'Nav',
               query: { ids: [id as ComponentId] },
             }),
           }),
@@ -2134,12 +2149,25 @@ export function buildCompositionBenchmarkCases(): CompositionScenarioSpec[] {
     ],
   ];
   for (const [tag, split, diag, s1, s2, c1, c2] of vizDrifts) {
+    // Confirmed mandatory visualization conflicts MUST block composition (never silently COMPOSED!),
+    // conditional missing/unlabeled temporal evidence yields COMPOSED_WITH_CONDITIONS,
+    // and advisory consistency items remain composable.
+    const expectedOutcome: CompositionOutcomeStatus[] =
+      diag === 'VIZ-CURRENCY-DRIFT' ||
+      diag === 'VIZ-UNIT-CONFLICT' ||
+      diag === 'VIZ-SEMANTIC-COLOR-CONFLICT' ||
+      diag === 'VIZ-CHART-MISMATCH' ||
+      diag === 'VIZ-NO-A11Y-ALT'
+        ? ['NO_VIABLE_COMPOSITION']
+        : diag === 'VIZ-DATE-DRIFT' || diag === 'VIZ-TIMEZONE-DRIFT'
+          ? ['COMPOSED_WITH_CONDITIONS']
+          : ['COMPOSED', 'COMPOSED_WITH_CONDITIONS', 'TIE_REQUIRES_APPROVAL'];
     add({
       id: `CB-VIZ-${tag}`,
       split,
       group: 'data-viz-consistency',
       description: `Detects ${diag}`,
-      expectedOutcome: ['COMPOSED', 'COMPOSED_WITH_CONDITIONS', 'TIE_REQUIRES_APPROVAL'],
+      expectedOutcome,
       expectVizApplicability: 'APPLICABLE',
       expectVizDiagCode: diag,
       buildRequest: ({ rank }) => ({
