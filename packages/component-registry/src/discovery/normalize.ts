@@ -324,15 +324,26 @@ export function parseNaturalLanguageQuery(rawQuery: string): ParsedNaturalLangua
   const detectedResponsive = new Set<DiscoveryResponsiveRequirement>();
   const detectedExclusions = new Set<string>();
   const negatedProhibitions = new Set<string>();
+  const functionalPhraseHits: string[] = [];
   const ambiguities: string[] = [];
 
   // Polarity checks: distinguish negated prohibitions ("do not exclude / not excluding X")
   // from explicit exclusions ("no X", "do not use X", "X is/are prohibited/forbidden").
   const exclusionPatterns: ReadonlyArray<readonly [RegExp, RegExp | null, string]> = [
     [
-      /\b(?:no|without|exclude|avoid|do\s+not\s+(?:use|show|display)|does\s+not\s+(?:use|show)|don't\s+(?:use|show))\s+(?:a\s+)?destructive\s+confirm(?:ation)?(?:\s+dialog|\s+modal)?\b|\bdestructive\s+confirm(?:ation)?(?:\s+dialog|\s+modal)?\s+(?:is|are)\s+(?:prohibited|forbidden|banned|disallowed|not\s+allowed)\b/i,
-      /\b(?:not|never|do\s+not|don't)\s+(?:exclude|excluding|ban|banning|avoid|avoiding|prohibit|prohibiting)\s+destructive\s+confirm(?:ation)?(?:\s+dialog|\s+modal)?\b/i,
+      /\b(?:no|without|exclude|avoid|prohibit|forbid|ban|do\s+not\s+(?:use|show|display)|does\s+not\s+(?:use|show)|don't\s+(?:use|show))\s+(?:a\s+|all\s+|any\s+)?(?:destructive\s+confirm(?:ation)?|deletion\s+modals?|delete\s+modals?|destructive\s+modals?)(?:\s+dialog|\s+modal|\s+ui)?\b|\bdestructive\s+confirm(?:ation)?(?:\s+dialog|\s+modal)?\s+(?:is|are)\s+(?:prohibited|forbidden|banned|disallowed|not\s+allowed)\b/i,
+      /\b(?:not|never|do\s+not|don't)\s+(?:exclude|excluding|ban|banning|avoid|avoiding|prohibit|prohibiting)\s+(?:a\s+)?(?:destructive\s+confirm(?:ation)?|deletion\s+modals?|delete\s+modals?)(?:\s+dialog|\s+modal)?\b/i,
       'no-destructive-confirm',
+    ],
+    [
+      /\b(?:no|without|exclude|avoid|prohibit|forbid|ban|do\s+not\s+(?:use|show|display)|don't\s+(?:use|show))\s+(?:all\s+|any\s+)?confirmation\s+(?:dialogs?|modals?|ui)\b/i,
+      /\b(?:not|never|do\s+not|don't)\s+(?:exclude|excluding|ban|banning|prohibit|prohibiting)\s+confirmation\s+(?:dialogs?|modals?|ui)\b/i,
+      'no-confirmation-dialog',
+    ],
+    [
+      /\b(?:no|without|exclude|avoid|do\s+not\s+use|does\s+not\s+use|don't\s+use)\s+(?:auto(?:matic)?[- ]?scrolling|auto[- ]?advancing)\b/i,
+      /\b(?:not|never|do\s+not|don't)\s+(?:disable|ban|exclude)\s+auto(?:matic)?[- ]?scrolling\b/i,
+      'no-auto-scroll',
     ],
     [
       /\b(?:no|without|exclude|avoid|do\s+not\s+use|does\s+not\s+use|don't\s+use)\s+carousels?\b|\bcarousels?\s+(?:is|are)\s+(?:prohibited|forbidden|banned|disallowed|not\s+allowed)\b/i,
@@ -494,7 +505,6 @@ export function parseNaturalLanguageQuery(rawQuery: string): ParsedNaturalLangua
   }
 
   // Detect meaningful functional terms & unparsed remainder tokens (do NOT duplicate phrases already handled by a11y rules!)
-  const functionalPhraseHits: string[] = [];
   for (const phrase of [
     'account recovery',
     'password recovery',
