@@ -53,8 +53,8 @@ Enforces authoritative Phase 02.4/02.5 decisions:
 - Separates canonical ID, source identity, implementation ID (`IMP-<12 HEX>`), package version, commit SHA, revision ID (`REV-<12 HEX>`), schema version, policy versions, and environment fingerprint.
 - Rejects floating versions (`latest`, `*`, `^`, `~`) from verified pinned identity.
 - Computes deterministic SHA-256 content digests excluding volatile `observedAt` timestamps.
-- Supports controlled rollback (`rollbackToRevision`) blocked whenever active security, license, or revocation policy rejects the historical revision.
-- Content hashes provide tamper-evident integrity evidence only — not signatures or authentication.
+- Supports controlled rollback (`rollbackToRevision`) blocked whenever active security, license, or revocation policy rejects the historical revision; recomputes eligibility via `isRecordVerifiedAndEligible()` instead of trusting stored `publicationEligibility.eligible`.
+- Content hashes, canonical report hashes, sandbox session digests, and baseline approval digests provide **tamper-evident integrity evidence only** — **not** cryptographic signatures, asymmetric authentication, or external OS attestation.
 
 ## 7. Source-Aware Dependency Validation (`PH10.6-05`)
 
