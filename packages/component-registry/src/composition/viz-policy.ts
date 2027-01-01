@@ -228,6 +228,127 @@ export function evaluateVisualizationPolicy(
     'Consolidate to one shared visualization library unless specialized capabilities justify a second dependency.',
   );
 
+  // B. Currency consistency: distinguish unseparated/same-metric conflict from justified separation
+  const currencySpecs = specs.filter((x) => x.v.currencyCode !== undefined);
+  const currencies = new Set(currencySpecs.map((x) => x.v.currencyCode!));
+  if (currencies.size > 1) {
+    const metrics = new Set(currencySpecs.map((x) => x.v.metricKey?.toLowerCase()).filter(Boolean));
+    const sameMetricMix =
+      metrics.size > 0 &&
+      [...metrics].some((m) => {
+        const grp = currencySpecs.filter((x) => x.v.metricKey?.toLowerCase() === m);
+        return new Set(grp.map((x) => x.v.currencyCode)).size > 1;
+      });
+    const allExplicitlySeparated =
+      !sameMetricMix && currencySpecs.every((x) => x.v.separateCurrencyContext === true);
+    if (allExplicitlySeparated) {
+      pushDiag(
+        {
+          code: 'VIZ-CURRENCY-DRIFT',
+          severity: 'INFO',
+          standardClass: 'CONTEXTUAL_HEURISTIC',
+          message: `Multiple currencies [${[...currencies].join(', ')}] explicitly separated across distinct metrics.`,
+          affectedSlotIds: [...new Set(currencySpecs.map((x) => x.slot.slotId))],
+          affectedComponentIds: compIds(currencySpecs),
+          affectedSeries: seriesKeys(currencySpecs),
+          requirementRefs: reqRefs(currencySpecs),
+          evidenceRefs: [
+            `viz:currency=${[...currencies].join('|')}`,
+            'separateCurrencyContext=true',
+          ],
+          enforcementClass: 'ADVISORY_WARNING',
+          verificationStatus: 'STATIC_METADATA',
+          suggestedCorrection:
+            'Maintain explicit currency codes/symbols on every axis, tooltip, and header.',
+          readinessImpact: 'ADVISORY_ONLY',
+        },
+        0.3,
+      );
+    } else {
+      pushDiag(
+        {
+          code: 'VIZ-CURRENCY-DRIFT',
+          severity: 'ERROR',
+          standardClass: 'INTERNAL_POLICY',
+          message: `Conflicting unseparated currencies [${[...currencies].join(', ')}] across data/viz slots without conversion or explicit separation.`,
+          affectedSlotIds: [...new Set(currencySpecs.map((x) => x.slot.slotId))],
+          affectedComponentIds: compIds(currencySpecs),
+          affectedSeries: seriesKeys(currencySpecs),
+          requirementRefs: reqRefs(currencySpecs),
+          evidenceRefs: [`viz:currency=${[...currencies].join('|')}`],
+          enforcementClass: 'MANDATORY_CONFLICT',
+          verificationStatus: 'STATIC_METADATA',
+          suggestedCorrection:
+            'Normalize comparable metrics to one currency with validated FX conversion, or set separateCurrencyContext=true on distinct non-compared metrics.',
+          readinessImpact: 'BLOCKS_COMPOSITION',
+        },
+        1.5,
+        `Inconsistent currencyCode: [${[...currencies].join(' vs ')}].`,
+      );
+    }
+  } else if (currencies.size === 1) {
+    positive.push(`Consistent currencyCode ('${[...currencies][0]}') across slots.`);
+  }
+
+  // C. Date & timezone drift: conditional evidence unless explicitly labeled
+  const dateSpecs = specs.filter((x) => x.v.dateFormat !== undefined);
+  const dateFmts = new Set(dateSpecs.map((x) => x.v.dateFormat!));
+  if (dateFmts.size > 1) {
+    pushDiag(
+      {
+        code: 'VIZ-DATE-DRIFT',
+        severity: 'WARNING',
+        standardClass: 'INTERNAL_POLICY',
+        message: `Mixed dateFormat representations [${[...dateFmts].join(', ')}] require confirmation or locale standardization.`,
+        affectedSlotIds: [...new Set(dateSpecs.map((x) => x.slot.slotId))],
+        affectedComponentIds: compIds(dateSpecs),
+        affectedSeries: seriesKeys(dateSpecs),
+        requirementRefs: reqRefs(dateSpecs),
+        evidenceRefs: [`viz:dateFormat=${[...dateFmts].join('|')}`],
+        enforcementClass: 'CONDITIONAL_EVIDENCE',
+        verificationStatus: 'UNVERIFIED',
+        suggestedCorrection:
+          'Standardize dateFormat across views (e.g., ISO YYYY-MM-DD or locale-aware format) and verify temporal axis comprehension.',
+        readinessImpact: 'REQUIRES_CONDITION_OR_APPROVAL',
+      },
+      1.1,
+      `Inconsistent dateFormat: [${[...dateFmts].join(' vs ')}].`,
+    );
+  } else if (dateFmts.size === 1) {
+    positive.push(`Consistent dateFormat ('${[...dateFmts][0]}') across slots.`);
+  }
+
+  const tzSpecs = specs.filter((x) => x.v.timezone !== undefined);
+  const tzs = new Set(tzSpecs.map((x) => x.v.timezone!));
+  if (tzs.size > 1) {
+    const allLabeled = tzSpecs.every((x) => x.v.explicitTimezoneLabel === true);
+    pushDiag(
+      {
+        code: 'VIZ-TIMEZONE-DRIFT',
+        severity: allLabeled ? 'INFO' : 'WARNING',
+        standardClass: 'INTERNAL_POLICY',
+        message: allLabeled
+          ? `Multiple timezones [${[...tzs].join(', ')}] explicitly labeled on affected views.`
+          : `Unlabeled mixed timezones [${[...tzs].join(', ')}] risk temporal misinterpretation.`,
+        affectedSlotIds: [...new Set(tzSpecs.map((x) => x.slot.slotId))],
+        affectedComponentIds: compIds(tzSpecs),
+        affectedSeries: seriesKeys(tzSpecs),
+        requirementRefs: reqRefs(tzSpecs),
+        evidenceRefs: [`viz:timezone=${[...tzs].join('|')}`, `explicitTimezoneLabel=${allLabeled}`],
+        enforcementClass: allLabeled ? 'ADVISORY_WARNING' : 'CONDITIONAL_EVIDENCE',
+        verificationStatus: allLabeled ? 'STATIC_METADATA' : 'UNVERIFIED',
+        suggestedCorrection: allLabeled
+          ? 'Keep visible timezone abbreviations on axes and timestamps.'
+          : 'Align views to one timezone or set explicitTimezoneLabel=true after confirming visible timezone labels.',
+        readinessImpact: allLabeled ? 'ADVISORY_ONLY' : 'REQUIRES_CONDITION_OR_APPROVAL',
+      },
+      allLabeled ? 0.2 : 1.2,
+      allLabeled ? undefined : `Inconsistent timezone: [${[...tzs].join(' vs ')}].`,
+    );
+  } else if (tzs.size === 1) {
+    positive.push(`Consistent timezone ('${[...tzs][0]}') across slots.`);
+  }
+
   const mandatoryConflicts = diagnostics.filter((d) => d.enforcementClass === 'MANDATORY_CONFLICT');
   const conditionalItems = diagnostics.filter((d) => d.enforcementClass === 'CONDITIONAL_EVIDENCE');
   const advisoryWarnings = diagnostics.filter((d) => d.enforcementClass === 'ADVISORY_WARNING');
