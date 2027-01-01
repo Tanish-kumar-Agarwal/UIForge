@@ -241,6 +241,187 @@ export function evaluateEightCriteria(
   }
 
   // =========================================================================
+  // 2. DESIGN COMPATIBILITY (default 15% — direction + design system + style)
+  // =========================================================================
+  {
+    const ds = req.designSystemContext;
+    const dirs =
+      req.visualDirectionIds && req.visualDirectionIds.length > 0
+        ? req.visualDirectionIds
+        : (ds?.directionIds ?? []);
+    const styles =
+      req.visualStyles && req.visualStyles.length > 0
+        ? req.visualStyles
+        : (ds?.preferredVisualStyles ?? []);
+
+    let score = 5.5;
+    const evidence: string[] = [];
+    const positive: string[] = [];
+    const negative: string[] = [];
+    const missing: string[] = [];
+    const constraints: string[] = [];
+
+    if (dirs.length > 0) {
+      const rec = d.recommendedVisualDirections ?? [];
+      let bestDirDelta = -1.2;
+      let dirLabel = 'No declared compatibility';
+      for (const dir of dirs) {
+        const idx = rec.indexOf(dir);
+        if (idx === 0 && bestDirDelta < 2.6) {
+          bestDirDelta = 2.6;
+          dirLabel = `Primary recommended direction '${dir}'`;
+        } else if (idx > 0 && bestDirDelta < 1.8) {
+          bestDirDelta = 1.8;
+          dirLabel = `Secondary recommended direction '${dir}' (rank ${idx + 1})`;
+        } else if (d.compatibleVisualDirections.includes(dir) && bestDirDelta < 0.1) {
+          bestDirDelta = 0.1;
+          dirLabel = `Compatible (non-default) direction '${dir}'`;
+        }
+      }
+      score += bestDirDelta;
+      evidence.push(`directionFit=${dirLabel}`);
+      if (bestDirDelta >= 1.8) posNote(positive, dirLabel);
+      else if (bestDirDelta < 0)
+        posNote(negative, `Direction(s) [${dirs.join(', ')}] not listed compatible.`);
+    } else {
+      missing.push(
+        'No target visualDirectionIds supplied from Phase 08 DDR or designSystemContext.',
+      );
+    }
+
+    if (styles.length > 0 && m) {
+      const owned = new Set(m.stylingRequirements.visualCharacteristics);
+      const hits = styles.filter((s) => owned.has(s));
+      const ratio = hits.length / styles.length;
+      score += ratio * 0.9 - (1 - ratio) * 0.3;
+      evidence.push(`styleTagHits=${hits.length}/${styles.length}`);
+      if (hits.length > 0) posNote(positive, `Matches style tags: ${hits.join(', ')}.`);
+      else
+        posNote(
+          negative,
+          `Visual characteristics [${m.stylingRequirements.visualCharacteristics.join(', ')}] do not overlap requested [${styles.join(', ')}].`,
+        );
+    }
+
+    if (ds?.targetDensity && m) {
+      const densitySet = new Set(m.variantDimensions.density.map((x) => x.toLowerCase()));
+      const want = ds.targetDensity.toLowerCase();
+      const matched =
+        densitySet.has(want) ||
+        (want === 'dense' &&
+          (densitySet.has('compact') ||
+            densitySet.has('high-density') ||
+            m.stylingRequirements.visualCharacteristics.includes('high-density'))) ||
+        (want === 'airy' &&
+          (densitySet.has('spacious') ||
+            densitySet.has('comfortable') ||
+            m.stylingRequirements.visualCharacteristics.includes('spacious'))) ||
+        (want === 'compact' && densitySet.has('compact')) ||
+        (want === 'balanced' &&
+          (densitySet.has('default') ||
+            densitySet.has('standard') ||
+            densitySet.has('comfortable') ||
+            densitySet.has('balanced')));
+      if (matched) {
+        score += 0.9;
+        posNote(positive, `Supports target density '${ds.targetDensity}'.`);
+      } else {
+        score -= 0.7;
+        posNote(negative, `No explicit '${ds.targetDensity}' density variant declared.`);
+      }
+      evidence.push(`targetDensity=${ds.targetDensity}`);
+    }
+
+    if (ds?.themeMode && m) {
+      const tc = m.stylingRequirements.themeCompatibility;
+      if (tc === 'DUAL_THEME_CAPABLE' || tc === 'THEME_AGNOSTIC') {
+        score += 0.6;
+        posNote(positive, `Theme compatibility '${tc}' aligns with '${ds.themeMode}'.`);
+      } else if (
+        (ds.themeMode === 'LIGHT' && tc === 'DARK_PREFERRED') ||
+        (ds.themeMode === 'DARK' && tc === 'LIGHT_PREFERRED')
+      ) {
+        score -= 1.5;
+        posNote(negative, `Theme preference '${tc}' conflicts with target '${ds.themeMode}'.`);
+      }
+    }
+
+    if (ds?.motionProhibited && m) {
+      constraints.push('motion-prohibited');
+      if (
+        m.stylingRequirements.motionRole === 'NONE' ||
+        m.stylingRequirements.motionRole === 'OPTIONAL_SUBTLE'
+      ) {
+        score += 0.5;
+        posNote(positive, `Minimal motion role '${m.stylingRequirements.motionRole}'.`);
+      } else if (m.accessibilityStatus.capabilities.includes('reduced-motion-safe')) {
+        score += 0.1;
+        posNote(positive, 'Motion role has documented reduced-motion-safe fallback.');
+      } else {
+        score -= 1.6;
+        posNote(negative, 'Motion role lacks reduced-motion-safe fallback.');
+      }
+    }
+
+    if (ds?.availableTokenPaths && ds.availableTokenPaths.length > 0) {
+      const available = new Set(ds.availableTokenPaths);
+      const declared: string[] = [];
+      for (const [k, v] of Object.entries(d.tokenDependencies)) {
+        if (k === 'noHardcodedValues') continue;
+        declared.push(...(v as string[]));
+      }
+      const unique = [...new Set(declared)];
+      const hitCount = unique.filter((p) => available.has(p)).length;
+      const ratio = unique.length > 0 ? hitCount / unique.length : 1;
+      score += ratio * 1.1 - (1 - ratio) * 1.2;
+      evidence.push(`tokenRoleAlignment=${hitCount}/${unique.length}`);
+      if (hitCount === unique.length) {
+        posNote(positive, '100% of declared C38-C42 token roles exist in supplied design system.');
+      } else {
+        posNote(
+          negative,
+          `${unique.length - hitCount} declared token role(s) missing from supplied design system.`,
+        );
+      }
+    } else {
+      missing.push(
+        'No exported Phase 09 token path inventory supplied for exact token-role coverage.',
+      );
+    }
+
+    if (m && m.stylingRequirements.baseArchitectureSeedRoles.length > 0) {
+      if (ds?.allowC38SeedTokens === false) {
+        score -= 1.2;
+        posNote(
+          negative,
+          `Uses C38-seeded tokens [${m.stylingRequirements.baseArchitectureSeedRoles.join(', ')}] while allowC38SeedTokens=false.`,
+        );
+      } else {
+        missing.push(
+          `Relies on C38 base-architecture seed token(s): ${m.stylingRequirements.baseArchitectureSeedRoles.join(', ')}.`,
+        );
+      }
+    }
+
+    results.push(
+      buildEval({
+        criterion: 'designCompatibility',
+        score,
+        weight: weights.designCompatibility,
+        confidence: dirs.length > 0 && ds?.availableTokenPaths?.length ? 'MEDIUM' : 'LOW',
+        verificationStatus: 'STATIC_METADATA',
+        evidence,
+        positiveFactors: positive,
+        negativeFactors: negative,
+        missingEvidence: missing,
+        relevantConstraints: constraints,
+        rationale:
+          'Integrates visual direction fit, style tags, density, theme, motion restraint, and Phase 09 C38-C42 token-role alignment.',
+      }),
+    );
+  }
+
+  // =========================================================================
 
   return results;
 }
