@@ -73,6 +73,9 @@ export const FUNCTIONAL_SYNONYMS: Readonly<Record<string, ReadonlyArray<string>>
   subscription: ['pricing', 'plan', 'tier'],
   'time series': ['line series', 'line chart', 'trend chart', 'temporal'],
   destructive: ['delete', 'irreversible', 'danger', 'remove'],
+  'risky action': ['destructive confirm', 'delete confirmation', 'danger dialog'],
+  'delete dialog': ['destructive confirm', 'delete modal', 'danger dialog'],
+  irreversible: ['destructive confirm', 'delete modal'],
   documentation: ['docs', 'sidebar', 'reference'],
   docs: ['documentation', 'sidebar'],
   confirm: ['confirmation', 'alertdialog', 'destructive'],
@@ -315,6 +318,11 @@ export function parseNaturalLanguageQuery(rawQuery: string): ParsedNaturalLangua
   // Polarity checks: distinguish negated prohibitions ("do not exclude / not excluding X")
   // from explicit exclusions ("no X", "do not use X", "X is/are prohibited/forbidden").
   const exclusionPatterns: ReadonlyArray<readonly [RegExp, RegExp | null, string]> = [
+    [
+      /\b(?:no|without|exclude|avoid|do\s+not\s+(?:use|show|display)|does\s+not\s+(?:use|show)|don't\s+(?:use|show))\s+(?:a\s+)?destructive\s+confirm(?:ation)?(?:\s+dialog|\s+modal)?\b|\bdestructive\s+confirm(?:ation)?(?:\s+dialog|\s+modal)?\s+(?:is|are)\s+(?:prohibited|forbidden|banned|disallowed|not\s+allowed)\b/i,
+      /\b(?:not|never|do\s+not|don't)\s+(?:exclude|excluding|ban|banning|avoid|avoiding|prohibit|prohibiting)\s+destructive\s+confirm(?:ation)?(?:\s+dialog|\s+modal)?\b/i,
+      'no-destructive-confirm',
+    ],
     [
       /\b(?:no|without|exclude|avoid|do\s+not\s+use|does\s+not\s+use|don't\s+use)\s+carousels?\b|\bcarousels?\s+(?:is|are)\s+(?:prohibited|forbidden|banned|disallowed|not\s+allowed)\b/i,
       /\b(?:not|never|dont|don't|do\s+not|does\s+not)\s+(?:exclude|excluding|ban|banning|avoid|avoiding|prohibit|prohibiting|disable|disabling)\s+carousels?\b|\bcarousels?\s+(?:is|are)\s+(?:optional|allowed|permitted)\b/i,
