@@ -400,17 +400,20 @@ export class ManagedComponentRegistry {
     }
 
     const ver = entry.verificationByRevision.get(targetRev.revisionId);
-    entry.current = {
+    const candidateRecord: ComponentIngestionRecord = {
       ...entry.current,
       revision: { ...targetRev, revisionStatus: 'CURRENT_APPROVED' },
       latestVerificationId: ver?.verificationId,
-      lifecycleState: ver?.publicationEligibility.eligible
-        ? 'ELIGIBLE_FOR_ADOPTION'
-        : 'VERIFICATION_PENDING',
-      eligibleForAdoption: Boolean(ver?.publicationEligibility.eligible),
-      eligibilityBlockers: ver?.publicationEligibility.blockingReasons ?? [
-        'Re-verification required.',
-      ],
+      lifecycleState: 'VERIFICATION_PENDING',
+      eligibleForAdoption: false,
+      eligibilityBlockers: [],
+    };
+    const eligCheck = isRecordVerifiedAndEligible(candidateRecord, ver, this.getActivePolicies());
+    entry.current = {
+      ...candidateRecord,
+      lifecycleState: eligCheck.eligible ? 'ELIGIBLE_FOR_ADOPTION' : 'VERIFICATION_PENDING',
+      eligibleForAdoption: eligCheck.eligible,
+      eligibilityBlockers: eligCheck.blockers,
     };
     this.rebuildIndex();
     return { rolledBack: true, reasons: [] };

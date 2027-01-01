@@ -1,10 +1,12 @@
 import {
   ComponentVerificationReportSchema,
   type AccessibilityFinding,
+  type BaselineApprovalRecord,
   type ComponentIngestionRecord,
   type ComponentVerificationReport,
   type ExecutionTrustTier,
-  type PublicationEligibilityResult,
+  type SandboxExecutionEvidence,
+  type SandboxExecutionStage,
   type ScreenshotArtifactRecord,
   type VerificationGateResult,
   type VisualCritiqueItem,
@@ -22,12 +24,20 @@ import {
 } from './adapters.js';
 import { evaluateContextualVisualCritique } from './critique.js';
 import {
+  computeCanonicalReportHash,
+  evaluateBaselineApprovalCoverage,
+  evaluatePublicationEligibility,
+  isJsOnlySourceBundle,
+} from './report-integrity.js';
+import {
   DEFAULT_RESPONSIVE_VIEWPORTS,
   buildVerifiedScreenshotArtifact,
   evaluateVisualBaselineComparison,
   planScreenshotScenarios,
   type ApprovedBaselineInput,
 } from './screenshot-policy.js';
+
+export { evaluatePublicationEligibility };
 
 export interface RunComponentVerificationOptions {
   record: ComponentIngestionRecord;
@@ -39,7 +49,13 @@ export interface RunComponentVerificationOptions {
   interactionKind: Parameters<BrowserVerificationAdapterPort['runSpecimen']>[0]['interactionKind'];
   trustTier: ExecutionTrustTier;
   isUntrustedSource?: boolean;
+  /**
+   * @deprecated Ignored for authorizing untrusted execution. Supply a verified, revision-bound
+   * `sandboxSession` paired with `executionMode: 'OS_CONTAINER_ISOLATED'` adapters instead.
+   */
   osIsolationAvailable?: boolean;
+  sandboxSession?: SandboxExecutionEvidence;
+  requireDigestPinnedImage?: boolean;
   explicitlyAuthorized?: boolean;
   verificationPolicyVersion?: string;
   buildAdapter?: CompilerBuildAdapterPort;
@@ -70,7 +86,11 @@ export interface RunComponentVerificationOptions {
   screenshotArtifactPrefix?: string;
   /** Real compiled source-to-render provenance when executed from actual component JS */
   sourceRenderProvenance?: ComponentVerificationReport['sourceRenderProvenance'];
-  /** Optional explicit flag distinguishing production approval vs fixture-only verification */
+  /**
+   * @deprecated Bare booleans are NOT authoritative production approval and are ignored for
+   * granting `PRODUCTION_ELIGIBLE`. Provide bound `BaselineApprovalRecord` objects inside
+   * `approvedBaselines`.
+   */
   isProductionBaselineApproved?: boolean;
 }
 
@@ -152,155 +172,6 @@ function evaluateLayerAStaticA11y(record: ComponentIngestionRecord): Accessibili
   return findings;
 }
 
-export function evaluatePublicationEligibility(args: {
-  record: ComponentIngestionRecord;
-  gates: ReadonlyArray<VerificationGateResult>;
-  requiredApprovals: ReadonlyArray<string>;
-  axeCoreStatus?: ComponentVerificationReport['axeCoreStatus'];
-  trustTier?: ExecutionTrustTier;
-  runtimeKind?: 'UIFORGE_COMPILED_JSX_DOM_SHIM' | 'REACT_DOM' | 'STATIC_HTML_FIXTURE';
-  isProductionBaselineApproved?: boolean;
-}): PublicationEligibilityResult {
-  const passedChecks: string[] = [];
-  const blockingReasons: string[] = [];
-  const conditions: string[] = [];
-
-  if (args.record.sourceId && args.record.implementationId) {
-    passedChecks.push('source-identity-established');
-  } else {
-    blockingReasons.push('Missing stable source or implementation identity.');
-  }
-
-  if (args.record.revision.isPinned && args.record.revision.contentDigest.length === 64) {
-    passedChecks.push('source-integrity-pinned');
-  } else {
-    blockingReasons.push('Source revision is not pinned to a reproducible version/commit SHA.');
-  }
-
-  if (
-    args.record.licenseEvaluation.disposition === 'APPROVED' ||
-    args.record.licenseEvaluation.disposition === 'APPROVED_WITH_CONDITIONS'
-  ) {
-    passedChecks.push('license-policy-satisfied');
-    if (args.record.licenseEvaluation.disposition === 'APPROVED_WITH_CONDITIONS') {
-      conditions.push(...args.record.licenseEvaluation.conditions);
-    }
-  } else {
-    blockingReasons.push(
-      `License/governance disposition '${args.record.licenseEvaluation.disposition}' blocks publication.`,
-    );
-  }
-
-  if (args.record.attributionLedger.length > 0) {
-    passedChecks.push('attribution-ledger-preserved');
-  } else {
-    blockingReasons.push('Mandatory attribution ledger entry missing.');
-  }
-
-  if (args.record.extractedMetadata.status === 'COMPLETE_STATIC') {
-    passedChecks.push('metadata-extraction-validated');
-  } else {
-    blockingReasons.push(
-      `Metadata extraction status '${args.record.extractedMetadata.status}' is incomplete.`,
-    );
-  }
-
-  if (args.record.dependencyValidation.valid) {
-    passedChecks.push('dependencies-validated');
-  } else {
-    blockingReasons.push(...args.record.dependencyValidation.blockingReasons);
-  }
-
-  if (args.record.licenseEvaluation.quarantineMatchedCandidateId) {
-    blockingReasons.push(
-      `Overriding Phase 02.5 quarantine active (${args.record.licenseEvaluation.quarantineMatchedCandidateId}).`,
-    );
-  }
-
-  for (const g of args.gates) {
-    if (g.status === 'PASSED') {
-      passedChecks.push(`gate:${g.gateId}:PASSED`);
-    } else if (g.status === 'NOT_APPLICABLE_WITH_JUSTIFICATION' && g.notApplicableJustification) {
-      passedChecks.push(`gate:${g.gateId}:NOT_APPLICABLE_WITH_JUSTIFICATION`);
-      conditions.push(`Gate ${g.gateId} N/A: ${g.notApplicableJustification}`);
-    } else {
-      blockingReasons.push(
-        `Mandatory gate '${g.gateId}' status is '${g.status}'${g.failureReason ? `: ${g.failureReason}` : ''}.`,
-      );
-    }
-  }
-
-  if (args.requiredApprovals.length > 0) {
-    blockingReasons.push(`Pending required approval(s): ${args.requiredApprovals.join(', ')}.`);
-  }
-
-  // Honest production eligibility policy (zero contradiction with PARTIAL accessibility / shim runtime!):
-  if (args.axeCoreStatus !== undefined && args.axeCoreStatus !== 'EXECUTED') {
-    conditions.push(
-      `Automated axe-core audit is '${args.axeCoreStatus}'; unconditional production eligibility requires approved axe-core execution.`,
-    );
-  }
-  if (args.runtimeKind && args.runtimeKind !== 'REACT_DOM') {
-    conditions.push(
-      `Rendered via '${args.runtimeKind}' (not upstream react-dom); valid for controlled fixture verification only.`,
-    );
-  }
-  if (
-    args.trustTier === 'CONTROLLED_TRUSTED_SPECIMEN' &&
-    args.isProductionBaselineApproved !== true
-  ) {
-    conditions.push(
-      'Executed under CONTROLLED_TRUSTED_SPECIMEN fixture tier without approved production baselines.',
-    );
-  }
-  if (args.isProductionBaselineApproved === false) {
-    conditions.push(
-      'Baselines are trusted fixture baselines, not user-approved production baselines.',
-    );
-  }
-
-  const allCoreGatesPassed = blockingReasons.length === 0;
-  const productionReady =
-    allCoreGatesPassed &&
-    args.axeCoreStatus === 'EXECUTED' &&
-    (!args.runtimeKind || args.runtimeKind === 'REACT_DOM') &&
-    args.isProductionBaselineApproved !== false &&
-    (args.trustTier !== 'CONTROLLED_TRUSTED_SPECIMEN' ||
-      (args.record.artifactKind === 'VERIFICATION_SPECIMEN' &&
-        args.isProductionBaselineApproved === true));
-
-  const eligible = productionReady;
-  let targetLifecycleState: PublicationEligibilityResult['targetLifecycleState'];
-  if (eligible) {
-    targetLifecycleState = 'ELIGIBLE_FOR_ADOPTION';
-  } else if (args.record.licenseEvaluation.quarantineMatchedCandidateId) {
-    targetLifecycleState = 'QUARANTINED';
-  } else if (args.record.licenseEvaluation.disposition === 'BLOCKED') {
-    targetLifecycleState = 'REJECTED';
-  } else if (args.gates.some((g) => g.status === 'FAILED')) {
-    targetLifecycleState = 'VERIFICATION_FAILED';
-  } else if (
-    args.gates.some(
-      (g) => g.status === 'BLOCKED' || g.status === 'UNVERIFIED' || g.status === 'NOT_EXECUTED',
-    )
-  ) {
-    targetLifecycleState = 'INCOMPLETE_EVIDENCE';
-  } else {
-    targetLifecycleState = 'APPROVAL_REQUIRED';
-  }
-
-  return deepFreeze({
-    eligible,
-    targetLifecycleState,
-    passedChecks: [...new Set(passedChecks)],
-    blockingReasons: [
-      ...new Set([...blockingReasons, ...(!eligible && allCoreGatesPassed ? conditions : [])]),
-    ],
-    requiredApprovals: [...args.requiredApprovals],
-    conditions: [...new Set(conditions)],
-  }) as PublicationEligibilityResult;
-}
-
 /**
  * Executes the Phase 10.7 mandatory six-gate component verification pipeline, producing
  * a strict, revision-bound, immutable Contract 50 `ComponentVerificationReport`.
@@ -335,12 +206,48 @@ export async function runComponentVerificationPipeline(
     ? 'UNTRUSTED_ISOLATED_REQUIRED'
     : options.trustTier;
 
+  const adapterBindings: Array<{
+    stage: SandboxExecutionStage;
+    executionMode?: 'HOST_CONTROLLED' | 'OS_CONTAINER_ISOLATED';
+    sandboxSessionId?: string;
+  }> = [];
+  if (options.buildAdapter) {
+    adapterBindings.push({
+      stage: 'BUILD',
+      executionMode: options.buildAdapter.executionMode,
+      sandboxSessionId: options.buildAdapter.sandboxSessionId,
+    });
+  }
+  if (options.typeAdapter) {
+    adapterBindings.push({
+      stage: 'TYPE',
+      executionMode: options.typeAdapter.executionMode,
+      sandboxSessionId: options.typeAdapter.sandboxSessionId,
+    });
+  }
+  if (options.browserAdapter) {
+    adapterBindings.push({
+      stage: 'BROWSER',
+      executionMode: options.browserAdapter.executionMode,
+      sandboxSessionId: options.browserAdapter.sandboxSessionId,
+    });
+  }
+
   const trust = evaluateExecutionTrustBoundary({
     tier: effectiveTrustTier,
     isUntrustedSource: effectiveIsUntrusted,
     osIsolationAvailable: options.osIsolationAvailable ?? false,
     explicitlyAuthorized: options.explicitlyAuthorized ?? false,
+    sandboxSession: options.sandboxSession,
+    expectedImplementationId: record.implementationId,
+    expectedRevisionId: record.revision.revisionId,
+    expectedSourceContentHash: record.revision.contentDigest,
+    requireDigestPinnedImage: options.requireDigestPinnedImage ?? true,
+    requiredStages: adapterBindings.map((b) => b.stage),
+    adapterBindings,
   });
+  const verifiedSandboxSession =
+    effectiveIsUntrusted && trust.allowed ? options.sandboxSession : undefined;
 
   const gates: VerificationGateResult[] = [];
   const unresolvedIssues: string[] = [];
@@ -426,9 +333,7 @@ export async function runComponentVerificationPipeline(
   // --------------------------------------------------------------------------
   // Gate 2: PH10.7-02 — TYPE
   // --------------------------------------------------------------------------
-  const isPureJsNoTs =
-    /\.(?:js|jsx|mjs|cjs)$/i.test(record.entryFile) &&
-    !files.some((f) => /\.(?:ts|tsx|d\.ts)$/i.test(f.relativePath));
+  const isPureJsNoTs = isJsOnlySourceBundle(record);
 
   if (!trust.allowed) {
     gates.push({
@@ -566,6 +471,7 @@ export async function runComponentVerificationPipeline(
   let screenshotArtifacts: ScreenshotArtifactRecord[] = [];
   let visualDiffs: VisualDiffResult[] = [];
   let visualCritique: VisualCritiqueItem[] = [];
+  const verifiedBaselineApprovals: BaselineApprovalRecord[] = [];
   let responsiveMeasurements: ComponentVerificationReport['responsiveMeasurements'] = [];
   let accessibilityFindings: AccessibilityFinding[] = [...layerAFindings];
   let axeCoreStatus: ComponentVerificationReport['axeCoreStatus'] = 'NOT_INSTALLED';
@@ -753,15 +659,28 @@ export async function runComponentVerificationPipeline(
         options.approvedBaselines?.[
           `${art.spec.variant}:${art.spec.interactionState}:${art.spec.theme}:${art.spec.viewportWidth}x${art.spec.viewportHeight}:${art.spec.direction}`
         ];
-      const { result, diffPngBuffer } = evaluateVisualBaselineComparison({
+      const { result, diffPngBuffer, verifiedApproval } = evaluateVisualBaselineComparison({
         scenarioId: art.spec.scenarioId,
         candidateArtifact: art,
         candidatePng: cap?.pngBuffer,
         baseline: baselineKey,
         currentEnvironmentFingerprint: browserEnvFingerprint,
+        expectedImplementationId: record.implementationId,
+        expectedRevisionId: record.revision.revisionId,
+        expectedSourceContentHash: record.revision.contentDigest,
+        ...(options.sourceRenderProvenance?.runtimeKind
+          ? { expectedRuntimeKind: options.sourceRenderProvenance.runtimeKind }
+          : {}),
+        ...(options.sourceRenderProvenance?.reactVersion
+          ? { expectedRuntimeVersion: options.sourceRenderProvenance.reactVersion }
+          : {}),
+        expectedPolicyVersion: policyVersion,
         comparator: options.pixelComparator,
         diffArtifactPath: `${options.screenshotArtifactPrefix ?? record.implementationId.toLowerCase()}/${art.spec.scenarioId}.diff.png`,
       });
+      if (verifiedApproval) {
+        verifiedBaselineApprovals.push(verifiedApproval);
+      }
       if (diffPngBuffer && result.diffArtifactPath && options.onWriteScreenshot) {
         options.onWriteScreenshot(result.diffArtifactPath, diffPngBuffer);
       }
@@ -910,8 +829,26 @@ export async function runComponentVerificationPipeline(
     requiredApprovals,
     axeCoreStatus,
     trustTier: effectiveTrustTier,
+    designSystemFingerprint: options.designSystemFingerprint,
+    sourceRenderProvenance: options.sourceRenderProvenance,
+    sandboxExecutionEvidence: verifiedSandboxSession,
+    screenshotArtifacts,
+    visualDiffs,
+    baselineApprovals: verifiedBaselineApprovals,
+    environmentFingerprint: envFingerprint,
+    verificationPolicyVersion: policyVersion,
+  });
+
+  const approvalCoverage = evaluateBaselineApprovalCoverage({
+    record,
+    screenshotArtifacts,
+    visualDiffs,
+    baselineApprovals: verifiedBaselineApprovals,
+    reportEnvironmentFingerprint: envFingerprint,
     runtimeKind: options.sourceRenderProvenance?.runtimeKind,
-    isProductionBaselineApproved: options.isProductionBaselineApproved ?? false,
+    runtimeVersion: options.sourceRenderProvenance?.reactVersion,
+    policyVersion,
+    requireProductionScope: false,
   });
 
   const buildGate = gates.find((g) => g.gateId === 'BUILD');
@@ -931,34 +868,17 @@ export async function runComponentVerificationPipeline(
         ? 'PRODUCTION_ELIGIBLE'
         : gates.every(
               (g) => g.status === 'PASSED' || g.status === 'NOT_APPLICABLE_WITH_JUSTIFICATION',
-            ) && effectiveTrustTier === 'CONTROLLED_TRUSTED_SPECIMEN'
+            ) &&
+            effectiveTrustTier === 'CONTROLLED_TRUSTED_SPECIMEN' &&
+            (approvalCoverage.simulatedFixtureApproved || approvalCoverage.productionApproved)
           ? 'TRUSTED_FIXTURE_VERIFIED'
           : gates.some((g) => g.status === 'FAILED' || g.status === 'BLOCKED')
             ? 'BLOCKED'
             : 'CONDITIONAL_ADOPTION';
 
-  const hashPayload = {
-    implementationId: record.implementationId,
-    revisionId: record.revision.revisionId,
-    sourceContentHash: record.revision.contentDigest,
-    registrySnapshotHash: options.registrySnapshotHash,
-    licensePolicyVersion: record.licenseEvaluation.policyVersion,
-    dependencyFingerprint: record.dependencyValidation.dependencyFingerprint,
-    designSystemFingerprint: options.designSystemFingerprint,
-    verificationPolicyVersion: policyVersion,
-    fixtureIdentity: options.fixtureIdentity,
-    environmentFingerprint: envFingerprint,
-    trustTier: effectiveTrustTier,
-    axeCoreStatus,
-    gates: gates.map((g) => ({ id: g.gateId, status: g.status, reason: g.failureReason ?? null })),
-    eligible: publicationEligibility.eligible,
-  };
-  const reportHash = sha256(hashPayload);
-  const verificationId = `VER-${reportHash.slice(0, 12).toUpperCase()}`;
-
-  const report = ComponentVerificationReportSchema.parse({
-    verificationId,
-    reportHash,
+  const reportPayload: Omit<ComponentVerificationReport, 'verificationId' | 'reportHash'> = {
+    $schema: 'https://schemas.uiforge.dev/v1/component-verification-report.json',
+    contractVersion: '1.0.0',
     ...(record.canonicalComponentId ? { canonicalComponentId: record.canonicalComponentId } : {}),
     implementationId: record.implementationId,
     sourceId: record.sourceId,
@@ -993,16 +913,28 @@ export async function runComponentVerificationPipeline(
     ...(options.sourceRenderProvenance
       ? { sourceRenderProvenance: options.sourceRenderProvenance }
       : {}),
+    ...(verifiedSandboxSession ? { sandboxExecutionEvidence: verifiedSandboxSession } : {}),
+    ...(verifiedBaselineApprovals.length > 0
+      ? { baselineApprovals: verifiedBaselineApprovals }
+      : {}),
     ...(options.executedAt ? { executedAt: options.executedAt } : {}),
     limitations: [
       'Component-level specimen verification does NOT prove full host-application WCAG conformance or runtime integration.',
       'Zero automated violations and zero visual diff never certify legal compliance or aesthetic distinction.',
+      'Canonical SHA-256 report/approval/session digests provide tamper-evidence only — NOT cryptographic signatures or asymmetric authentication.',
       ...(axeCoreStatus !== 'EXECUTED'
         ? [
             '@axe-core/playwright not executed (MPL-2.0 devDependency not installed); browser DOM/ARIA/contrast checks ran instead.',
           ]
         : []),
     ],
+  };
+  const reportHash = computeCanonicalReportHash(reportPayload);
+  const verificationId = `VER-${reportHash.slice(0, 12).toUpperCase()}`;
+  const report = ComponentVerificationReportSchema.parse({
+    verificationId,
+    reportHash,
+    ...reportPayload,
   });
 
   return deepFreeze(report) as ComponentVerificationReport;

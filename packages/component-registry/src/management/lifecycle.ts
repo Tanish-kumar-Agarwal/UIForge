@@ -1,4 +1,5 @@
 import {
+  ComponentVerificationReportSchema,
   ErrorCategory,
   ErrorCode,
   UIForgeError,
@@ -7,6 +8,14 @@ import {
   type ComponentLifecycleState,
   type ComponentVerificationReport,
 } from '@uiforge/contracts';
+import { verifySandboxSession } from '../verification/adapters.js';
+import {
+  computeCanonicalReportHash,
+  evaluateBaselineApprovalCoverage,
+  evaluatePublicationEligibility,
+  validateMandatoryGateSet,
+  validateProductionSourceRenderProvenance,
+} from '../verification/report-integrity.js';
 
 /**
  * Valid explicit lifecycle transitions (Phase 10.6 §4).
@@ -256,86 +265,149 @@ export function isRecordVerifiedAndEligible(
   if (!verification) {
     blockers.push('No ComponentVerificationReport attached.');
   } else {
-    const expectedVerificationId = `VER-${verification.reportHash.slice(0, 12).toUpperCase()}`;
-    if (verification.verificationId !== expectedVerificationId) {
+    const parsed = ComponentVerificationReportSchema.safeParse(verification);
+    if (!parsed.success) {
       blockers.push(
-        `Forged or tampered verificationId '${verification.verificationId}' does not match reportHash prefix '${expectedVerificationId}'.`,
+        `Malformed ComponentVerificationReport: ${parsed.error.issues.map((i) => i.message).join('; ')}`,
+      );
+      return { eligible: false, blockers: [...new Set(blockers)] };
+    }
+    const v = parsed.data;
+    const expectedHash = computeCanonicalReportHash(v);
+    if (v.reportHash !== expectedHash) {
+      blockers.push(
+        'Canonical reportHash mismatch: report contents were altered or inconsistently hashed (tamper-evidence check failed; note this is NOT cryptographic authentication).',
       );
     }
-    if (verification.implementationId !== record.implementationId) {
+    const expectedVerificationId = `VER-${v.reportHash.slice(0, 12).toUpperCase()}`;
+    if (v.verificationId !== expectedVerificationId) {
+      blockers.push(
+        `Forged or tampered verificationId '${v.verificationId}' does not match reportHash prefix '${expectedVerificationId}'.`,
+      );
+    }
+    if (v.implementationId !== record.implementationId) {
       blockers.push('Verification report belongs to a different implementationId.');
     }
-    if (verification.revisionId !== record.revision.revisionId) {
+    if (v.sourceId !== record.sourceId) {
+      blockers.push('Verification report belongs to a different sourceId.');
+    }
+    if (v.revisionId !== record.revision.revisionId) {
       blockers.push('Verification report belongs to a different source revisionId.');
     }
-    if (verification.sourceContentHash !== record.revision.contentDigest) {
+    if (v.sourceContentHash !== record.revision.contentDigest) {
       blockers.push('Verification report sourceContentHash does not match current contentDigest.');
     }
-    if (
-      verification.sourceRenderProvenance &&
-      verification.sourceRenderProvenance.sourceContentHash !== record.revision.contentDigest
-    ) {
+    if (v.extractedMetadataRevision !== record.revision.metadataRevision) {
       blockers.push(
-        'Rendered screenshot provenance sourceContentHash does not match current contentDigest.',
+        'Verification report extractedMetadataRevision does not match current metadataRevision.',
       );
     }
-    if (
-      verification.sourceRenderProvenance &&
-      verification.sourceRenderProvenance.runtimeKind !== 'REACT_DOM'
-    ) {
-      blockers.push(
-        `Rendered runtime '${verification.sourceRenderProvenance.runtimeKind}' is diagnostic/fixture-only; unconditional eligibility requires real REACT_DOM runtime verification.`,
-      );
-    }
-    if (
-      verification.sourceRenderProvenance?.dependencyLockfileHash &&
-      record.revision.lockfileFingerprint &&
-      verification.sourceRenderProvenance.dependencyLockfileHash !==
-        record.revision.lockfileFingerprint
-    ) {
-      blockers.push(
-        'Rendered provenance dependencyLockfileHash does not match current revision lockfileFingerprint.',
-      );
-    }
-    if (
-      record.artifactKind === 'IMPORTED_IMPLEMENTATION' &&
-      verification.trustTier === 'CONTROLLED_TRUSTED_SPECIMEN'
-    ) {
-      blockers.push(
-        'External IMPORTED_IMPLEMENTATION cannot rely on CONTROLLED_TRUSTED_SPECIMEN trust tier.',
-      );
-    }
-    if (verification.licensePolicyVersion !== activePolicies.licensePolicyVersion) {
+    if (v.licensePolicyVersion !== activePolicies.licensePolicyVersion) {
       blockers.push('Verification report was issued under a superseded license policy version.');
     }
-    if (verification.verificationPolicyVersion !== activePolicies.verificationPolicyVersion) {
+    if (v.verificationPolicyVersion !== activePolicies.verificationPolicyVersion) {
       blockers.push(
         'Verification report was issued under a superseded verification policy version.',
       );
     }
-    if (verification.registrySnapshotHash !== activePolicies.registrySnapshotHash) {
+    if (v.registrySnapshotHash !== activePolicies.registrySnapshotHash) {
       blockers.push('Verification report registrySnapshotHash does not match active snapshot.');
     }
-    if (verification.dependencyFingerprint !== record.dependencyValidation.dependencyFingerprint) {
+    if (v.dependencyFingerprint !== record.dependencyValidation.dependencyFingerprint) {
       blockers.push(
         'Verification report dependencyFingerprint does not match current dependencies.',
       );
     }
-    if (verification.axeCoreStatus !== 'EXECUTED') {
+    if (
+      record.artifactKind === 'IMPORTED_IMPLEMENTATION' &&
+      v.trustTier !== 'UNTRUSTED_ISOLATED_REQUIRED'
+    ) {
       blockers.push(
-        `Automated axe-core audit has status '${verification.axeCoreStatus}'; unconditional production eligibility requires axe-core execution (or explicit conditional fixture profile).`,
+        'External IMPORTED_IMPLEMENTATION requires UNTRUSTED_ISOLATED_REQUIRED trust tier with verified sandbox session.',
       );
     }
-    for (const g of verification.gateResults) {
-      if (g.status !== 'PASSED' && g.status !== 'NOT_APPLICABLE_WITH_JUSTIFICATION') {
-        blockers.push(`Mandatory verification gate '${g.gateId}' has status '${g.status}'.`);
-      }
-      if (g.status === 'NOT_APPLICABLE_WITH_JUSTIFICATION' && !g.notApplicableJustification) {
-        blockers.push(`Gate '${g.gateId}' claims NOT_APPLICABLE without justification.`);
+    if (v.buildProofLevel !== 'FRAMEWORK_BUILD_PASSED') {
+      blockers.push(
+        `Build proof level '${v.buildProofLevel ?? 'MISSING'}' is insufficient; production eligibility requires FRAMEWORK_BUILD_PASSED.`,
+      );
+    }
+    if (v.adoptionTier !== 'PRODUCTION_ELIGIBLE') {
+      blockers.push(`Adoption tier '${v.adoptionTier ?? 'MISSING'}' is not PRODUCTION_ELIGIBLE.`);
+    }
+    if (v.axeCoreStatus !== 'EXECUTED') {
+      blockers.push(
+        `Automated axe-core audit has status '${v.axeCoreStatus}'; unconditional production eligibility requires axe-core execution.`,
+      );
+    }
+
+    const gateCheck = validateMandatoryGateSet(v.gateResults, record);
+    if (!gateCheck.valid) {
+      blockers.push(...gateCheck.blockers);
+    }
+
+    const provCheck = validateProductionSourceRenderProvenance({
+      record,
+      designSystemFingerprint: v.designSystemFingerprint,
+      provenance: v.sourceRenderProvenance,
+    });
+    if (!provCheck.valid) {
+      blockers.push(...provCheck.blockers);
+    }
+
+    if (
+      record.artifactKind === 'IMPORTED_IMPLEMENTATION' ||
+      v.trustTier === 'UNTRUSTED_ISOLATED_REQUIRED'
+    ) {
+      const sbxCheck = verifySandboxSession(v.sandboxExecutionEvidence, {
+        implementationId: record.implementationId,
+        revisionId: record.revision.revisionId,
+        sourceContentHash: record.revision.contentDigest,
+        requireDigestPinnedImage: true,
+        requiredStages: ['BUILD', 'TYPE', 'BROWSER'],
+      });
+      if (!sbxCheck.valid) {
+        blockers.push(...sbxCheck.reasons);
       }
     }
-    if (!verification.publicationEligibility.eligible) {
-      blockers.push(...verification.publicationEligibility.blockingReasons);
+
+    const approvalCheck = evaluateBaselineApprovalCoverage({
+      record,
+      screenshotArtifacts: v.screenshotArtifacts,
+      visualDiffs: v.visualDiffs,
+      baselineApprovals: v.baselineApprovals ?? [],
+      reportEnvironmentFingerprint: v.environmentFingerprint,
+      runtimeKind: v.sourceRenderProvenance?.runtimeKind,
+      runtimeVersion: v.sourceRenderProvenance?.reactVersion,
+      policyVersion: v.verificationPolicyVersion,
+      requireProductionScope: true,
+    });
+    if (!approvalCheck.productionApproved) {
+      blockers.push(...approvalCheck.blockers);
+    }
+
+    // Recompute current eligibility independently from verified evidence (never trust stored boolean!)
+    const recomputed = evaluatePublicationEligibility({
+      record,
+      gates: v.gateResults,
+      requiredApprovals: v.requiredApprovals,
+      axeCoreStatus: v.axeCoreStatus,
+      trustTier: v.trustTier,
+      designSystemFingerprint: v.designSystemFingerprint,
+      sourceRenderProvenance: v.sourceRenderProvenance,
+      sandboxExecutionEvidence: v.sandboxExecutionEvidence,
+      screenshotArtifacts: v.screenshotArtifacts,
+      visualDiffs: v.visualDiffs,
+      baselineApprovals: v.baselineApprovals,
+      environmentFingerprint: v.environmentFingerprint,
+      verificationPolicyVersion: v.verificationPolicyVersion,
+    });
+    if (v.publicationEligibility.eligible !== recomputed.eligible) {
+      blockers.push(
+        `Forged or inconsistent publicationEligibility.eligible (${v.publicationEligibility.eligible}) disagrees with recomputed eligibility (${recomputed.eligible}).`,
+      );
+    }
+    if (!recomputed.eligible) {
+      blockers.push(...recomputed.blockingReasons);
     }
   }
 

@@ -210,7 +210,13 @@ export {
   type PngValidationResult,
 } from './verification/png-validator.js';
 export {
+  REQUIRED_SANDBOX_SECURITY_FLAGS,
+  computeSandboxSessionDigest,
   evaluateExecutionTrustBoundary,
+  extractImageDigest,
+  isDigestPinnedImage,
+  verifySandboxSession,
+  type AdapterExecutionMode,
   type BrowserCaptureOutcome,
   type BrowserVerificationAdapterPort,
   type BrowserVerificationAdapterResult,
@@ -228,14 +234,25 @@ export {
 export {
   DEFAULT_RESPONSIVE_VIEWPORTS,
   buildVerifiedScreenshotArtifact,
+  computeBaselineApprovalDigest,
+  createBaselineApprovalRecord,
   evaluateVisualBaselineComparison,
   planScreenshotScenarios,
+  verifyBaselineApprovalRecord,
   type ApprovedBaselineInput,
   type ScreenshotPlanOptions,
 } from './verification/screenshot-policy.js';
+export {
+  MANDATORY_VERIFICATION_GATE_IDS,
+  computeCanonicalReportHash,
+  evaluateBaselineApprovalCoverage,
+  evaluatePublicationEligibility,
+  isJsOnlySourceBundle,
+  validateMandatoryGateSet,
+  validateProductionSourceRenderProvenance,
+} from './verification/report-integrity.js';
 export { evaluateContextualVisualCritique } from './verification/critique.js';
 export {
-  evaluatePublicationEligibility,
   runComponentVerificationPipeline,
   type RunComponentVerificationOptions,
 } from './verification/pipeline.js';
@@ -264,6 +281,7 @@ export {
   type CompiledMountBundle,
 } from './adapters/source-mount-runtime.js';
 export {
+  REACT_DOM_RUNTIME_EXECUTION_MODE,
   compileAndMountReactDomHtml,
   getRealReactRuntimeAvailability,
   type ReactDomMountBundle,
@@ -271,12 +289,15 @@ export {
 export {
   DEFAULT_SANDBOX_LIMITS,
   buildHardenedDockerArgs,
+  createVerifiedSandboxSession,
   probeContainerSandbox,
   runInContainerSandbox,
   runSandboxAdversarialSelfTest,
+  runVerifiedSyntheticComponentInSandbox,
   type ContainerSandboxLimits,
   type ContainerSandboxProbe,
   type ContainerSandboxRunRequest,
   type ContainerSandboxRunResult,
+  type IsolatedSyntheticRunOutcome,
   type SandboxAdversarialProbeSummary,
 } from './adapters/container-sandbox-adapter.js';
