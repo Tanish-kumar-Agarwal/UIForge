@@ -305,7 +305,13 @@ const req = http.get('http://1.1.1.1/', { timeout: 1500 }, () => { console.log(J
 req.on('error', () => { result.networkDenied = true; console.log(JSON.stringify(result)); process.exit(0); });
 req.on('timeout', () => { req.destroy(); result.networkDenied = true; console.log(JSON.stringify(result)); process.exit(0); });
 `;
-    fs.writeFileSync(path.join(srcDir, 'probe.js'), script, 'utf8');
+    const probePath = path.join(srcDir, 'probe.js');
+    fs.writeFileSync(probePath, script, 'utf8');
+    // Allow unprivileged container UID 65534:65534 to read /src/probe.js inside read-only mount
+    if (process.platform !== 'win32') {
+      fs.chmodSync(srcDir, 0o755);
+      fs.chmodSync(probePath, 0o644);
+    }
     const prevSecret = process.env['UIFORGE_TEST_SECRET_SENTINEL'];
     process.env['UIFORGE_TEST_SECRET_SENTINEL'] = 'synthetic-canary-never-leak';
     let run: ContainerSandboxRunResult;
