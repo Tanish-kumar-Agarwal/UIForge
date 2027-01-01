@@ -7395,3 +7395,47 @@ export const MultiSlotRankingResultSchema = z
   })
   .strict();
 export type MultiSlotRankingResult = z.infer<typeof MultiSlotRankingResultSchema>;
+
+
+// ============================================================================
+// 48. INTELLIGENT COMPONENT COMPOSITION & DECISION RECORD SCHEMAS
+//     (uiforge.contract.component-composition.v1)
+// ============================================================================
+
+export const CompositionDimensionKeySchema = z.enum([
+  'sharedVisualLanguage',
+  'layoutBalance',
+  'typography',
+  'spacing',
+  'density',
+  'dataVisualizationConsistency',
+]);
+export type CompositionDimensionKey = z.infer<typeof CompositionDimensionKeySchema>;
+
+export const CompositionDimensionEvaluationSchema = z
+  .object({
+    dimension: CompositionDimensionKeySchema,
+    applicability: RankingCriterionApplicabilitySchema,
+    score: z.number().finite().min(0).max(10),
+    confidence: RequirementConfidenceSchema,
+    verificationStatus: RankingVerificationStatusSchema,
+    isHeuristic: z.literal(true),
+    evidence: z.array(z.string().min(1)),
+    positiveFactors: z.array(z.string().min(1)),
+    negativeFactors: z.array(z.string().min(1)),
+    diagnostics: z.array(
+      z
+        .object({
+          code: z.string().min(1),
+          severity: z.enum(['INFO', 'WARNING', 'ERROR']),
+          standardClass: RankingStandardClassSchema,
+          message: z.string().min(5),
+          affectedSlotIds: z.array(z.string().min(1)),
+          antiPatternRef: z.string().min(1).optional(),
+        })
+        .strict(),
+    ),
+    rationale: z.string().min(10),
+  })
+  .strict();
+export type CompositionDimensionEvaluation = z.infer<typeof CompositionDimensionEvaluationSchema>;
