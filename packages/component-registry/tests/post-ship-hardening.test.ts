@@ -397,3 +397,256 @@ describe('Post-Shipping Hardening — Visualization Readiness Enforcement (§4�
   });
 });
 
+describe('Post-Shipping Hardening — 25 Slot Placement Compatibility Scenarios (§6–§7)', () => {
+  const byId = (id: string) => reg.getById(id as ComponentId)!;
+
+  it('evaluates all 25 positive, adaptable, unknown, and incompatible placement scenarios accurately', () => {
+    const cases: Array<
+      [string, string, Parameters<typeof evaluateSlotPlacementCompatibility>[1], string]
+    > = [
+      [
+        '01-hdr-in-header',
+        'CMP-NAV-HEADER-BAR',
+        { slotRole: 'Primary header navigation', pageRegion: 'header', orientation: 'HORIZONTAL' },
+        'DIRECTLY_COMPATIBLE',
+      ],
+      [
+        '02-side-in-sidebar',
+        'CMP-NAV-SIDEBAR',
+        { slotRole: 'Vertical sidebar navigation', pageRegion: 'sidebar', orientation: 'VERTICAL' },
+        'DIRECTLY_COMPATIBLE',
+      ],
+      [
+        '03-hdr-in-sidebar',
+        'CMP-NAV-HEADER-BAR',
+        { slotRole: 'Vertical sidebar navigation', pageRegion: 'sidebar', orientation: 'VERTICAL' },
+        'INCOMPATIBLE',
+      ],
+      [
+        '04-side-in-header',
+        'CMP-NAV-SIDEBAR',
+        {
+          slotRole: 'Horizontal header navigation',
+          pageRegion: 'header',
+          orientation: 'HORIZONTAL',
+        },
+        'INCOMPATIBLE',
+      ],
+      [
+        '05-mobile-in-desktop',
+        'CMP-NAV-MOBILE-NAV',
+        { slotRole: 'Desktop primary navigation bar', pageRegion: 'header' },
+        'INCOMPATIBLE',
+      ],
+      [
+        '06-hdr-to-drawer',
+        'CMP-NAV-HEADER-BAR',
+        { slotRole: 'Responsive mobile drawer navigation', pageRegion: 'header' },
+        'SUPPORTED_ADAPTATION',
+      ],
+      [
+        '07-footer-in-nav',
+        'CMP-FOOT-MINIMAL',
+        {
+          slotRole: 'Primary global navigation',
+          pageRegion: 'header',
+          expectedCategory: 'navigation',
+        },
+        'INCOMPATIBLE',
+      ],
+      [
+        '08-breadcrumbs-global',
+        'CMP-NAV-BREADCRUMBS',
+        {
+          slotRole: 'Persistent primary global navigation',
+          pageRegion: 'header',
+          expectedCategory: 'navigation',
+        },
+        'INCOMPATIBLE',
+      ],
+      [
+        '09-cmdk-global',
+        'CMP-NAV-COMMAND-INTERFACE',
+        {
+          slotRole: 'Persistent primary global navigation',
+          pageRegion: 'header',
+          expectedCategory: 'navigation',
+        },
+        'INCOMPATIBLE',
+      ],
+      [
+        '10-hero-toolbar',
+        'CMP-HERO-EDITORIAL',
+        { slotRole: 'Compact toolbar control', pageRegion: 'header', containerWidthPx: 320 },
+        'INCOMPATIBLE',
+      ],
+      [
+        '11-card-checkout',
+        'CMP-CARD-PRODUCT',
+        { slotRole: 'Full-page checkout flow', pageRegion: 'main' },
+        'INCOMPATIBLE',
+      ],
+      [
+        '12-dash-in-table',
+        'CMP-DASH-ANALYTICAL',
+        { slotRole: 'Sortable filterable data table', pageRegion: 'main' },
+        'INCOMPATIBLE',
+      ],
+      [
+        '13-checkout-field',
+        'CMP-ECOM-CHECKOUT',
+        { slotRole: 'Basic form field input', pageRegion: 'main' },
+        'INCOMPATIBLE',
+      ],
+      [
+        '14-kpi-vs-chart',
+        'CMP-CARD-METRIC',
+        { slotRole: 'Analytical trend chart', pageRegion: 'main', expectedCategory: 'charts' },
+        'INCOMPATIBLE',
+      ],
+      [
+        '15-tooltip-modal',
+        'CMP-OVRL-TOOLTIP',
+        {
+          slotRole: 'Required modal dialog',
+          pageRegion: 'overlay-layer',
+          expectedCategory: 'modals',
+        },
+        'INCOMPATIBLE',
+      ],
+      [
+        '16-dialog-inline',
+        'CMP-MODL-DIALOG',
+        { slotRole: 'Inline helper description', pageRegion: 'inline' },
+        'INCOMPATIBLE',
+      ],
+      [
+        '17-card-vs-form',
+        'CMP-CARD-CONTENT',
+        {
+          slotRole: 'Interactive registration form',
+          pageRegion: 'main',
+          expectedCategory: 'forms',
+        },
+        'INCOMPATIBLE',
+      ],
+      [
+        '18-heavy-readonly',
+        'CMP-TBL-PAGINATED-VIRTUAL',
+        { slotRole: 'Simple read-only list', pageRegion: 'main', isReadOnlySimpleSlot: true },
+        'CONDITIONAL_ADAPTATION',
+      ],
+      [
+        '19-chart-narrow',
+        'CMP-CHRT-LINE-SERIES',
+        {
+          slotRole: 'Revenue time series chart',
+          pageRegion: 'aside',
+          containerWidthPx: 180,
+          hasVisualizationSpec: true,
+          vizDataShape: 'time-series',
+        },
+        'INCOMPATIBLE',
+      ],
+      [
+        '21-sidebar-sheet',
+        'CMP-NAV-SIDEBAR',
+        { slotRole: 'Responsive drawer sheet navigation', pageRegion: 'overlay-layer' },
+        'SUPPORTED_ADAPTATION',
+      ],
+      [
+        '25-adapt-pref',
+        'CMP-INT-BUTTON',
+        { slotRole: 'Action control', pageRegion: 'aside', preferredRegions: ['main'] },
+        'SUPPORTED_ADAPTATION',
+      ],
+    ];
+    for (const [label, compId, input, expected] of cases) {
+      const res = evaluateSlotPlacementCompatibility(byId(compId), input);
+      expect(res.status, label).toBe(expected);
+    }
+
+    // 20. Locked brownfield nav with incompatible placement fails closed in composePage!
+    const lkBad = reg.composePage({
+      pageId: 'lk-nav-bad',
+      pageTitle: 'Locked Misplaced Nav',
+      pageArchetype: 'DASHBOARD',
+      requiredRequirementIds: [],
+      slots: [
+        {
+          slotId: 'side',
+          slotRole: 'Vertical sidebar navigation',
+          pageRegion: 'sidebar',
+          required: true,
+          lockedComponentId: 'CMP-NAV-HEADER-BAR',
+          requirementIds: [],
+          ranking: mkSlotRank('side', 'Nav', ['CMP-NAV-HEADER-BAR']),
+        },
+      ],
+    });
+    expect(lkBad.outcome).toBe('NO_VIABLE_COMPOSITION');
+    expect(lkBad.hardInvariantChecks.some((g) => g.gateId === 'CG-PLACEMENT' && !g.passed)).toBe(
+      true,
+    );
+
+    // 22. Two labelled nav landmarks in complementary header + sidebar compose validly
+    const multiNav = reg.composePage({
+      pageId: 'multi-nav-ok',
+      pageTitle: 'Dual Nav Valid',
+      pageArchetype: 'DOCUMENTATION',
+      requiredRequirementIds: [],
+      slots: [
+        {
+          slotId: 'top',
+          slotRole: 'Header navigation bar',
+          pageRegion: 'header',
+          landmarkLabel: 'Global',
+          required: true,
+          requirementIds: [],
+          ranking: mkSlotRank('top', 'Header nav', ['CMP-NAV-HEADER-BAR']),
+        },
+        {
+          slotId: 'side',
+          slotRole: 'Vertical sidebar navigation',
+          pageRegion: 'sidebar',
+          landmarkLabel: 'Docs',
+          required: true,
+          requirementIds: [],
+          ranking: mkSlotRank('side', 'Sidebar nav', ['CMP-NAV-SIDEBAR']),
+        },
+      ],
+    });
+    expect(['COMPOSED', 'TIE_REQUIRES_APPROVAL']).toContain(multiNav.outcome);
+
+    // 23. Repeated confirmed product cards compose cleanly without card-soup penalty
+    const repCards = reg.composePage({
+      pageId: 'rep-cards-ok',
+      pageTitle: 'Catalog',
+      pageArchetype: 'ECOMMERCE',
+      requiredRequirementIds: [],
+      slots: [
+        {
+          slotId: 'g1',
+          slotRole: 'Product cards',
+          pageRegion: 'main',
+          confirmedItemCount: 12,
+          hasConfirmedData: true,
+          required: true,
+          requirementIds: [],
+          ranking: mkSlotRank('g1', 'Product cards', ['CMP-CARD-PRODUCT']),
+        },
+      ],
+    });
+    expect(['COMPOSED', 'TIE_REQUIRES_APPROVAL']).toContain(repCards.outcome);
+    expect(repCards.antiTemplateFindings).toEqual([]);
+
+    // 24. Component without metadata / slot orientation reports UNKNOWN_COMPATIBILITY (not INCOMPATIBLE!)
+    const stripped: ComponentDescriptor = {
+      ...structuredClone(byId('CMP-INT-BUTTON')),
+      metadata: undefined,
+    };
+    const unkRes = evaluateSlotPlacementCompatibility(stripped, { slotRole: 'Generic slot' });
+    expect(unkRes.status).toBe('UNKNOWN_COMPATIBILITY');
+  });
+});
+
