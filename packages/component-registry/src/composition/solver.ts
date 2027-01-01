@@ -295,3 +295,349 @@ export function selectCandidatesWithBucketPreservation(
   return { kept, truncated: kept.length < fullPool.length };
 }
 
+export interface SolveOutcome {
+  best: EvaluatedComposition | null;
+  tiedWinners: EvaluatedComposition[];
+  rejectedAlternatives: CompositionRejectedAlternative[];
+  searchReport: CompositionSearchReport;
+  missingRequiredSlots: string[];
+}
+
+export function solvePageComposition(
+  byId: ReadonlyMap<string, ComponentDescriptor>,
+  req: PageCompositionRequest,
+): SolveOutcome {
+  const opts = req.searchOptions ?? {
+    exactThreshold: 512,
+    initialBeamPerSlot: 5,
+    maxBeamWidth: 64,
+    maxSearchStates: 4096,
+  };
+
+  // Build eligible pools per slot (honoring lockedComponentId cleanly!)
+  const slotPools: Array<{
+    slot: CompositionPageSlotSpec;
+    candidates: CandidateAssignmentItem[];
+  }> = [];
+  const missingRequiredSlots: string[] = [];
+
+  for (const slot of req.slots) {
+    const rankedList = slot.ranking.rankedCandidates.filter((c) => c.eligible);
+    let items: CandidateAssignmentItem[] = [];
+    for (const rc of rankedList) {
+      const d = byId.get(rc.componentId);
+      if (!d) continue;
+      items.push({ slot, descriptor: d, ranked: rc });
+    }
+    if (slot.lockedComponentId) {
+      const lockedOnly = items.filter((x) => x.descriptor.id === slot.lockedComponentId);
+      if (lockedOnly.length > 0) {
+        items = lockedOnly;
+      } else {
+        const direct = byId.get(slot.lockedComponentId);
+        if (direct) {
+          items = [
+            {
+              slot,
+              descriptor: direct,
+              ranked: {
+                componentId: direct.id,
+                name: direct.name,
+                primaryCategory: direct.primaryCategory,
+                availabilityStatus: direct.availabilityStatus,
+                eligible: true,
+                totalWeightedScore: 7.0,
+                overallConfidence: 'MEDIUM',
+                hardGates: [],
+                failedGates: [],
+                criterionEvaluations: [],
+                conditions: [],
+                missingEvidence: ['Locked brownfield component retained without re-scoring.'],
+                tradeOffs: [],
+                selectionSummary: `Locked brownfield component '${direct.id}'.`,
+              },
+            },
+          ];
+        } else {
+          items = [];
+        }
+      }
+    }
+
+    if (items.length === 0) {
+      if (slot.required) missingRequiredSlots.push(slot.slotId);
+      continue;
+    }
+    slotPools.push({ slot, candidates: items });
+  }
+
+  // Greedy baseline (top-1 per slot)
+  const greedyAssignment = slotPools.map((p) => p.candidates[0]!);
+  const greedyEval =
+    missingRequiredSlots.length === 0 && greedyAssignment.length > 0
+      ? scoreCompositionAssignment(byId, greedyAssignment, req)
+      : null;
+
+  if (missingRequiredSlots.length > 0 || slotPools.length === 0) {
+    return {
+      best: null,
+      tiedWinners: [],
+      rejectedAlternatives: [],
+      missingRequiredSlots,
+      searchReport: {
+        strategy: 'EXACT_EXHAUSTIVE',
+        exactnessClaim: 'PROVEN_OPTIMAL',
+        budgetExhausted: false,
+        statesExplored: 0,
+        statesPruned: 0,
+        cartesianSpaceEstimate: 0,
+        truncatedSlots: [],
+        expansionPasses: 1,
+        optimalityGap: null,
+        greedyComparison: {
+          feasible: false,
+          totalScore: null,
+          scoreDelta: null,
+          differedSlots: [],
+        },
+        notes: [
+          missingRequiredSlots.length > 0
+            ? `Required slot(s) have zero eligible candidates: ${missingRequiredSlots.join(', ')}.`
+            : 'No eligible slot pools available.',
+        ],
+      },
+    };
+  }
+
+  // Estimate Cartesian product safely
+  let cartesian = 1;
+  for (const p of slotPools) {
+    cartesian = Math.min(1_000_000_000, cartesian * p.candidates.length);
+  }
+
+  const compareEvaluated = (a: EvaluatedComposition, b: EvaluatedComposition): number => {
+    if (b.totalGlobalScore !== a.totalGlobalScore) {
+      return b.totalGlobalScore - a.totalGlobalScore;
+    }
+    return asciiCompare(a.assignmentKey, b.assignmentKey);
+  };
+
+  let statesExplored = 0;
+  let statesPruned = 0;
+  let budgetExhausted = false;
+  let strategy: 'EXACT_EXHAUSTIVE' | 'ADAPTIVE_BEAM' = 'EXACT_EXHAUSTIVE';
+  let expansionPasses = 1;
+  let truncatedSlots: string[] = [];
+  const feasible: EvaluatedComposition[] = [];
+  const infeasibleSamples: EvaluatedComposition[] = [];
+
+  if (cartesian <= opts.exactThreshold && cartesian <= opts.maxSearchStates) {
+    // EXACT EXHAUSTIVE SEARCH — mathematically PROVEN_OPTIMAL
+    strategy = 'EXACT_EXHAUSTIVE';
+    const current: CandidateAssignmentItem[] = [];
+    const dfs = (idx: number): void => {
+      if (idx === slotPools.length) {
+        statesExplored++;
+        const ev = scoreCompositionAssignment(byId, [...current], req);
+        if (ev.invariant.passed) feasible.push(ev);
+        else if (infeasibleSamples.length < 8) infeasibleSamples.push(ev);
+        return;
+      }
+      for (const item of slotPools[idx]!.candidates) {
+        current.push(item);
+        dfs(idx + 1);
+        current.pop();
+      }
+    };
+    dfs(0);
+  } else {
+    // ADAPTIVE CONSTRAINT-AWARE BEAM SEARCH WITH EQUIVALENCE-BUCKET PRESERVATION
+    strategy = 'ADAPTIVE_BEAM';
+    let windowSize = opts.initialBeamPerSlot;
+    const maxPoolSize = Math.max(...slotPools.map((p) => p.candidates.length));
+    const maxPasses = 4;
+
+    for (let pass = 1; pass <= maxPasses; pass++) {
+      expansionPasses = pass;
+      truncatedSlots = [];
+      let beam: CandidateAssignmentItem[][] = [[]];
+      let passStates = 0;
+
+      for (const pool of slotPools) {
+        const useFull = pass === maxPasses;
+        const limit = useFull ? pool.candidates.length : windowSize;
+        const { kept, truncated } = selectCandidatesWithBucketPreservation(
+          pool.candidates,
+          limit,
+          pool.slot.lockedComponentId,
+        );
+        if (truncated) truncatedSlots.push(pool.slot.slotId);
+
+        const nextBeam: CandidateAssignmentItem[][] = [];
+        for (const prefix of beam) {
+          for (const item of kept) {
+            if (statesExplored + passStates >= opts.maxSearchStates) {
+              budgetExhausted = true;
+              break;
+            }
+            const next = [...prefix, item];
+            passStates++;
+            // Incremental constraint-aware pruning on hard structural failure (quarantine/runtime/lock)
+            const inv = evaluateCompositionHardInvariants(byId, next, {
+              ...req,
+              slots: next.map((n) => n.slot),
+            });
+            if (!inv.passed) {
+              statesPruned++;
+              if (next.length === slotPools.length && infeasibleSamples.length < 8) {
+                infeasibleSamples.push(scoreCompositionAssignment(byId, next, req));
+              }
+              continue;
+            }
+            nextBeam.push(next);
+          }
+          if (budgetExhausted) break;
+        }
+        if (budgetExhausted) break;
+
+        // Retain top `maxBeamWidth` partial prefixes by mean ranking score + ASCII tie-break
+        nextBeam.sort((a, b) => {
+          const sa = a.reduce((s, x) => s + x.ranked.totalWeightedScore, 0) / a.length;
+          const sb = b.reduce((s, x) => s + x.ranked.totalWeightedScore, 0) / b.length;
+          if (sb !== sa) return sb - sa;
+          return asciiCompare(
+            a.map((x) => x.descriptor.id).join('|'),
+            b.map((x) => x.descriptor.id).join('|'),
+          );
+        });
+        beam = nextBeam.slice(0, opts.maxBeamWidth);
+        if (beam.length === 0) break;
+      }
+
+      statesExplored += passStates;
+      if (!budgetExhausted) {
+        for (const full of beam) {
+          const ev = scoreCompositionAssignment(byId, full, req);
+          if (ev.invariant.passed) feasible.push(ev);
+          else if (infeasibleSamples.length < 8) infeasibleSamples.push(ev);
+        }
+      }
+
+      // Stop expanding once feasible solutions are found, budget exhausted, or full pool already evaluated
+      if (
+        feasible.length > 0 ||
+        budgetExhausted ||
+        truncatedSlots.length === 0 ||
+        windowSize >= maxPoolSize
+      ) {
+        break;
+      }
+      windowSize = Math.min(maxPoolSize, windowSize * 2);
+    }
+  }
+
+  // Deduplicate feasible by assignmentKey
+  const uniqueFeasibleMap = new Map<string, EvaluatedComposition>();
+  for (const ev of feasible) {
+    if (!uniqueFeasibleMap.has(ev.assignmentKey)) uniqueFeasibleMap.set(ev.assignmentKey, ev);
+  }
+  const sortedFeasible = [...uniqueFeasibleMap.values()].sort(compareEvaluated);
+
+  const best = sortedFeasible[0] ?? null;
+  const tiedWinners =
+    best !== null
+      ? sortedFeasible.filter((ev) => Math.abs(best.totalGlobalScore - ev.totalGlobalScore) <= 0.01)
+      : [];
+
+  const rejectedAlternatives: CompositionRejectedAlternative[] = [];
+  for (const alt of sortedFeasible.slice(1, 6)) {
+    const isTie = best !== null && Math.abs(best.totalGlobalScore - alt.totalGlobalScore) <= 0.01;
+    rejectedAlternatives.push({
+      identifier: alt.assignmentKey,
+      description: isTie
+        ? 'Equal-scoring feasible composition alternative.'
+        : 'Lower global-score feasible composition alternative.',
+      disposition: isTie ? 'TIE_ALTERNATIVE' : 'LOWER_GLOBAL_SCORE',
+      totalScore: alt.totalGlobalScore,
+      scoreDeltaFromSelected: best
+        ? round4(alt.totalGlobalScore - best.totalGlobalScore)
+        : undefined,
+      assignmentSummary: alt.assignment.map((a) => `${a.slot.slotId}: ${a.descriptor.id}`),
+      rationale: isTie
+        ? `Matches top score (${alt.totalGlobalScore.toFixed(2)}/10) within 0.01 tie band; explicit approval can select either.`
+        : `Scored ${alt.totalGlobalScore.toFixed(2)}/10 (${(alt.totalGlobalScore - (best?.totalGlobalScore ?? 0)).toFixed(2)} delta) after visual coherence, technical fit, and penalties.`,
+    });
+  }
+  for (const inf of infeasibleSamples.slice(0, 4)) {
+    const failed = inf.invariant.checks.filter((c) => !c.passed).map((c) => c.gateId);
+    rejectedAlternatives.push({
+      identifier: inf.assignmentKey,
+      description: 'Infeasible composition rejected by hard invariants.',
+      disposition: 'HARD_INVARIANT_FAILURE',
+      totalScore: 0,
+      assignmentSummary: inf.assignment.map((a) => `${a.slot.slotId}: ${a.descriptor.id}`),
+      rationale: `Failed non-compensable gate(s): ${failed.join(', ')}.`,
+    });
+  }
+  if (truncatedSlots.length > 0 && rejectedAlternatives.length < 10) {
+    rejectedAlternatives.push({
+      identifier: 'TRUNCATED_SEARCH_TAIL',
+      description:
+        'Lower-ranked slot candidates not exhaustively combined due to bounded beam limit.',
+      disposition: 'TRUNCATED_NOT_EVALUATED',
+      assignmentSummary: truncatedSlots.map((s) => `${s}: truncated tail`),
+      rationale: `Equivalence-bucket representatives were preserved across [${truncatedSlots.join(', ')}]; exhaustive optimality not proven.`,
+    });
+  }
+
+  const exactnessClaim: CompositionSearchReport['exactnessClaim'] =
+    strategy === 'EXACT_EXHAUSTIVE' && !budgetExhausted
+      ? 'PROVEN_OPTIMAL'
+      : budgetExhausted
+        ? 'INCOMPLETE_DUE_TO_BUDGET'
+        : 'BOUNDED_NOT_PROVEN_OPTIMAL';
+
+  const differedSlots =
+    best && greedyEval
+      ? best.assignment
+          .filter((a, i) => greedyEval.assignment[i]?.descriptor.id !== a.descriptor.id)
+          .map((a) => a.slot.slotId)
+      : [];
+
+  return {
+    best,
+    tiedWinners,
+    rejectedAlternatives,
+    missingRequiredSlots: [],
+    searchReport: {
+      strategy,
+      exactnessClaim,
+      budgetExhausted,
+      statesExplored,
+      statesPruned,
+      cartesianSpaceEstimate: cartesian,
+      truncatedSlots,
+      expansionPasses,
+      optimalityGap: exactnessClaim === 'PROVEN_OPTIMAL' && best ? 0 : null,
+      greedyComparison: {
+        feasible: greedyEval?.invariant.passed ?? false,
+        totalScore: greedyEval ? greedyEval.totalGlobalScore : null,
+        scoreDelta:
+          best && greedyEval && greedyEval.invariant.passed
+            ? round4(best.totalGlobalScore - greedyEval.totalGlobalScore)
+            : null,
+        differedSlots,
+      },
+      notes: [
+        strategy === 'EXACT_EXHAUSTIVE'
+          ? `Exact exhaustive enumeration evaluated all ${statesExplored} combination(s); global optimality proven.`
+          : `Adaptive beam search ran ${expansionPasses} pass(es) exploring ${statesExplored} states (${statesPruned} pruned).`,
+        ...(budgetExhausted
+          ? [
+              'Search budget exhausted BEFORE completing feasibility proof; do not interpret zero found solutions as proven infeasibility.',
+            ]
+          : []),
+      ],
+    },
+  };
+}
