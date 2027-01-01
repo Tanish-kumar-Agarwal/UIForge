@@ -167,6 +167,67 @@ export function evaluateVisualizationPolicy(
     if (neg) negative.push(neg);
   };
 
+  // A. Simple advisory consistency checks (palette, precision, vizLibrary)
+  const checkAdvisoryUnique = (
+    label: string,
+    code: string,
+    items: VizSlotPair[],
+    getter: (v: VisualizationSlotSpec) => string | undefined,
+    pen: number,
+    suggestion: string,
+  ) => {
+    const present = items.filter((x) => getter(x.v) !== undefined);
+    const uniq = new Set(present.map((x) => getter(x.v)!));
+    if (uniq.size > 1) {
+      pushDiag(
+        {
+          code,
+          severity: 'WARNING',
+          standardClass: 'INTERNAL_POLICY',
+          message: `Inconsistent ${label} across data/viz slots: [${[...uniq].join(', ')}].`,
+          affectedSlotIds: [...new Set(present.map((x) => x.slot.slotId))],
+          affectedComponentIds: compIds(present),
+          affectedSeries: seriesKeys(present),
+          requirementRefs: reqRefs(present),
+          evidenceRefs: [`viz:${label}=${[...uniq].join('|')}`],
+          enforcementClass: 'ADVISORY_WARNING',
+          verificationStatus: 'STATIC_METADATA',
+          suggestedCorrection: suggestion,
+          readinessImpact: 'ADVISORY_ONLY',
+        },
+        pen,
+        `Inconsistent ${label}: [${[...uniq].join(' vs ')}].`,
+      );
+    } else if (uniq.size === 1) {
+      positive.push(`Consistent ${label} ('${[...uniq][0]}') across slots.`);
+    }
+  };
+
+  checkAdvisoryUnique(
+    'categoricalPaletteId',
+    'VIZ-PALETTE-DRIFT',
+    specs,
+    (v) => v.categoricalPaletteId,
+    1.3,
+    'Align categoricalPaletteId across related visualizations, or document intentional distinct series categories.',
+  );
+  checkAdvisoryUnique(
+    'numericPrecision',
+    'VIZ-PRECISION-DRIFT',
+    specs,
+    (v) => (v.numericPrecision !== undefined ? String(v.numericPrecision) : undefined),
+    1.0,
+    'Standardize numericPrecision for comparable metrics unless audience/task explicitly requires different rounding.',
+  );
+  checkAdvisoryUnique(
+    'vizLibrary',
+    'VIZ-LIBRARY-FRAGMENTATION',
+    specs,
+    (v) => v.vizLibrary,
+    1.4,
+    'Consolidate to one shared visualization library unless specialized capabilities justify a second dependency.',
+  );
+
   const mandatoryConflicts = diagnostics.filter((d) => d.enforcementClass === 'MANDATORY_CONFLICT');
   const conditionalItems = diagnostics.filter((d) => d.enforcementClass === 'CONDITIONAL_EVIDENCE');
   const advisoryWarnings = diagnostics.filter((d) => d.enforcementClass === 'ADVISORY_WARNING');
