@@ -470,8 +470,187 @@ export function evaluateVisualizationPolicy(
     }
   }
 
+  // E. Per-slot dataShape encoding, legends, axis labels, accessible alternative, and duplicate chart
+  const seenShapeMetric = new Set<string>();
+  for (const s of specs) {
+    const ideal = DATA_SHAPE_TO_COMPONENT_HINTS[s.v.dataShape];
+    if (ideal && !matchesDataShape(s.d, s.v.dataShape)) {
+      const mandatory = s.v.isMandatoryTask !== false;
+      pushDiag(
+        {
+          code: 'VIZ-CHART-MISMATCH',
+          severity: mandatory ? 'ERROR' : 'WARNING',
+          standardClass: 'CONTEXTUAL_HEURISTIC',
+          message: `Component '${s.d.id}' is inappropriate for dataShape '${s.v.dataShape}'${mandatory ? ' on a mandatory analytical task' : ' (exploratory/optional view)'}.`,
+          affectedSlotIds: [s.slot.slotId],
+          affectedComponentIds: [s.d.id],
+          affectedSeries: s.v.metricKey ? [s.v.metricKey] : undefined,
+          requirementRefs: s.slot.requirementIds,
+          evidenceRefs: [`viz:dataShape=${s.v.dataShape}`, `expected=${ideal.join('|')}`],
+          enforcementClass: mandatory ? 'MANDATORY_CONFLICT' : 'ADVISORY_WARNING',
+          verificationStatus: 'STATIC_METADATA',
+          suggestedCorrection: `Replace '${s.d.id}' with a shape-appropriate visualization such as ${ideal.slice(0, 2).join(' or ')}.`,
+          readinessImpact: mandatory ? 'BLOCKS_COMPOSITION' : 'ADVISORY_ONLY',
+        },
+        mandatory ? 2.5 : 0.8,
+        `Slot '${s.slot.slotId}' pairs dataShape '${s.v.dataShape}' with suboptimal '${s.d.id}'.`,
+      );
+    }
+
+    if (s.d.primaryCategory === 'charts') {
+      if (s.v.hasLegend === false && s.v.dataShape !== 'single-kpi') {
+        const directLabeled = s.v.hasDirectLabels === true;
+        pushDiag(
+          {
+            code: 'VIZ-MISSING-LEGEND',
+            severity: 'INFO',
+            standardClass: 'APG_GUIDANCE',
+            message: directLabeled
+              ? `Chart slot '${s.slot.slotId}' omits a legend because direct labels identify series.`
+              : `Chart slot '${s.slot.slotId}' omits explicit legend.`,
+            affectedSlotIds: [s.slot.slotId],
+            affectedComponentIds: [s.d.id],
+            affectedSeries: s.v.metricKey ? [s.v.metricKey] : undefined,
+            requirementRefs: s.slot.requirementIds,
+            evidenceRefs: [`hasDirectLabels=${directLabeled}`],
+            enforcementClass: 'ADVISORY_WARNING',
+            verificationStatus: 'STATIC_METADATA',
+            suggestedCorrection: directLabeled
+              ? 'Verify direct labels do not overlap on narrow viewports.'
+              : 'Provide a visible legend or set hasDirectLabels=true when series are directly labeled.',
+            readinessImpact: 'ADVISORY_ONLY',
+          },
+          directLabeled ? 0.1 : 0.7,
+        );
+      }
+      if (
+        s.v.hasAxisLabels === false &&
+        (s.v.dataShape === 'time-series' ||
+          s.v.dataShape === 'category-comparison' ||
+          s.v.dataShape === 'correlation' ||
+          s.v.dataShape === 'distribution')
+      ) {
+        pushDiag(
+          {
+            code: 'VIZ-MISSING-AXIS-LABELS',
+            severity: 'WARNING',
+            standardClass: 'APG_GUIDANCE',
+            message: `Axis-based chart '${s.slot.slotId}' omits axis labels.`,
+            affectedSlotIds: [s.slot.slotId],
+            affectedComponentIds: [s.d.id],
+            affectedSeries: s.v.metricKey ? [s.v.metricKey] : undefined,
+            requirementRefs: s.slot.requirementIds,
+            evidenceRefs: [`viz:dataShape=${s.v.dataShape}`, 'hasAxisLabels=false'],
+            enforcementClass: 'ADVISORY_WARNING',
+            verificationStatus: 'STATIC_METADATA',
+            suggestedCorrection: 'Add explicit x/y axis labels with units and time scale.',
+            readinessImpact: 'ADVISORY_ONLY',
+          },
+          0.9,
+        );
+      }
+      const hasA11yAlt =
+        s.v.hasAccessibleAlternative === true ||
+        (s.d.metadata?.accessibilityStatus.capabilities.includes('text-alternative') ?? false) ||
+        (s.d.metadata?.accessibilityStatus.capabilities.includes('screen-reader-chart-summary') ??
+          false);
+      if (!hasA11yAlt || s.v.hasAccessibleAlternative === false) {
+        const required = s.v.accessibleAlternativeRequired !== false;
+        pushDiag(
+          {
+            code: 'VIZ-NO-A11Y-ALT',
+            severity: required ? 'ERROR' : 'WARNING',
+            standardClass: 'WCAG_NORMATIVE',
+            message: required
+              ? `Chart slot '${s.slot.slotId}' lacks required text/tabular alternative (WCAG 2.2 SC 1.1.1 / SC 1.4.1).`
+              : `Chart slot '${s.slot.slotId}' omits text alternative (marked non-mandatory).`,
+            affectedSlotIds: [s.slot.slotId],
+            affectedComponentIds: [s.d.id],
+            affectedSeries: s.v.metricKey ? [s.v.metricKey] : undefined,
+            requirementRefs: s.slot.requirementIds,
+            evidenceRefs: [
+              'wcag:SC-1.1.1',
+              'wcag:SC-1.4.1',
+              `accessibleAlternativeRequired=${required}`,
+            ],
+            enforcementClass: required ? 'MANDATORY_CONFLICT' : 'ADVISORY_WARNING',
+            verificationStatus: 'UNVERIFIED',
+            suggestedCorrection:
+              'Provide a screen-reader chart summary, companion accessible data table, or mark accessibleAlternativeRequired=false only when the chart is purely redundant with an adjacent accessible table.',
+            readinessImpact: required ? 'BLOCKS_COMPOSITION' : 'ADVISORY_ONLY',
+          },
+          required ? 1.4 : 0.4,
+          `Chart '${s.slot.slotId}' lacks documented accessible text/table alternative.`,
+        );
+      }
+    }
+
+    if (s.v.metricKey) {
+      const dupKey = `${s.v.metricKey.toLowerCase()}::${s.v.dataShape}`;
+      if (seenShapeMetric.has(dupKey)) {
+        penalty += 1.0;
+        negative.push(`Duplicate '${s.v.dataShape}' visualization for '${s.v.metricKey}'.`);
+      }
+      seenShapeMetric.add(dupKey);
+    }
+  }
+
+  // F. Shared viz package dependencies across chart components
+  const chartLibs = new Set<string>();
+  for (const v of vizItems) {
+    for (const dep of v.descriptor.runtimeDependencies) {
+      chartLibs.add(dep.packageName);
+    }
+  }
+  if (chartLibs.size > 1) {
+    penalty += 1.0;
+    negative.push(
+      `Multiple visualization runtime packages implied: [${[...chartLibs].join(', ')}].`,
+    );
+  }
+
+  // G. Missing VisualizationSlotSpec on chart/KPI slots -> CONDITIONAL_EVIDENCE (not silently clean or hard-failed!)
+  const missingSpecItems = vizItems.filter((x) => x.slot.visualizationSpec === undefined);
+  if (missingSpecItems.length > 0 && specs.length === 0) {
+    evidence.push('visualizationSpecsMissing=true');
+    pushDiag(
+      {
+        code: 'VIZ-SPEC-MISSING',
+        severity: 'WARNING',
+        standardClass: 'CONTEXTUAL_HEURISTIC',
+        message:
+          'Chart/KPI components lack explicit VisualizationSlotSpec (currency, units, precision, dateFormat, timezone, and metricKey unverified).',
+        affectedSlotIds: missingSpecItems.map((x) => x.slot.slotId),
+        affectedComponentIds: [...new Set(missingSpecItems.map((x) => x.descriptor.id))],
+        requirementRefs: [...new Set(missingSpecItems.flatMap((x) => x.slot.requirementIds))],
+        evidenceRefs: ['visualizationSpecsMissing=true'],
+        enforcementClass: 'CONDITIONAL_EVIDENCE',
+        verificationStatus: 'UNVERIFIED',
+        suggestedCorrection:
+          'Supply VisualizationSlotSpec metadata (dataShape, unit, currencyCode, metricKey, accessible alternative) to verify visualization correctness.',
+        readinessImpact: 'REQUIRES_CONDITION_OR_APPROVAL',
+      },
+      2.2,
+      'Chart/KPI components lack explicit VisualizationSlotSpec (currency, units, precision, dateFormat, metricKey unverified).',
+    );
+  }
+
   const mandatoryConflicts = diagnostics.filter((d) => d.enforcementClass === 'MANDATORY_CONFLICT');
   const conditionalItems = diagnostics.filter((d) => d.enforcementClass === 'CONDITIONAL_EVIDENCE');
   const advisoryWarnings = diagnostics.filter((d) => d.enforcementClass === 'ADVISORY_WARNING');
-  return { applicable: true, vizItems, tableItems, specs, diagnostics, mandatoryConflicts, conditionalItems, advisoryWarnings, scorePenalty: penalty, positiveFactors: positive, negativeFactors: negative, evidence };
+
+  return {
+    applicable: true,
+    vizItems,
+    tableItems,
+    specs,
+    diagnostics,
+    mandatoryConflicts,
+    conditionalItems,
+    advisoryWarnings,
+    scorePenalty: penalty,
+    positiveFactors: positive,
+    negativeFactors: negative,
+    evidence,
+  };
 }
