@@ -163,6 +163,88 @@ export function evaluateSixCompositionDimensions(
   // -------------------------------------------------------------------------
   // 2. LAYOUT BALANCE
   // -------------------------------------------------------------------------
+  const dim2: CompositionDimensionEvaluation = (() => {
+    let score = 7.8;
+    const positive: string[] = [];
+    const negative: string[] = [];
+    const diags: Diag[] = [];
+    const evidence: string[] = [];
 
-  return [dim1];
+    const gridCols = ds?.gridColumns ?? 12;
+    const spanned = assignment.filter((a) => a.slot.columnSpan !== undefined);
+    const overflowSpans = spanned.filter((a) => (a.slot.columnSpan ?? 0) > gridCols);
+    if (overflowSpans.length > 0) {
+      score -= 2.5;
+      negative.push(`${overflowSpans.length} slot(s) exceed configured ${gridCols}-column grid.`);
+      diags.push({
+        code: 'LAY-GRID-OVERFLOW',
+        severity: 'ERROR',
+        standardClass: 'INTERNAL_POLICY',
+        message: `Slot columnSpan exceeds page gridColumns (${gridCols}).`,
+        affectedSlotIds: overflowSpans.map((s) => s.slot.slotId),
+      });
+    } else if (spanned.length > 0) {
+      positive.push(
+        `All ${spanned.length} explicit column spans fit within ${gridCols}-column grid.`,
+      );
+    }
+
+    const regions = new Map<string, number>();
+    for (const a of assignment) {
+      regions.set(a.slot.pageRegion, (regions.get(a.slot.pageRegion) ?? 0) + 1);
+    }
+    evidence.push(`regions=${[...regions.entries()].map(([k, v]) => `${k}:${v}`).join(',')}`);
+
+    // Dual header + sidebar navigation is explicitly valid!
+    if ((regions.get('header') ?? 0) >= 1 && (regions.get('sidebar') ?? 0) >= 1) {
+      positive.push(
+        'Header and sidebar navigation coexist as complementary wayfinding regions (not penalized).',
+      );
+    }
+
+    // Warn on multiple nested 2D horizontal-scroll containers inside narrow aside
+    const scroll2dAside = assignment.filter(
+      (a) =>
+        a.slot.pageRegion === 'aside' &&
+        a.descriptor.metadata?.responsive.reflowStrategy === 'LOCALIZED_SCROLL_2D',
+    );
+    if (scroll2dAside.length > 0) {
+      score -= 1.4;
+      negative.push('2D horizontal-scroll table/matrix placed inside narrow aside region.');
+      diags.push({
+        code: 'LAY-NARROW-2D-SCROLL',
+        severity: 'WARNING',
+        standardClass: 'CONTEXTUAL_HEURISTIC',
+        message: 'Wide LOCALIZED_SCROLL_2D component placed inside narrow aside region.',
+        affectedSlotIds: scroll2dAside.map((s) => s.slot.slotId),
+      });
+    }
+
+    const mainCount = regions.get('main') ?? 0;
+    if (mainCount === 0 && assignment.length > 1) {
+      score -= 0.8;
+      negative.push('No slots assigned to primary main region.');
+    }
+
+    return {
+      dimension: 'layoutBalance',
+      applicability: 'APPLICABLE',
+      score: clamp10(score),
+      confidence: 'MEDIUM',
+      verificationStatus: 'STATIC_METADATA',
+      isHeuristic: true,
+      evidence,
+      positiveFactors: positive,
+      negativeFactors: negative,
+      diagnostics: diags,
+      rationale:
+        'Evaluates grid column-span fit, complementary shell regions (header+sidebar allowed), and 2D scroll placement.',
+    };
+  })();
+
+  // -------------------------------------------------------------------------
+  // 3. TYPOGRAPHY
+  // -------------------------------------------------------------------------
+
+  return [dim1, dim2];
 }
