@@ -38,6 +38,8 @@ Open the skill at `../<name>/SKILL.md` before you write the code it covers. Open
 | Query, enrich, discover, validate, or extend the 16-category component registry, 17-dim metadata, or 7-stage discovery (Phase 10.1–10.3) | **uiforge-component-registry**    |
 | Rank discovered components per page slot across the 8 mandatory criteria, weights, provenance, and sensitivity (Phase 10.4)               | **uiforge-component-ranking**     |
 | Compose ranked slots into a coherent page, evaluate 6 dimensions / 12 anti-template rules, or emit CDR records (Phase 10.5)           | **uiforge-component-composition** |
+| Ingest, extract AST metadata, enforce licenses/attribution, version, cache, index, or detect updates on implementations (Phase 10.6)  | **uiforge-registry-management**   |
+| Verify components across Build, Type, Responsive, Accessibility, Visual, and Dependency gates or baseline diffs (Phase 10.7)          | **uiforge-component-verification** |
 | Throw, catch, or return an error                                                                                                      | **uiforge-errors**               |
 | Add or change an MCP tool, or its transport                                                                                           | **uiforge-mcp-tools**            |
 | Read, scan, or write files in a user's project                                                                                        | **uiforge-project-safety**       |
