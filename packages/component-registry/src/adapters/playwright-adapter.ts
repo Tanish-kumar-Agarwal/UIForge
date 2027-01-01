@@ -289,6 +289,7 @@ export function createPlaywrightBrowserAdapter(
   );
 
   return {
+    executionMode: 'HOST_CONTROLLED',
     async runSpecimen(args): Promise<BrowserVerificationAdapterResult> {
       const start = performance.now();
       const timeoutMs = args.timeoutMs ?? options.timeoutMs ?? 15_000;

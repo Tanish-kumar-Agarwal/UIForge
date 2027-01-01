@@ -818,6 +818,7 @@ export function createTypeScriptBuildAdapter(): CompilerBuildAdapterPort {
   const ts = loadTypeScript();
   if (!ts) {
     return {
+      executionMode: 'HOST_CONTROLLED',
       runBuild: () => ({
         executed: false,
         toolIdentity: 'typescript-unavailable',
@@ -833,6 +834,7 @@ export function createTypeScriptBuildAdapter(): CompilerBuildAdapterPort {
   }
 
   return {
+    executionMode: 'HOST_CONTROLLED',
     runBuild({ entryFile, files }): BuildAdapterResult {
       const start = performance.now();
       const outSubdir = '__uiforge_out';
@@ -913,6 +915,7 @@ export function createTypeScriptStrictTypeAdapter(): StrictTypeCheckAdapterPort 
   const ts = loadTypeScript();
   if (!ts) {
     return {
+      executionMode: 'HOST_CONTROLLED',
       runTypeCheck: () => ({
         executed: false,
         toolIdentity: 'typescript-unavailable',
@@ -930,6 +933,7 @@ export function createTypeScriptStrictTypeAdapter(): StrictTypeCheckAdapterPort 
   }
 
   return {
+    executionMode: 'HOST_CONTROLLED',
     runTypeCheck({
       entryFile,
       files,

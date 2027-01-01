@@ -133,10 +133,15 @@ function normalizePosix(p: string): string {
   return p.split(path.sep).join('/');
 }
 
+export const REACT_DOM_RUNTIME_EXECUTION_MODE = 'HOST_CONTROLLED' as const;
+
 /**
  * Bundles and mounts REAL React 19 + React DOM (`createRoot`) components inside headless
  * Chromium using `esbuild` with strict import allowlisting (only bundled component files
  * plus `react` / `react-dom` / `react/jsx-runtime`).
+ *
+ * Security boundary: executes on the host Node toolchain (`HOST_CONTROLLED`); MUST NOT
+ * be used for untrusted external component sources without OS-level container isolation.
  *
  * Guarantees genuine source-to-render provenance: actual emitted JS executes through upstream
  * `react-dom/client` with a real React ErrorBoundary capturing mount/render failures.
@@ -153,7 +158,13 @@ export async function compileAndMountReactDomHtml(args: {
   dependencyLockfileHash?: string;
   extraBaseCss?: string;
   styleOverrideCss?: string;
+  isUntrustedSource?: boolean;
 }): Promise<ReactDomMountBundle> {
+  if (args.isUntrustedSource) {
+    throw new Error(
+      'Host compileAndMountReactDomHtml() refuses untrusted component sources; route untrusted compilation through an OS-isolated container sandbox.',
+    );
+  }
   const esbuild = loadEsbuild();
   const reactDir = resolvePackageDir('react');
   const reactDomDir = resolvePackageDir('react-dom');

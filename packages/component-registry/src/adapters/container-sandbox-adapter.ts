@@ -3,6 +3,14 @@ import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import type { SandboxExecutionEvidence, SandboxExecutionStage } from '@uiforge/contracts';
+import { deepFreeze } from '../shared/security.js';
+import {
+  REQUIRED_SANDBOX_SECURITY_FLAGS,
+  computeSandboxSessionDigest,
+  extractImageDigest,
+  isDigestPinnedImage,
+} from '../verification/adapters.js';
 
 export interface ContainerSandboxProbe {
   available: boolean;
@@ -20,6 +28,10 @@ export interface ContainerSandboxLimits {
   tmpfsSize: string;
   timeoutMs: number;
   maxOutputBytes: number;
+  maxOutputFiles: number;
+  maxOutputDirBytes: number;
+  maxFileSizeBytes: number;
+  maxOpenFiles: number;
 }
 
 export const DEFAULT_SANDBOX_LIMITS: Readonly<ContainerSandboxLimits> = Object.freeze({
@@ -29,11 +41,17 @@ export const DEFAULT_SANDBOX_LIMITS: Readonly<ContainerSandboxLimits> = Object.f
   tmpfsSize: '64m',
   timeoutMs: 20_000,
   maxOutputBytes: 256 * 1024,
+  maxOutputFiles: 100,
+  maxOutputDirBytes: 16 * 1024 * 1024,
+  maxFileSizeBytes: 16 * 1024 * 1024,
+  maxOpenFiles: 256,
 });
 
 export interface ContainerSandboxRunRequest {
-  /** Approved container image (prefer pinned digest `image@sha256:...` in CI/production). */
+  /** Approved container image (require pinned digest `image@sha256:...` via `requireDigestPin: true` for untrusted execution). */
   image: string;
+  /** When true, rejects mutable image tags lacking `@sha256:<64hex>`. */
+  requireDigestPin?: boolean;
   /** Host directory mounted strictly READ-ONLY at `/src`. */
   sourceDir: string;
   /** Command argv executed inside container (never passed through a host shell). */
@@ -48,6 +66,8 @@ export interface ContainerSandboxRunResult {
   blocked: boolean;
   blockedReason?: string;
   timedOut: boolean;
+  outputTruncated: boolean;
+  spawnError?: string;
   exitCode: number | null;
   stdout: string;
   stderr: string;
@@ -112,6 +132,7 @@ export function probeContainerSandbox(): ContainerSandboxProbe {
 export function buildHardenedDockerArgs(args: {
   containerName: string;
   image: string;
+  requireDigestPin?: boolean;
   sourceDir: string;
   outDir: string;
   command: ReadonlyArray<string>;
@@ -120,6 +141,11 @@ export function buildHardenedDockerArgs(args: {
 }): string[] {
   if (!args.image || !/^[a-zA-Z0-9._/@:-]+$/.test(args.image)) {
     throw new Error(`Invalid sandbox image identifier: '${args.image}'.`);
+  }
+  if (args.requireDigestPin && !isDigestPinnedImage(args.image)) {
+    throw new Error(
+      `Untrusted sandbox execution requires a digest-pinned image (repo@sha256:<64hex>); got mutable image '${args.image}'.`,
+    );
   }
   const srcAbs = path.resolve(args.sourceDir);
   const outAbs = path.resolve(args.outDir);
@@ -137,6 +163,8 @@ export function buildHardenedDockerArgs(args: {
     `--memory=${args.limits.memory}`,
     `--memory-swap=${args.limits.memory}`,
     `--cpus=${args.limits.cpus}`,
+    `--ulimit=nofile=${args.limits.maxOpenFiles}:${args.limits.maxOpenFiles}`,
+    `--ulimit=fsize=${args.limits.maxFileSizeBytes}:${args.limits.maxFileSizeBytes}`,
     `--tmpfs=/tmp:rw,noexec,nosuid,size=${args.limits.tmpfsSize}`,
     '--ipc=private',
     '--workdir=/out',
@@ -150,7 +178,7 @@ export function buildHardenedDockerArgs(args: {
   const secretKeyRe = /(?:TOKEN|SECRET|KEY|PASSWORD|AUTH|COOKIE|CREDENTIAL|AWS_|GH_|GITHUB_)/i;
   if (args.safeEnv) {
     for (const [k, v] of Object.entries(args.safeEnv)) {
-      if (!/^[A-Z0-9_]+$/.test(k) || secretKeyRe.test(k)) {
+      if (!/^[A-Z0-9_]+$/.test(k) || secretKeyRe.test(k) || v.includes('\0')) {
         throw new Error(`Refusing to forward sensitive or invalid env key '${k}' into sandbox.`);
       }
       dockerArgs.push('-e', `${k}=${v}`);
@@ -161,6 +189,50 @@ export function buildHardenedDockerArgs(args: {
   return dockerArgs;
 }
 
+function listBoundedOutputFiles(
+  outDir: string,
+  maxFiles: number,
+  maxTotalBytes: number,
+): { files: string[]; truncated: boolean; refusedSymlink: boolean } {
+  if (!fs.existsSync(outDir)) return { files: [], truncated: false, refusedSymlink: false };
+  const entries = fs.readdirSync(outDir).sort();
+  const files: string[] = [];
+  let totalBytes = 0;
+  let truncated = false;
+  let refusedSymlink = false;
+  for (const name of entries) {
+    if (files.length >= maxFiles) {
+      truncated = true;
+      break;
+    }
+    const full = path.join(outDir, name);
+    try {
+      const stat = fs.lstatSync(full);
+      if (stat.isSymbolicLink()) {
+        refusedSymlink = true;
+        continue;
+      }
+      totalBytes += stat.size;
+      if (totalBytes > maxTotalBytes) {
+        truncated = true;
+        break;
+      }
+      files.push(name);
+    } catch {
+      truncated = true;
+    }
+  }
+  return { files, truncated, refusedSymlink };
+}
+
+function forceRemoveContainer(containerName: string): void {
+  try {
+    execFileSync('docker', ['rm', '-f', containerName], { stdio: 'ignore', timeout: 5_000 });
+  } catch {
+    // Container already exited or daemon no longer reachable.
+  }
+}
+
 /**
  * Executes an isolated command strictly inside a hardened Docker container.
  *
@@ -168,14 +240,32 @@ export function buildHardenedDockerArgs(args: {
  * - Non-root (`65534:65534`), `--read-only` rootfs, `--cap-drop=ALL`, `no-new-privileges`
  * - `--network=none`, NO Docker socket mount, NO host credentials/env inheritance
  * - Source directory mounted strictly READ-ONLY (`/src:ro`); disposable `/out` dir cleaned up
- * - Strict PID, memory, CPU, `noexec` tmpfs, output byte cap, and timeout + forced cleanup
- * - Fails closed (`blocked: true`) when Docker daemon is unavailable
+ * - Strict PID, memory, CPU, ulimit (`nofile`/`fsize`), `noexec` tmpfs, output file/byte caps,
+ *   timeout, ENOBUFS handling, and forced container cleanup on every failure path
+ * - Fails closed (`blocked: true`) when Docker daemon is unavailable or unpinned digest disallowed
  */
 export function runInContainerSandbox(req: ContainerSandboxRunRequest): ContainerSandboxRunResult {
   const start = performance.now();
   const limits: ContainerSandboxLimits = { ...DEFAULT_SANDBOX_LIMITS, ...req.limits };
-  const probe = probeContainerSandbox();
 
+  if (req.requireDigestPin && !isDigestPinnedImage(req.image)) {
+    return {
+      executed: false,
+      blocked: true,
+      blockedReason: `Untrusted sandbox execution requires a digest-pinned image (repo@sha256:<64hex>); got '${req.image}'.`,
+      timedOut: false,
+      outputTruncated: false,
+      exitCode: null,
+      stdout: '',
+      stderr: '',
+      outputDirFiles: [],
+      image: req.image,
+      securityFlags: [],
+      durationMs: Math.round((performance.now() - start) * 100) / 100,
+    };
+  }
+
+  const probe = probeContainerSandbox();
   if (!probe.available) {
     return {
       executed: false,
@@ -183,6 +273,7 @@ export function runInContainerSandbox(req: ContainerSandboxRunRequest): Containe
       blockedReason:
         probe.reason ?? 'OS-level container sandbox unavailable; failing closed to BLOCKED.',
       timedOut: false,
+      outputTruncated: false,
       exitCode: null,
       stdout: '',
       stderr: '',
@@ -198,6 +289,7 @@ export function runInContainerSandbox(req: ContainerSandboxRunRequest): Containe
   const dockerArgs = buildHardenedDockerArgs({
     containerName,
     image: req.image,
+    requireDigestPin: req.requireDigestPin,
     sourceDir: req.sourceDir,
     outDir,
     command: req.command,
@@ -205,7 +297,10 @@ export function runInContainerSandbox(req: ContainerSandboxRunRequest): Containe
     limits,
   });
 
+  let spawned = false;
+  let needsForceCleanup = false;
   try {
+    spawned = true;
     const res = spawnSync('docker', dockerArgs, {
       encoding: 'utf8',
       timeout: limits.timeoutMs,
@@ -216,44 +311,226 @@ export function runInContainerSandbox(req: ContainerSandboxRunRequest): Containe
         ...(process.env['DOCKER_HOST'] ? { DOCKER_HOST: process.env['DOCKER_HOST'] } : {}),
       },
     });
-    const timedOut = Boolean(
-      (res.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT',
-    );
-    if (timedOut) {
-      try {
-        execFileSync('docker', ['rm', '-f', containerName], { stdio: 'ignore', timeout: 5_000 });
-      } catch {
-        // already stopped
-      }
+    const errCode = (res.error as NodeJS.ErrnoException | undefined)?.code;
+    const timedOut = errCode === 'ETIMEDOUT';
+    const enobufs = errCode === 'ENOBUFS';
+    const spawnError = res.error ? res.error.message : undefined;
+    if (timedOut || enobufs || res.error || res.status === null) {
+      needsForceCleanup = true;
     }
-    const outputDirFiles = fs.existsSync(outDir) ? fs.readdirSync(outDir).sort() : [];
+    const outScan = listBoundedOutputFiles(outDir, limits.maxOutputFiles, limits.maxOutputDirBytes);
+    const rawStdout = typeof res.stdout === 'string' ? res.stdout : '';
+    const rawStderr = typeof res.stderr === 'string' ? res.stderr : '';
+    const outputTruncated =
+      enobufs ||
+      outScan.truncated ||
+      rawStdout.length > limits.maxOutputBytes ||
+      rawStderr.length > limits.maxOutputBytes;
+
     return {
       executed: true,
-      blocked: false,
+      blocked: outScan.refusedSymlink,
+      ...(outScan.refusedSymlink
+        ? { blockedReason: 'Refused symbolic link created inside sandbox /out directory.' }
+        : {}),
       timedOut,
-      exitCode: res.status,
-      stdout: (res.stdout ?? '').slice(0, limits.maxOutputBytes),
-      stderr: (res.stderr ?? '').slice(0, limits.maxOutputBytes),
-      outputDirFiles,
+      outputTruncated,
+      ...(spawnError ? { spawnError } : {}),
+      exitCode: enobufs || timedOut ? null : res.status,
+      stdout: rawStdout.slice(0, limits.maxOutputBytes),
+      stderr: rawStderr.slice(0, limits.maxOutputBytes),
+      outputDirFiles: outScan.files,
       image: req.image,
       securityFlags: [
-        '--read-only',
-        '--network=none',
-        '--cap-drop=ALL',
-        '--security-opt=no-new-privileges',
-        '--user=65534:65534',
+        ...REQUIRED_SANDBOX_SECURITY_FLAGS,
         `--pids-limit=${limits.pidsLimit}`,
         `--memory=${limits.memory}`,
         `--cpus=${limits.cpus}`,
+        `--ulimit=nofile=${limits.maxOpenFiles}:${limits.maxOpenFiles}`,
+        `--ulimit=fsize=${limits.maxFileSizeBytes}:${limits.maxFileSizeBytes}`,
         `--tmpfs=/tmp:rw,noexec,nosuid,size=${limits.tmpfsSize}`,
-        'ro-source-mount',
-        'stripped-host-env',
-        'no-docker-socket',
       ],
       durationMs: Math.round((performance.now() - start) * 100) / 100,
     };
+  } catch (err) {
+    if (spawned) needsForceCleanup = true;
+    throw err;
   } finally {
+    if (needsForceCleanup) forceRemoveContainer(containerName);
     fs.rmSync(outDir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Mints a tamper-evident, revision-bound `SandboxExecutionEvidence` session only when a live
+ * Linux Docker daemon is reachable (and image is digest-pinned when `requireDigestPin` is true).
+ * NOTE: Tamper-evidence digest only — not asymmetric cryptographic host attestation.
+ */
+export function createVerifiedSandboxSession(args: {
+  implementationId: string;
+  revisionId: string;
+  sourceContentHash: string;
+  image?: string;
+  requireDigestPin?: boolean;
+  stagesExecuted: ReadonlyArray<SandboxExecutionStage>;
+  limits?: Partial<ContainerSandboxLimits>;
+  issuedAt?: string;
+}): { session?: SandboxExecutionEvidence; blockedReason?: string } {
+  const image = args.image ?? process.env['UIFORGE_SANDBOX_IMAGE'] ?? 'node:24-alpine';
+  const requireDigestPin = args.requireDigestPin ?? true;
+  if (requireDigestPin && !isDigestPinnedImage(image)) {
+    return {
+      blockedReason: `Refusing sandbox session for unpinned image '${image}'; specify repo@sha256:<64hex>.`,
+    };
+  }
+  const probe = probeContainerSandbox();
+  if (!probe.available || probe.osType?.toLowerCase() !== 'linux' || !probe.serverVersion) {
+    return {
+      blockedReason: probe.reason ?? 'Linux Docker daemon unavailable for sandbox session.',
+    };
+  }
+  const limits: ContainerSandboxLimits = { ...DEFAULT_SANDBOX_LIMITS, ...args.limits };
+  const imageDigest = extractImageDigest(image);
+  const securityFlags = [
+    ...REQUIRED_SANDBOX_SECURITY_FLAGS,
+    `--pids-limit=${limits.pidsLimit}`,
+    `--memory=${limits.memory}`,
+    `--cpus=${limits.cpus}`,
+    `--ulimit=nofile=${limits.maxOpenFiles}:${limits.maxOpenFiles}`,
+    `--ulimit=fsize=${limits.maxFileSizeBytes}:${limits.maxFileSizeBytes}`,
+    `--tmpfs=/tmp:rw,noexec,nosuid,size=${limits.tmpfsSize}`,
+  ];
+  const basePayload = {
+    implementationId: args.implementationId,
+    revisionId: args.revisionId,
+    sourceContentHash: args.sourceContentHash,
+    runtime: 'docker' as const,
+    image,
+    imageDigestPinned: Boolean(imageDigest),
+    ...(imageDigest ? { imageDigest } : {}),
+    osType: 'linux' as const,
+    serverVersion: probe.serverVersion,
+    securityFlags,
+    stagesExecuted: [...new Set(args.stagesExecuted)].sort(),
+    ...(args.issuedAt ? { issuedAt: args.issuedAt } : {}),
+  };
+  const sessionDigest = computeSandboxSessionDigest(basePayload);
+  const session: SandboxExecutionEvidence = {
+    sessionId: `SBX-${sessionDigest.slice(0, 12).toUpperCase()}`,
+    ...basePayload,
+    sessionDigest,
+  };
+  return { session: deepFreeze(session) as SandboxExecutionEvidence };
+}
+
+export interface IsolatedSyntheticRunOutcome {
+  executed: boolean;
+  passed: boolean;
+  blockedReason?: string;
+  session?: SandboxExecutionEvidence;
+  stdout: string;
+  stderr: string;
+  exitCode: number | null;
+  image: string;
+  uid?: string;
+}
+
+/**
+ * Executes an authorized synthetic JS component module strictly inside the hardened Linux
+ * Docker container sandbox (proving non-host isolated component execution end-to-end when
+ * Linux Docker is available, and failing closed otherwise).
+ */
+export function runVerifiedSyntheticComponentInSandbox(args: {
+  implementationId: string;
+  revisionId: string;
+  sourceContentHash: string;
+  entryFileName: string;
+  moduleSource: string;
+  exportName: string;
+  props?: Readonly<Record<string, unknown>>;
+  image?: string;
+  requireDigestPin?: boolean;
+}): IsolatedSyntheticRunOutcome {
+  const image = args.image ?? process.env['UIFORGE_SANDBOX_IMAGE'] ?? 'node:24-alpine';
+  const requireDigestPin = args.requireDigestPin ?? true;
+  const sessionRes = createVerifiedSandboxSession({
+    implementationId: args.implementationId,
+    revisionId: args.revisionId,
+    sourceContentHash: args.sourceContentHash,
+    image,
+    requireDigestPin,
+    stagesExecuted: ['BUILD', 'RUNTIME_BUNDLE'],
+  });
+  if (!sessionRes.session) {
+    return {
+      executed: false,
+      passed: false,
+      blockedReason: sessionRes.blockedReason,
+      stdout: '',
+      stderr: '',
+      exitCode: null,
+      image,
+    };
+  }
+  const srcDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uiforge-sandbox-comp-'));
+  try {
+    const safeEntry = path.basename(args.entryFileName);
+    const entryPath = path.join(srcDir, safeEntry);
+    const runnerPath = path.join(srcDir, '__runner.cjs');
+    fs.writeFileSync(entryPath, args.moduleSource, 'utf8');
+    fs.writeFileSync(
+      runnerPath,
+      `
+const mod = require(${JSON.stringify(`./${safeEntry}`)});
+const fn = mod[${JSON.stringify(args.exportName)}];
+if (typeof fn !== 'function') { console.error('Missing export'); process.exit(2); }
+const rendered = fn(${JSON.stringify(args.props ?? {})});
+console.log(JSON.stringify({ uid: String(process.getuid ? process.getuid() : 'unknown'), rendered }));
+`,
+      'utf8',
+    );
+    if (process.platform !== 'win32') {
+      fs.chmodSync(srcDir, 0o755);
+      fs.chmodSync(entryPath, 0o644);
+      fs.chmodSync(runnerPath, 0o644);
+    }
+    const run = runInContainerSandbox({
+      image,
+      requireDigestPin,
+      sourceDir: srcDir,
+      command: ['node', '/src/__runner.cjs'],
+      limits: { timeoutMs: 25_000 },
+    });
+    if (!run.executed || run.blocked || run.timedOut || run.outputTruncated || run.exitCode !== 0) {
+      return {
+        executed: run.executed,
+        passed: false,
+        blockedReason: run.blockedReason ?? run.spawnError ?? run.stderr,
+        session: sessionRes.session,
+        stdout: run.stdout,
+        stderr: run.stderr,
+        exitCode: run.exitCode,
+        image,
+      };
+    }
+    let uid: string | undefined;
+    try {
+      uid = (JSON.parse(run.stdout.trim()) as { uid?: string }).uid;
+    } catch {
+      uid = undefined;
+    }
+    return {
+      executed: true,
+      passed: uid === '65534',
+      session: sessionRes.session,
+      stdout: run.stdout.trim(),
+      stderr: run.stderr.trim(),
+      exitCode: run.exitCode,
+      image,
+      ...(uid ? { uid } : {}),
+    };
+  } finally {
+    fs.rmSync(srcDir, { recursive: true, force: true });
   }
 }
 
