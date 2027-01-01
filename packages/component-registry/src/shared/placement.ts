@@ -162,5 +162,124 @@ export function evaluateSlotPlacementCompatibility(
     input.isReadOnlySimpleSlot === true ||
     /\b(?:simple\s+)?read[- ]?only\s+list\b/i.test(roleLower);
 
+  // 3. Hard structural & orientation incompatibilities
+  // 3a. Horizontal header bar inside vertical sidebar (unless explicit vertical adaptation exists)
+  if (isTopHeaderBar && wantsVertical && !wantsDrawerOrSheet) {
+    if (supportsVerticalAdaptation) {
+      return {
+        status: 'SUPPORTED_ADAPTATION',
+        reason: `Header navigation '${d.name}' documents explicit vertical adaptation for sidebar placement.`,
+        evidence: [...evidence, 'orientation=VERTICAL', 'verticalAdaptation=true'],
+      };
+    }
+    return {
+      status: 'INCOMPATIBLE',
+      reason: `Horizontal header navigation '${d.name}' lacks vertical adaptation evidence for sidebar/vertical placement.`,
+      evidence: [
+        ...evidence,
+        `pageRegion=${input.pageRegion ?? 'UNSPECIFIED'}`,
+        'orientation=VERTICAL',
+      ],
+    };
+  }
+
+  // 3b. Vertical sidebar inside horizontal header navigation (allow collapse-to-drawer adaptation if requested!)
+  if (isVerticalSidebar && wantsDrawerOrSheet && collapsesToDrawer) {
+    return {
+      status: 'SUPPORTED_ADAPTATION',
+      reason: `Sidebar navigation '${d.name}' supports COLLAPSE_TO_DRAWER responsive adaptation into a drawer/sheet.`,
+      evidence: [...evidence, `reflow=${reflow}`, 'drawerAdaptation=true'],
+    };
+  }
+  if (isVerticalSidebar && wantsHorizontal) {
+    if (supportsHorizontalAdaptation) {
+      return {
+        status: 'SUPPORTED_ADAPTATION',
+        reason: `Sidebar navigation '${d.name}' documents explicit horizontal adaptation.`,
+        evidence: [...evidence, 'orientation=HORIZONTAL', 'horizontalAdaptation=true'],
+      };
+    }
+    return {
+      status: 'INCOMPATIBLE',
+      reason: `Vertical sidebar navigation '${d.name}' is structurally incompatible with a horizontal header bar slot.`,
+      evidence: [
+        ...evidence,
+        `pageRegion=${input.pageRegion ?? 'UNSPECIFIED'}`,
+        'orientation=HORIZONTAL',
+      ],
+    };
+  }
+
+  // 3c. Mobile drawer inside desktop-only navigation vs responsive drawer adaptation
+  if (isMobileDrawerNav && wantsDesktopOnlyNav) {
+    return {
+      status: 'INCOMPATIBLE',
+      reason: `Mobile drawer navigation '${d.name}' is unsuitable as primary desktop-only navigation without a desktop bar pattern.`,
+      evidence: [...evidence, 'desktopOnlyNav=true'],
+    };
+  }
+  if (isTopHeaderBar && wantsDrawerOrSheet && collapsesToDrawer) {
+    return {
+      status: 'SUPPORTED_ADAPTATION',
+      reason: `Responsive navigation '${d.name}' intentionally transforms into a drawer via COLLAPSE_TO_DRAWER.`,
+      evidence: [...evidence, `reflow=${reflow}`],
+    };
+  }
+  if (isDrawerOrSheet && wantsDrawerOrSheet) {
+    return {
+      status: 'DIRECTLY_COMPATIBLE',
+      reason: `Drawer/sheet '${d.name}' matches requested drawer/sheet slot directly.`,
+      evidence,
+    };
+  }
+
+  // 3d. Footer inside primary navigation
+  if (
+    isFooterComponent &&
+    (wantsPrimaryGlobalNav || input.pageRegion === 'header' || input.pageRegion === 'sidebar')
+  ) {
+    return {
+      status: 'INCOMPATIBLE',
+      reason: `Footer component '${d.name}' cannot satisfy a header/sidebar primary navigation slot.`,
+      evidence: [...evidence, `pageRegion=${input.pageRegion ?? 'UNSPECIFIED'}`],
+    };
+  }
+
+  // 3e. Breadcrumbs or command palette replacing persistent primary global navigation
+  if (isBreadcrumbs && wantsPrimaryGlobalNav) {
+    return {
+      status: 'INCOMPATIBLE',
+      reason: `Breadcrumbs '${d.name}' represent hierarchical trail context, not persistent primary global navigation.`,
+      evidence: [...evidence, 'primaryGlobalNav=true'],
+    };
+  }
+  if (isCommandInterface && wantsPrimaryGlobalNav) {
+    return {
+      status: 'INCOMPATIBLE',
+      reason: `Command interface '${d.name}' is an invoke-on-demand launcher, not persistent global navigation.`,
+      evidence: [...evidence, 'primaryGlobalNav=true'],
+    };
+  }
+
+  // 3f. Hero inside compact toolbar or focused atomic data-display readout
+  if (
+    isHeroComponent &&
+    (wantsCompactToolbar ||
+      (input.containerWidthPx !== undefined && input.containerWidthPx < 480 && wantsCompactToolbar))
+  ) {
+    return {
+      status: 'INCOMPATIBLE',
+      reason: `Hero section '${d.name}' is far too prominent/large for a compact toolbar slot.`,
+      evidence: [...evidence, 'compactToolbar=true'],
+    };
+  }
+  if (isHeroComponent && wantsDataReadout) {
+    return {
+      status: 'INCOMPATIBLE',
+      reason: `Hero/announcement banner '${d.name}' cannot substitute for a compact read-only data-display status readout.`,
+      evidence: [...evidence, 'heroVsReadout=true'],
+    };
+  }
+
   return { status: 'DIRECTLY_COMPATIBLE', reason: 'Compatible.', evidence };
 }
