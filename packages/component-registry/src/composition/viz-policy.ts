@@ -349,6 +349,127 @@ export function evaluateVisualizationPolicy(
     positive.push(`Consistent timezone ('${[...tzs][0]}') across slots.`);
   }
 
+  // D. Same-metric unit & semantic color conflict checks (mandatory unless explicitly verified/distinct!)
+  const byMetric = new Map<string, VizSlotPair[]>();
+  for (const s of specs) {
+    if (!s.v.metricKey) continue;
+    const k = s.v.metricKey.toLowerCase();
+    const arr = byMetric.get(k) ?? [];
+    arr.push(s);
+    byMetric.set(k, arr);
+  }
+  for (const [metric, group] of byMetric.entries()) {
+    const withUnit = group.filter((g) => g.v.unit !== undefined);
+    const units = new Set(withUnit.map((g) => g.v.unit!));
+    if (units.size > 1) {
+      const converted = group.every((g) => g.v.unitConversionVerified === true);
+      pushDiag(
+        {
+          code: 'VIZ-UNIT-CONFLICT',
+          severity: converted ? 'INFO' : 'ERROR',
+          standardClass: 'INTERNAL_POLICY',
+          message: converted
+            ? `Metric '${metric}' spans converted units [${[...units].join(', ')}] with unitConversionVerified=true.`
+            : `Metric '${metric}' mixes incompatible units [${[...units].join(', ')}] without validated conversion or explicit separation.`,
+          affectedSlotIds: [...new Set(group.map((g) => g.slot.slotId))],
+          affectedComponentIds: compIds(group),
+          affectedSeries: [metric],
+          requirementRefs: reqRefs(group),
+          evidenceRefs: [`viz:metric=${metric}`, `units=${[...units].join('|')}`],
+          enforcementClass: converted ? 'ADVISORY_WARNING' : 'MANDATORY_CONFLICT',
+          verificationStatus: 'STATIC_METADATA',
+          suggestedCorrection: converted
+            ? 'Display exact unit labels on every axis and KPI.'
+            : 'Convert to a shared unit or confirm conversion and set unitConversionVerified=true.',
+          readinessImpact: converted ? 'ADVISORY_ONLY' : 'BLOCKS_COMPOSITION',
+        },
+        converted ? 0.2 : 1.6,
+        converted
+          ? undefined
+          : `Metric '${metric}' uses conflicting units [${[...units].join(' vs ')}].`,
+      );
+    } else if (group.length > 1 && withUnit.length > 0 && withUnit.length < group.length) {
+      pushDiag(
+        {
+          code: 'VIZ-UNIT-CONTEXT-UNKNOWN',
+          severity: 'WARNING',
+          standardClass: 'CONTEXTUAL_HEURISTIC',
+          message: `Metric '${metric}' declares units on ${withUnit.length}/${group.length} slots; remaining slot units are unknown.`,
+          affectedSlotIds: [...new Set(group.map((g) => g.slot.slotId))],
+          affectedComponentIds: compIds(group),
+          affectedSeries: [metric],
+          requirementRefs: reqRefs(group),
+          evidenceRefs: [`viz:metric=${metric}`, `unitCoverage=${withUnit.length}/${group.length}`],
+          enforcementClass: 'CONDITIONAL_EVIDENCE',
+          verificationStatus: 'UNVERIFIED',
+          suggestedCorrection:
+            'Declare explicit unit metadata on every slot referencing this metric.',
+          readinessImpact: 'REQUIRES_CONDITION_OR_APPROVAL',
+        },
+        0.5,
+      );
+    }
+
+    const withCurrency = group.filter((g) => g.v.currencyCode !== undefined);
+    if (group.length > 1 && withCurrency.length > 0 && withCurrency.length < group.length) {
+      pushDiag(
+        {
+          code: 'VIZ-CURRENCY-CONTEXT-UNKNOWN',
+          severity: 'WARNING',
+          standardClass: 'CONTEXTUAL_HEURISTIC',
+          message: `Metric '${metric}' declares currencyCode on ${withCurrency.length}/${group.length} slots; sibling currency context is unverified.`,
+          affectedSlotIds: [...new Set(group.map((g) => g.slot.slotId))],
+          affectedComponentIds: compIds(group),
+          affectedSeries: [metric],
+          requirementRefs: reqRefs(group),
+          evidenceRefs: [
+            `viz:metric=${metric}`,
+            `currencyCoverage=${withCurrency.length}/${group.length}`,
+          ],
+          enforcementClass: 'CONDITIONAL_EVIDENCE',
+          verificationStatus: 'UNVERIFIED',
+          suggestedCorrection: 'Specify currencyCode across all slots comparing the same metric.',
+          readinessImpact: 'REQUIRES_CONDITION_OR_APPROVAL',
+        },
+        0.4,
+      );
+    }
+
+    const colors = new Set(group.map((g) => g.v.semanticColorRole).filter(Boolean));
+    if (colors.size > 1) {
+      const distinctOk = group.every((g) => g.v.isDistinctMetricGroup === true);
+      pushDiag(
+        {
+          code: 'VIZ-SEMANTIC-COLOR-CONFLICT',
+          severity: distinctOk ? 'INFO' : 'ERROR',
+          standardClass: 'INTERNAL_POLICY',
+          message: distinctOk
+            ? `Metric '${metric}' uses distinct semantic color roles across intentionally separated metric groups.`
+            : `Metric '${metric}' maps to contradictory semantic color roles [${[...colors].join(', ')}] across slots.`,
+          affectedSlotIds: [...new Set(group.map((g) => g.slot.slotId))],
+          affectedComponentIds: compIds(group),
+          affectedSeries: [metric],
+          requirementRefs: reqRefs(group),
+          evidenceRefs: [`viz:metric=${metric}`, `semanticColors=${[...colors].join('|')}`],
+          enforcementClass: distinctOk ? 'ADVISORY_WARNING' : 'MANDATORY_CONFLICT',
+          verificationStatus: 'STATIC_METADATA',
+          suggestedCorrection:
+            'Assign one consistent semantic color role per metric (e.g., danger vs success must not flip for the same series).',
+          readinessImpact: distinctOk ? 'ADVISORY_ONLY' : 'BLOCKS_COMPOSITION',
+        },
+        distinctOk ? 0.2 : 1.2,
+        distinctOk
+          ? undefined
+          : `Metric '${metric}' uses conflicting semantic colors [${[...colors].join(' vs ')}].`,
+      );
+    }
+    if (group.length > 1 && units.size <= 1 && colors.size <= 1) {
+      positive.push(
+        `Metric '${metric}' aligned consistently across ${group.length} chart/table/KPI slot(s).`,
+      );
+    }
+  }
+
   const mandatoryConflicts = diagnostics.filter((d) => d.enforcementClass === 'MANDATORY_CONFLICT');
   const conditionalItems = diagnostics.filter((d) => d.enforcementClass === 'CONDITIONAL_EVIDENCE');
   const advisoryWarnings = diagnostics.filter((d) => d.enforcementClass === 'ADVISORY_WARNING');
