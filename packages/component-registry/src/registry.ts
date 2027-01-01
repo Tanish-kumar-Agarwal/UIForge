@@ -9,13 +9,19 @@ import {
   type ComponentQuery,
   type ComponentQueryMatch,
   type ComponentQueryResult,
+  type ComponentRankingResult,
   type ComponentRegistrySnapshot,
+  type CompositionDecisionRecord,
   type DiscoveredComponent,
   type DiscoveryQuery,
   type DiscoveryResult,
   type MetadataCoverageReport,
+  type MultiSlotRankingResult,
+  type PageCompositionRequest,
   type ParsedNaturalLanguageQuery,
+  type RankingSlotRequest,
 } from '@uiforge/contracts';
+import { composePage as runComposePage } from './composition/engine.js';
 import { ALL_CANONICAL_COMPONENTS } from './components/index.js';
 import {
   buildDiscoveryIndex,
@@ -25,6 +31,10 @@ import {
 } from './discovery/engine.js';
 import { parseNaturalLanguageQuery } from './discovery/normalize.js';
 import { attachCanonicalMetadata, buildDiscoveredComponentMetadata } from './metadata/builder.js';
+import {
+  rankPageSlots as runRankPageSlots,
+  rankSlotCandidates as runRankSlotCandidates,
+} from './ranking/engine.js';
 import {
   CANONICAL_CATEGORIES,
   CANONICAL_CATEGORY_IDS,
@@ -439,6 +449,39 @@ export class ComponentRegistry {
    */
   getMetadataCoverageReport(): MetadataCoverageReport {
     return computeMetadataCoverageReport(this.ordered);
+  }
+
+  /**
+   * Phase 10.4: Ranks discovered candidates for a single page slot across all 8 mandatory criteria.
+   * Executes upstream provenance checks and non-compensable hard gates strictly before scoring.
+   */
+  rankSlotCandidates(request: RankingSlotRequest): ComponentRankingResult {
+    return runRankSlotCandidates(
+      this.byId,
+      this.snapshot.registryId,
+      this.snapshot.registryHash,
+      request,
+    );
+  }
+
+  /**
+   * Phase 10.4: Independently ranks candidate slates for every requested page slot.
+   */
+  rankPageSlots(requests: ReadonlyArray<RankingSlotRequest>): MultiSlotRankingResult {
+    return runRankPageSlots(
+      this.byId,
+      this.snapshot.registryId,
+      this.snapshot.registryHash,
+      requests,
+    );
+  }
+
+  /**
+   * Phase 10.5: Composes a globally coherent page from slot-scoped Phase 10.4 rankings,
+   * returning an immutable, provenance-chained CompositionDecisionRecord (CDR-<12 HEX>).
+   */
+  composePage(request: PageCompositionRequest): CompositionDecisionRecord {
+    return runComposePage(this.byId, this.snapshot.registryId, this.snapshot.registryHash, request);
   }
 
   /**
