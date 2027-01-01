@@ -20,5 +20,6 @@ description: "Use when adding, enriching, querying, discovering, validating, or 
 
 - Run `pnpm vitest run packages/component-registry`, `pnpm test:boundaries`, `pnpm test:skills`, and `pnpm typecheck`.
 - Static metadata and local benchmark scores never prove runtime accessibility, screenshot authenticity, or global rankings.
+- For Phase 10.4 slot ranking, see **uiforge-component-ranking**. For Phase 10.5 global page composition and `CDR-*` records, see **uiforge-component-composition**.
 
 **Sources:** [Component Registry Standards](../../../docs/engineering/component-registry-standards.md), [Component Metadata Standards](../../../docs/engineering/component-metadata-standards.md), [Component Discovery Standards](../../../docs/engineering/component-discovery-standards.md), [ADR-002](../../../docs/architecture/ADR-002-package-boundaries.md), [ADR-006](../../../docs/architecture/ADR-006-component-registry.md).
