@@ -70,3 +70,46 @@ export {
   evaluateHardConstraints,
 } from './discovery/constraints.js';
 export { computeMetadataCoverageReport, runDiscoveryPipeline } from './discovery/engine.js';
+export {
+  DEFAULT_RANKING_WEIGHTS,
+  RANKING_CRITERION_KEYS,
+  WEIGHT_PROFILES,
+  normalizeWeights,
+  resolveRankingWeights,
+  type ResolvedRankingWeights,
+} from './ranking/weights.js';
+export {
+  evaluateCandidateHardGates,
+  evaluateUpstreamProvenance,
+  type HardGateResult,
+  type ProvenanceEvaluation,
+} from './ranking/gates.js';
+export { evaluateEightCriteria } from './ranking/criteria.js';
+export {
+  analyzeRankingSensitivity,
+  analyzeRankingTie,
+  compareRankedCandidates,
+  recomputeWeightedScore,
+} from './ranking/sensitivity.js';
+export { rankPageSlots, rankSlotCandidates } from './ranking/engine.js';
+export {
+  expandAndBuildLedger,
+  evaluateCompositionHardInvariants,
+  isBlockedDescriptor,
+  type CompositionInvariantResult,
+  type ExpandedCompositionInfo,
+} from './composition/invariants.js';
+export {
+  evaluateAntiTemplateRules,
+  evaluateCrossPageConsistency,
+} from './composition/anti-template.js';
+export { evaluateSixCompositionDimensions } from './composition/dimensions.js';
+export {
+  scoreCompositionAssignment,
+  selectCandidatesWithBucketPreservation,
+  solvePageComposition,
+  type CandidateAssignmentItem,
+  type EvaluatedComposition,
+  type SolveOutcome,
+} from './composition/solver.js';
+export { composePage } from './composition/engine.js';
