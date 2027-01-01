@@ -452,7 +452,165 @@ export function evaluateCandidateHardGates(
     ),
   );
 
+  // 6. Dependencies & prohibition checks
+  const depEval = evaluateDependencyStatus(d, installedDeps);
+  let depFail: string | undefined;
+  if (req.zeroDependenciesOnly && depEval.hasExternalDeps) {
+    depFail = `zeroDependenciesOnly violated: ${depEval.details}`;
+  } else if (req.prohibitedDependencies && req.prohibitedDependencies.length > 0) {
+    const proh = new Set(req.prohibitedDependencies.map((p) => p.trim().toLowerCase()));
+    const allNames = [
+      ...d.runtimeDependencies.map((x) => x.packageName),
+      ...(d.metadata?.dependencyProfile.requiredDependencies.map((x) => x.packageName) ?? []),
+      ...(d.metadata?.dependencyProfile.optionalDependencies.map((x) => x.packageName) ?? []),
+    ];
+    const hit = allNames.find((n) => proh.has(n.toLowerCase()));
+    if (hit) depFail = `Uses prohibited dependency '${hit}'.`;
+  }
+  if (!depFail && !req.allowApprovalRequiredDeps && depEval.status === 'APPROVAL_REQUIRED') {
+    depFail = `Requires unapproved dependency install: ${depEval.details}`;
+  }
+  if (!depFail && depEval.status === 'APPROVAL_REQUIRED') {
+    conditions.push(depEval.details);
+  }
+  gates.push(
+    makeGate(
+      'RG-DEPENDENCIES',
+      'Candidate must satisfy zero-dependency, prohibited-package, and approval-required policies.',
+      !depFail,
+      depFail ? 'VIOLATED' : 'VERIFIED',
+      depFail ?? depEval.details,
+    ),
+  );
+
+  // 7. Accessibility hard gate (including strict runtime honesty)
+  let a11yFail: string | undefined;
+  if (req.requiredAccessibilityCapabilities && req.requiredAccessibilityCapabilities.length > 0) {
+    const owned = new Set(d.metadata?.accessibilityStatus.capabilities ?? []);
+    const missing = req.requiredAccessibilityCapabilities.filter((c) => !owned.has(c));
+    if (missing.length > 0) {
+      a11yFail = `Missing required static accessibility capabilities: ${missing.join(', ')}.`;
+    }
+  }
+  if (!a11yFail && req.strictAccessibilityVerification) {
+    if (!d.metadata?.accessibilityStatus.runtimeVerified) {
+      a11yFail =
+        'strictAccessibilityVerification requires runtimeVerified=true; static metadata alone never satisfies runtime verification.';
+    }
+  }
+  gates.push(
+    makeGate(
+      'RG-ACCESSIBILITY',
+      'Candidate must satisfy mandatory accessibility capability and runtime verification requirements.',
+      !a11yFail,
+      a11yFail
+        ? 'VIOLATED'
+        : d.metadata?.accessibilityStatus.runtimeVerified
+          ? 'VERIFIED'
+          : 'UNVERIFIED',
+      a11yFail ??
+        (d.metadata?.accessibilityStatus.runtimeVerified
+          ? 'Runtime accessibility verified within scope.'
+          : 'Static accessibility metadata satisfies requested tags; runtime verification still required.'),
+    ),
+  );
+
+  // 8. Responsive hard gate
+  let respFail: string | undefined;
+  if (req.requiredResponsive && req.requiredResponsive.length > 0) {
+    const missing = req.requiredResponsive.filter((r) => !checkResponsiveCapability(d, r));
+    if (missing.length > 0) {
+      respFail = `Missing required responsive capabilities: ${missing.join(', ')}.`;
+    }
+  }
+  gates.push(
+    makeGate(
+      'RG-RESPONSIVE',
+      'Candidate must satisfy all mandatory responsive behavior requirements.',
+      !respFail,
+      respFail ? 'VIOLATED' : req.requiredResponsive?.length ? 'VERIFIED' : 'UNVERIFIED',
+      respFail ??
+        (req.requiredResponsive?.length
+          ? `Satisfies ${req.requiredResponsive.length} required responsive capability checks (designed behavior).`
+          : 'No mandatory responsive filter supplied.'),
+    ),
+  );
+
+  // 9. Maintenance unknown gate
+  const verStatus = d.metadata?.sourceVersion.versionStatus;
+  const hasUnverifiedExt =
+    d.metadata?.sourceVersion.externalSourceVersions.some(
+      (e) => e.versionStatus === 'UNVERIFIED_LATEST' || e.versionStatus === 'UNKNOWN',
+    ) ?? false;
+  const isUnknownMaint =
+    verStatus === 'UNKNOWN' || verStatus === 'UNVERIFIED_LATEST' || hasUnverifiedExt;
+  const maintFail = !req.allowUnknownMaintenance && isUnknownMaint;
+  if (maintFail) {
+    gates.push(
+      makeGate(
+        'RG-MAINTENANCE',
+        'Candidate must provide verified maintenance/source version evidence when allowUnknownMaintenance=false.',
+        false,
+        'VIOLATED',
+        `Source version status is '${verStatus ?? 'UNKNOWN'}' with unverified upstream maintenance evidence.`,
+      ),
+    );
+  } else {
+    gates.push(
+      makeGate(
+        'RG-MAINTENANCE',
+        'Candidate maintenance status accepted under current policy.',
+        true,
+        isUnknownMaint ? 'UNVERIFIED' : 'VERIFIED',
+        `Source version status '${verStatus ?? 'UNKNOWN'}' accepted.`,
+      ),
+    );
+  }
 
   const failedGates = gates.filter((g) => !g.passed).map((g) => g.gateId);
-  return { passed: failedGates.length === 0, gates, failedGates, conditions };
+  // 10. Structural granularity gate (non-compensable: page shells never masquerade as atomic slots!)
+  const focusedCategories = new Set([
+    'tables',
+    'charts',
+    'cards',
+    'forms',
+    'pricing',
+    'testimonials',
+    'data-display',
+    'interactive',
+  ]);
+  let granFail: string | undefined;
+  if (req.expectedCategory && focusedCategories.has(req.expectedCategory)) {
+    if (d.primaryCategory === 'dashboards') {
+      granFail = `Page-level dashboard shell '${d.id}' cannot substitute for focused '${req.expectedCategory}' slot.`;
+    } else if (d.id === 'CMP-ECOM-CHECKOUT' && req.expectedCategory !== 'forms') {
+      granFail = `Full checkout workflow '${d.id}' cannot substitute for focused '${req.expectedCategory}' slot.`;
+    } else if (
+      req.expectedCategory === 'forms' &&
+      d.primaryCategory === 'modals' &&
+      !/\b(?:modal|dialog|popup)\b/i.test(req.slotRole)
+    ) {
+      granFail = `Modal wrapper '${d.id}' cannot substitute for standalone form slot '${req.slotRole}'.`;
+    } else if (d.id === 'CMP-ECOM-PRODUCT-DETAIL' && req.expectedCategory === 'cards') {
+      granFail = `Full product detail page '${d.id}' cannot substitute for a focused product-card slot.`;
+    }
+  }
+  gates.push(
+    makeGate(
+      'RG-GRANULARITY',
+      'Page-level shells and wrappers must not substitute for focused atomic/pattern component slots.',
+      !granFail,
+      granFail ? 'VIOLATED' : 'VERIFIED',
+      granFail ??
+        `Granularity '${d.granularity}' (${d.primaryCategory}) structurally valid for slot.`,
+    ),
+  );
+  if (granFail) failedGates.push('RG-GRANULARITY');
+
+  return {
+    passed: failedGates.length === 0,
+    gates,
+    failedGates,
+    conditions,
+  };
 }
