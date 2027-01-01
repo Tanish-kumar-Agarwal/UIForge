@@ -35,7 +35,9 @@ Open the skill at `../<name>/SKILL.md` before you write the code it covers. Open
 | Design or validate motion durations, easings, transitions, reduced-motion policies, or DTCG motion tokens (Phase 09.5+)               | **uiforge-motion**               |
 | Export canonical design systems to CSS, Tailwind v4/v3, DTCG 2025.10 JSON, TypeScript, or themes (Phase 09.6+)                        | **uiforge-export**               |
 | Audit project CSS, Tailwind classes, inline styles, themes, or overrides for design-system consistency (Phase 09.7+)                  | **uiforge-consistency**          |
-| Query, enrich, discover, validate, or extend the 16-category component registry, 17-dim metadata, or 7-stage discovery (Phase 10.1–10.3) | **uiforge-component-registry**   |
+| Query, enrich, discover, validate, or extend the 16-category component registry, 17-dim metadata, or 7-stage discovery (Phase 10.1–10.3) | **uiforge-component-registry**    |
+| Rank discovered components per page slot across the 8 mandatory criteria, weights, provenance, and sensitivity (Phase 10.4)               | **uiforge-component-ranking**     |
+| Compose ranked slots into a coherent page, evaluate 6 dimensions / 12 anti-template rules, or emit CDR records (Phase 10.5)           | **uiforge-component-composition** |
 | Throw, catch, or return an error                                                                                                      | **uiforge-errors**               |
 | Add or change an MCP tool, or its transport                                                                                           | **uiforge-mcp-tools**            |
 | Read, scan, or write files in a user's project                                                                                        | **uiforge-project-safety**       |
