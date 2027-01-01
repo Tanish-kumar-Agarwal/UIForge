@@ -6830,6 +6830,17 @@ export const DiscoveryQuerySchema = z
     projectContext: DiscoveryProjectContextSchema.optional(),
     maxResults: z.number().int().min(1).max(120).default(25),
     includeExplanations: z.boolean().default(true),
+    // Phase 10.6–10.7 optional registry-management & verification filters (additive v1)
+    executableOnly: z.boolean().optional(),
+    verifiedOnly: z.boolean().optional(),
+    verifiedResponsiveOnly: z.boolean().optional(),
+    verifiedAccessibilityOnly: z.boolean().optional(),
+    screenshotAvailableOnly: z.boolean().optional(),
+    approvedLicenseOnly: z.boolean().optional(),
+    sourceRevision: z.string().min(1).max(80).optional(),
+    updateAvailableOnly: z.boolean().optional(),
+    staleVerificationOnly: z.boolean().optional(),
+    existingProjectComponentOnly: z.boolean().optional(),
   })
   .strict();
 export type DiscoveryQuery = z.infer<typeof DiscoveryQuerySchema>;
@@ -7296,6 +7307,24 @@ export const RankingSlotRequestSchema = z
     projectContext: RankingProjectContextSchema.optional(),
     upstreamProvenance: ComponentUpstreamProvenanceSchema.optional(),
     expectedProvenance: ComponentExpectedProvenanceSchema.optional(),
+    // Phase 10.6–10.7 optional executable-verification eligibility gate (additive v1)
+    requireVerifiedImplementation: z.boolean().optional(),
+    implementationEligibilityById: z
+      .record(
+        z.string().min(1),
+        z
+          .object({
+            eligible: z.boolean(),
+            lifecycleState: z.string().min(1),
+            implementationId: z.string().min(1).optional(),
+            sourceRevision: z.string().min(1).optional(),
+            verificationId: z.string().min(1).optional(),
+            reason: z.string().min(1),
+            attributionRefs: z.array(z.string().min(1)).optional(),
+          })
+          .strict(),
+      )
+      .optional(),
   })
   .strict();
 export type RankingSlotRequest = z.infer<typeof RankingSlotRequestSchema>;
@@ -7631,6 +7660,23 @@ export const PageCompositionRequestSchema = z
     allowApprovalRequiredDeps: z.boolean().default(true),
     allowRestrictedLicenses: z.boolean().default(false),
     allowMultiplePrimaryActions: z.boolean().default(false),
+    requireVerifiedImplementations: z.boolean().optional(),
+    implementationEligibilityById: z
+      .record(
+        z.string().min(1),
+        z
+          .object({
+            eligible: z.boolean(),
+            lifecycleState: z.string().min(1),
+            implementationId: z.string().min(1).optional(),
+            sourceRevision: z.string().min(1).optional(),
+            verificationId: z.string().min(1).optional(),
+            reason: z.string().min(1),
+            attributionRefs: z.array(z.string().min(1)).optional(),
+          })
+          .strict(),
+      )
+      .optional(),
     excludeIds: z.array(ComponentIdSchema).optional(),
     noCarousels: z.boolean().default(false),
     noAnimationRequired: z.boolean().default(false),
@@ -7842,6 +7888,831 @@ export const CompositionDecisionRecordSchema = z
     limitations: z.array(z.string().min(1)).min(1),
     selectionRationale: z.array(z.string().min(1)).min(1),
     abstentionReason: z.string().min(1).optional(),
+    verifiedImplementationIds: z.array(ComponentIdSchema).optional(),
+    attributionLedgerRefs: z.array(z.string().min(1)).optional(),
   })
   .strict();
 export type CompositionDecisionRecord = z.infer<typeof CompositionDecisionRecordSchema>;
+
+// ============================================================================
+// 49. COMPONENT REGISTRY MANAGEMENT SCHEMA
+//     (uiforge.contract.component-registry-management.v1)
+// ============================================================================
+
+export const ComponentLifecycleStateSchema = z.enum([
+  'DISCOVERED',
+  'INGESTED',
+  'METADATA_EXTRACTED',
+  'GOVERNANCE_VALIDATED',
+  'VERIFICATION_PENDING',
+  'VERIFIED',
+  'INDEXED',
+  'ELIGIBLE_FOR_ADOPTION',
+  'REJECTED',
+  'QUARANTINED',
+  'APPROVAL_REQUIRED',
+  'VERIFICATION_FAILED',
+  'INCOMPLETE_EVIDENCE',
+  'UPDATE_AVAILABLE',
+  'STALE_VERIFICATION',
+  'DEPRECATED',
+]);
+export type ComponentLifecycleState = z.infer<typeof ComponentLifecycleStateSchema>;
+
+export const ComponentArtifactKindSchema = z.enum([
+  'CONCEPTUAL_DESCRIPTOR',
+  'PROJECT_DISCOVERED',
+  'EXTERNAL_REFERENCE',
+  'IMPORTED_IMPLEMENTATION',
+  'VERIFICATION_SPECIMEN',
+  'RESEARCH_EXPERIMENT_FIXTURE',
+]);
+export type ComponentArtifactKind = z.infer<typeof ComponentArtifactKindSchema>;
+
+export const IngestionSourceTypeSchema = z.enum([
+  'LOCAL_DIRECTORY',
+  'PROJECT_COMPONENT',
+  'LOCAL_MANIFEST',
+  'SHADCN_REGISTRY_MANIFEST',
+  'CACHED_UPSTREAM_PACKAGE',
+  'PINNED_EXTERNAL_REPO',
+  'VERIFIED_ARTIFACT',
+]);
+export type IngestionSourceType = z.infer<typeof IngestionSourceTypeSchema>;
+
+export const DuplicateClassificationSchema = z.enum([
+  'UNIQUE_NEW',
+  'EXACT_SAME_REVISION',
+  'NEWER_REVISION',
+  'SAME_NAME_DIFFERENT_SOURCE',
+  'DIFFERENT_VARIANT',
+  'DIFFERENT_FRAMEWORK',
+  'REUSED_LOCAL_IMPLEMENTATION',
+]);
+export type DuplicateClassification = z.infer<typeof DuplicateClassificationSchema>;
+
+export const IngestionFileEntrySchema = z
+  .object({
+    relativePath: SafeRelativeArtifactPathSchema,
+    role: z.enum([
+      'entry',
+      'source',
+      'style',
+      'type',
+      'test',
+      'asset',
+      'font',
+      'manifest',
+      'license',
+    ]),
+    byteSize: z.number().int().nonnegative(),
+    sha256: z.string().regex(/^[a-f0-9]{64}$/),
+    mediaType: z.string().min(1).max(120).optional(),
+    declaredLicense: z.string().min(1).max(120).optional(),
+  })
+  .strict();
+export type IngestionFileEntry = z.infer<typeof IngestionFileEntrySchema>;
+
+export const EvidenceOriginKindSchema = z.enum([
+  'EXPLICIT_DECLARED',
+  'STATIC_EXTRACTED',
+  'INFERRED',
+  'USER_PROVIDED',
+  'RUNTIME_OBSERVED',
+  'UNKNOWN',
+  'CONTRADICTORY',
+]);
+export type EvidenceOriginKind = z.infer<typeof EvidenceOriginKindSchema>;
+
+export const ExtractedPropEvidenceSchema = z
+  .object({
+    name: z.string().min(1).max(120),
+    typeText: z.string().min(1).max(400),
+    required: z.boolean(),
+    defaultValue: z.string().max(240).optional(),
+    isEventHandler: z.boolean(),
+    isChildrenOrSlot: z.boolean(),
+    isGeneric: z.boolean().optional(),
+    isUnionOrIntersection: z.boolean().optional(),
+    origin: EvidenceOriginKindSchema,
+    sourceFile: SafeRelativeArtifactPathSchema.optional(),
+    line: z.number().int().positive().optional(),
+    notes: z.string().max(260).optional(),
+  })
+  .strict();
+export type ExtractedPropEvidence = z.infer<typeof ExtractedPropEvidenceSchema>;
+
+export const ExtractedImportEvidenceSchema = z
+  .object({
+    specifier: z.string().min(1).max(260),
+    kind: z.enum(['runtime', 'type-only', 'dynamic', 'css', 'asset', 'local']),
+    importedNames: z.array(z.string().min(1)),
+    sourceFile: SafeRelativeArtifactPathSchema,
+    line: z.number().int().positive().optional(),
+    isDynamicNonLiteral: z.boolean().optional(),
+  })
+  .strict();
+export type ExtractedImportEvidence = z.infer<typeof ExtractedImportEvidenceSchema>;
+
+export const ExtractedMetadataEvidenceSchema = z
+  .object({
+    extractionVersion: z.string().min(1),
+    parserId: z.string().min(1),
+    status: z.enum(['COMPLETE_STATIC', 'PARTIAL_EXTRACTION', 'UNSUPPORTED_FORMAT', 'FAILED']),
+    componentName: z.string().min(1).max(120).optional(),
+    framework: z.string().min(1).max(60),
+    directive: z.enum(['use client', 'use server', 'none', 'unknown']),
+    defaultExport: z.string().min(1).max(120).optional(),
+    namedExports: z.array(z.string().min(1)),
+    reExports: z.array(z.string().min(1)),
+    imports: z.array(ExtractedImportEvidenceSchema),
+    localFileEdges: z.array(SafeRelativeArtifactPathSchema),
+    props: z.array(ExtractedPropEvidenceSchema),
+    events: z.array(z.string().min(1)),
+    slots: z.array(z.string().min(1)),
+    controlMode: z.enum(['CONTROLLED', 'UNCONTROLLED', 'DUAL', 'STATIC', 'UNKNOWN']),
+    variants: z.array(z.string().min(1)),
+    cssCustomPropsUsed: z.array(z.string().min(1)),
+    tokenRefsUsed: z.array(z.string().min(1)),
+    responsiveDeclarations: z.array(z.string().min(1)),
+    motionDeclarations: z.array(z.string().min(1)),
+    themeHints: z.array(z.string().min(1)),
+    semanticElements: z.array(z.string().min(1)),
+    ariaAttributes: z.array(z.string().min(1)),
+    unsupportedPatterns: z.array(z.string().min(1)),
+    contradictions: z.array(z.string().min(1)),
+    originBreakdown: z.record(EvidenceOriginKindSchema, z.number().int().nonnegative()),
+    limitations: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+export type ExtractedMetadataEvidence = z.infer<typeof ExtractedMetadataEvidenceSchema>;
+
+export const AttributionLedgerEntrySchema = z
+  .object({
+    attributionId: z.string().regex(/^ATT-[A-F0-9]{12}$/),
+    implementationId: z.string().regex(/^IMP-[A-F0-9]{12}$/),
+    canonicalComponentId: ComponentIdSchema.optional(),
+    sourceId: z.string().regex(/^SRC-[A-Z0-9-]+$/),
+    sourceRevision: z.string().min(1).max(80),
+    sourceName: z.string().min(1).max(200),
+    repositoryUrl: z.string().url().optional(),
+    spdxExpression: z.string().min(1).max(160),
+    licenseScope: z.enum(['SOURCE', 'PACKAGE', 'FILE', 'ASSET', 'FONT']),
+    consumptionMode: z.enum([
+      'OWNED_ORIGINAL',
+      'SOURCE_COPY',
+      'DEPENDENCY',
+      'ASSET_REDISTRIBUTION',
+      'EXTERNAL_TOOL',
+      'TEMPLATE_ADAPTATION',
+      'REFERENCE_ONLY',
+      'BLOCKED',
+    ]),
+    copyrightNotices: z.array(z.string().min(1)),
+    requiredLicenseTextIncluded: z.boolean(),
+    noticeFileRequired: z.boolean(),
+    modificationNotice: z.string().max(400).optional(),
+    obligations: z.array(z.string().min(1)),
+    redistributionPermitted: z.boolean(),
+    modificationPermitted: z.boolean(),
+    licenseFileRef: SafeRelativeArtifactPathSchema.optional(),
+  })
+  .strict();
+export type AttributionLedgerEntry = z.infer<typeof AttributionLedgerEntrySchema>;
+
+export const LicenseEvaluationRecordSchema = z
+  .object({
+    policyVersion: z.string().min(1),
+    disposition: z.enum([
+      'APPROVED',
+      'APPROVED_WITH_CONDITIONS',
+      'APPROVAL_REQUIRED',
+      'REFERENCE_ONLY',
+      'BLOCKED',
+      'UNKNOWN',
+    ]),
+    spdxExpression: z.string().min(1).max(160),
+    parsedSpdxTokens: z.array(z.string().min(1)),
+    sourceLicense: z.string().min(1).max(160),
+    packageLicense: z.string().min(1).max(160).optional(),
+    fileSpecificLicenses: z.record(z.string().min(1), z.string().min(1)),
+    assetLicenses: z.record(z.string().min(1), z.string().min(1)),
+    fontLicenses: z.record(z.string().min(1), z.string().min(1)),
+    quarantineMatchedCandidateId: z.string().optional(),
+    restrictedMatchedCandidateId: z.string().optional(),
+    aliasMatchDetected: z.boolean(),
+    missingLicenseFile: z.boolean(),
+    conflictingSignals: z.array(z.string().min(1)),
+    blockingReasons: z.array(z.string().min(1)),
+    conditions: z.array(z.string().min(1)),
+    attributionEntries: z.array(AttributionLedgerEntrySchema),
+    legalCertificationDisclaimer: z.string().min(20),
+  })
+  .strict();
+export type LicenseEvaluationRecord = z.infer<typeof LicenseEvaluationRecordSchema>;
+
+export const DependencyValidationEntrySchema = z
+  .object({
+    packageName: z.string().min(1).max(160),
+    kind: z.enum([
+      'runtime',
+      'dev',
+      'type-only',
+      'peer',
+      'optional',
+      'local-package',
+      'workspace',
+      'local-file',
+      'css',
+      'font',
+      'asset',
+      'external-url',
+    ]),
+    declaredSpec: z.string().max(120).optional(),
+    resolvedVersion: z.string().max(120).optional(),
+    parityStatus: z.enum([
+      'DECLARED_AND_IMPORTED',
+      'DECLARED_UNUSED',
+      'UNDECLARED_IMPORT',
+      'TYPE_ONLY_OK',
+      'LOCAL_RESOLVED',
+      'BROKEN_LOCAL_IMPORT',
+      'DYNAMIC_UNKNOWN',
+    ]),
+    availability: z.enum([
+      'EXISTING_COMPATIBLE',
+      'ZERO_ADDITIONAL',
+      'MISSING_REQUIRED',
+      'MISSING_OPTIONAL',
+      'INCOMPATIBLE',
+      'RESTRICTED',
+      'QUARANTINED',
+      'UNKNOWN',
+    ]),
+    spdxId: z.string().max(120).optional(),
+    requiresApproval: z.boolean(),
+    networkRequired: z.boolean(),
+    vulnerabilityStatus: z.enum(['UNVERIFIED_OFFLINE', 'CHECKED_CLEAN', 'ADVISORY_FOUND']),
+    conflicts: z.array(z.string().min(1)),
+    usedByFiles: z.array(z.string().min(1)),
+  })
+  .strict();
+export type DependencyValidationEntry = z.infer<typeof DependencyValidationEntrySchema>;
+
+export const DependencyValidationResultSchema = z
+  .object({
+    valid: z.boolean(),
+    dependencyFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    lockfileFingerprint: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    zeroAdditionalDependencies: z.boolean(),
+    lockfileParity: z.enum(['MATCHED', 'MISMATCH', 'NOT_PROVIDED']),
+    entries: z.array(DependencyValidationEntrySchema),
+    missingRequired: z.array(z.string().min(1)),
+    undeclaredImports: z.array(z.string().min(1)),
+    peerConflicts: z.array(z.string().min(1)),
+    versionConflicts: z.array(z.string().min(1)),
+    quarantinedPackages: z.array(z.string().min(1)),
+    prohibitedPackages: z.array(z.string().min(1)),
+    restrictedPackages: z.array(z.string().min(1)),
+    externalNetworkDependencies: z.array(z.string().min(1)),
+    duplicatePackages: z.array(z.string().min(1)),
+    brokenLocalImports: z.array(z.string().min(1)),
+    dynamicUnknownImports: z.array(z.string().min(1)),
+    vulnerabilitySummary: z.string().min(10),
+    blockingReasons: z.array(z.string().min(1)),
+    warnings: z.array(z.string().min(1)),
+  })
+  .strict();
+export type DependencyValidationResult = z.infer<typeof DependencyValidationResultSchema>;
+
+export const SourceRevisionRecordSchema = z
+  .object({
+    revisionId: z.string().regex(/^REV-[A-F0-9]{12}$/),
+    implementationId: z.string().regex(/^IMP-[A-F0-9]{12}$/),
+    canonicalComponentId: ComponentIdSchema.optional(),
+    sourceId: z.string().regex(/^SRC-[A-Z0-9-]+$/),
+    packageVersion: z.string().min(1).max(80).optional(),
+    repositoryCommitSha: z
+      .string()
+      .regex(/^[a-f0-9]{7,40}$/)
+      .optional(),
+    pinnedArtifactRef: z.string().min(1).max(260).optional(),
+    isPinned: z.boolean(),
+    contentDigest: z.string().regex(/^[a-f0-9]{64}$/),
+    manifestHash: z.string().regex(/^[a-f0-9]{64}$/),
+    metadataRevision: z.string().min(1).max(40),
+    registrySchemaVersion: z.string().min(1).max(40),
+    verificationPolicyVersion: z.string().min(1).max(40),
+    licensePolicyVersion: z.string().min(1).max(40),
+    environmentFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    dependencyFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    lockfileFingerprint: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    revisionStatus: z.enum([
+      'VERIFIED_HISTORICAL',
+      'CURRENT_APPROVED',
+      'LATEST_OBSERVED_UPSTREAM',
+      'UNVERIFIED_UPSTREAM',
+      'PENDING_UPDATE',
+      'DEPRECATED',
+      'REVOKED_ELIGIBILITY',
+    ]),
+    parentRevisionId: z
+      .string()
+      .regex(/^REV-[A-F0-9]{12}$/)
+      .optional(),
+    verificationId: z
+      .string()
+      .regex(/^VER-[A-F0-9]{12}$/)
+      .optional(),
+    observedAt: z.string().datetime().optional(),
+    files: z.array(IngestionFileEntrySchema).min(1),
+    integrityDisclaimer: z.string().min(15),
+  })
+  .strict();
+export type SourceRevisionRecord = z.infer<typeof SourceRevisionRecordSchema>;
+
+export const ScreenshotCaptureSpecSchema = z
+  .object({
+    scenarioId: z.string().regex(/^SCN-[A-Z0-9-]+$/),
+    componentId: z.string().min(1).max(100),
+    implementationId: z.string().regex(/^IMP-[A-F0-9]{12}$/),
+    revisionId: z.string().regex(/^REV-[A-F0-9]{12}$/),
+    sourceContentHash: z.string().regex(/^[a-f0-9]{64}$/),
+    fixtureId: z.string().min(1).max(120),
+    variant: z.string().min(1).max(80),
+    interactionState: z.string().min(1).max(80),
+    theme: z.enum(['light', 'dark']),
+    viewportWidth: z.number().int().min(200).max(4096),
+    viewportHeight: z.number().int().min(120).max(4096),
+    containerWidth: z.number().int().min(120).max(4096).optional(),
+    deviceScaleFactor: z.number().positive().max(4),
+    locale: z.string().min(2).max(20),
+    direction: z.enum(['ltr', 'rtl']),
+    timezone: z.string().min(1).max(60),
+    reducedMotion: z.boolean(),
+    fontConfig: z.string().min(1).max(160),
+    propsSummary: z.record(
+      z.string().min(1),
+      z.union([z.string(), z.number(), z.boolean(), z.null()]),
+    ),
+  })
+  .strict();
+export type ScreenshotCaptureSpec = z.infer<typeof ScreenshotCaptureSpecSchema>;
+
+export const ScreenshotArtifactRecordSchema = z
+  .object({
+    artifactId: z.string().regex(/^SCR-[A-F0-9]{12}$/),
+    spec: ScreenshotCaptureSpecSchema,
+    status: z.enum(['CAPTURED_VERIFIED', 'FAILED', 'BLOCKED', 'MISSING', 'INVALID_ARTIFACT']),
+    artifactPath: SafeRelativeArtifactPathSchema.optional(),
+    format: z.enum(['png', 'jpeg', 'webp']).optional(),
+    widthPx: z.number().int().positive().optional(),
+    heightPx: z.number().int().positive().optional(),
+    byteSize: z.number().int().nonnegative().optional(),
+    contentHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    browserName: z.string().min(1).max(80).optional(),
+    browserVersion: z.string().min(1).max(80).optional(),
+    isBlankOrDegenerate: z.boolean().optional(),
+    assetAuthorized: z.boolean(),
+    limitations: z.array(z.string().min(1)),
+    errorMessage: z.string().max(400).optional(),
+  })
+  .strict();
+export type ScreenshotArtifactRecord = z.infer<typeof ScreenshotArtifactRecordSchema>;
+
+export const RegistryCacheScopeSchema = z.enum([
+  'source-retrieval',
+  'metadata-extraction',
+  'license-evaluation',
+  'dependency-graph',
+  'registry-index',
+  'discovery-result',
+  'ranking-result',
+  'composition-result',
+  'build-verification',
+  'type-verification',
+  'browser-render',
+  'responsive-verification',
+  'accessibility-verification',
+  'screenshot-evidence',
+  'visual-regression',
+]);
+export type RegistryCacheScope = z.infer<typeof RegistryCacheScopeSchema>;
+
+export const RegistryCacheKeySchema = z
+  .object({
+    scope: RegistryCacheScopeSchema,
+    implementationId: z.string().min(1).max(80),
+    sourceContentDigest: z.string().regex(/^[a-f0-9]{64}$/),
+    revisionId: z.string().min(1).max(80),
+    metadataSchemaVersion: z.string().min(1),
+    extractorVersion: z.string().min(1),
+    licensePolicyVersion: z.string().min(1),
+    governanceRevision: z.string().min(1),
+    dependencyFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    lockfileFingerprint: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    designSystemFingerprint: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    fixtureFingerprint: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    verificationPolicyVersion: z.string().min(1),
+    browserEnvFingerprint: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    viewport: z.string().max(40).optional(),
+    theme: z.string().max(20).optional(),
+    locale: z.string().max(20).optional(),
+    direction: z.enum(['ltr', 'rtl']).optional(),
+    fontConfig: z.string().max(120).optional(),
+  })
+  .strict();
+export type RegistryCacheKey = z.infer<typeof RegistryCacheKeySchema>;
+
+export const UpdateClassificationSchema = z.enum([
+  'NO_CHANGE',
+  'METADATA_ONLY',
+  'COMPATIBLE_UPDATE',
+  'POTENTIALLY_BREAKING',
+  'DEPENDENCY_CHANGE',
+  'LICENSE_CHANGE',
+  'SECURITY_RESTRICTION_CHANGE',
+  'VERIFICATION_REQUIRED',
+  'SOURCE_UNAVAILABLE',
+  'UNKNOWN_UPSTREAM',
+]);
+export type UpdateClassification = z.infer<typeof UpdateClassificationSchema>;
+
+export const UpdateDetectionResultSchema = z
+  .object({
+    implementationId: z.string().regex(/^IMP-[A-F0-9]{12}$/),
+    previousRevisionId: z.string().regex(/^REV-[A-F0-9]{12}$/),
+    observedRevisionId: z
+      .string()
+      .regex(/^REV-[A-F0-9]{12}$/)
+      .optional(),
+    classification: UpdateClassificationSchema,
+    changedFiles: z.array(z.string().min(1)),
+    changedDimensions: z.array(z.string().min(1)),
+    invalidatedCacheScopes: z.array(RegistryCacheScopeSchema),
+    breakingReasons: z.array(z.string().min(1)),
+    requiresReVerification: z.boolean(),
+    upstreamChecked: z.boolean(),
+    offlineMode: z.boolean(),
+    summary: z.string().min(5),
+  })
+  .strict();
+export type UpdateDetectionResult = z.infer<typeof UpdateDetectionResultSchema>;
+
+export const ComponentIngestionRecordSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/component-ingestion-record.json')
+      .default('https://schemas.uiforge.dev/v1/component-ingestion-record.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    ingestionId: z.string().regex(/^ING-[A-F0-9]{12}$/),
+    implementationId: z.string().regex(/^IMP-[A-F0-9]{12}$/),
+    canonicalComponentId: ComponentIdSchema.optional(),
+    componentName: z.string().min(1).max(120),
+    artifactKind: ComponentArtifactKindSchema,
+    lifecycleState: ComponentLifecycleStateSchema,
+    sourceId: z.string().regex(/^SRC-[A-Z0-9-]+$/),
+    sourceType: IngestionSourceTypeSchema,
+    sourceLocation: z.string().min(1).max(500),
+    repositoryUrl: z.string().url().optional(),
+    entryFile: SafeRelativeArtifactPathSchema,
+    files: z.array(IngestionFileEntrySchema).min(1),
+    framework: z.string().min(1).max(60),
+    variantTag: z.string().min(1).max(80).default('default'),
+    duplicateClassification: DuplicateClassificationSchema,
+    revision: SourceRevisionRecordSchema,
+    extractedMetadata: ExtractedMetadataEvidenceSchema,
+    licenseEvaluation: LicenseEvaluationRecordSchema,
+    dependencyValidation: DependencyValidationResultSchema,
+    attributionLedger: z.array(AttributionLedgerEntrySchema),
+    screenshots: z.array(ScreenshotArtifactRecordSchema),
+    latestVerificationId: z
+      .string()
+      .regex(/^VER-[A-F0-9]{12}$/)
+      .optional(),
+    eligibleForAdoption: z.boolean(),
+    eligibilityBlockers: z.array(z.string().min(1)),
+    ingestionTimestamp: z.string().datetime().optional(),
+    limitations: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+export type ComponentIngestionRecord = z.infer<typeof ComponentIngestionRecordSchema>;
+
+// ============================================================================
+// 50. COMPONENT VERIFICATION REPORT SCHEMA
+//     (uiforge.contract.component-verification.v1)
+// ============================================================================
+
+export const VerificationGateIdSchema = z.enum([
+  'BUILD',
+  'TYPE',
+  'RESPONSIVE',
+  'ACCESSIBILITY',
+  'VISUAL',
+  'DEPENDENCY',
+]);
+export type VerificationGateId = z.infer<typeof VerificationGateIdSchema>;
+
+export const VerificationGateStatusSchema = z.enum([
+  'PASSED',
+  'FAILED',
+  'BLOCKED',
+  'NOT_EXECUTED',
+  'UNVERIFIED',
+  'NOT_APPLICABLE_WITH_JUSTIFICATION',
+]);
+export type VerificationGateStatus = z.infer<typeof VerificationGateStatusSchema>;
+
+export const ExecutionTrustTierSchema = z.enum([
+  'STATIC_INSPECTION',
+  'CONTROLLED_TRUSTED_SPECIMEN',
+  'UNTRUSTED_ISOLATED_REQUIRED',
+  'REGISTRY_PUBLICATION',
+]);
+export type ExecutionTrustTier = z.infer<typeof ExecutionTrustTierSchema>;
+
+export const VerificationDiagnosticSchema = z
+  .object({
+    code: z.string().min(1).max(120),
+    severity: z.enum(['ERROR', 'WARNING', 'INFO']),
+    message: z.string().min(1).max(800),
+    file: z.string().max(260).optional(),
+    line: z.number().int().positive().optional(),
+    column: z.number().int().positive().optional(),
+    remediation: z.string().max(400).optional(),
+  })
+  .strict();
+export type VerificationDiagnostic = z.infer<typeof VerificationDiagnosticSchema>;
+
+export const VisualBaselineStatusSchema = z.enum([
+  'APPROVED_BASELINE',
+  'BASELINE_CANDIDATE',
+  'MISSING_BASELINE',
+  'STALE_BASELINE',
+  'ENVIRONMENT_INCOMPATIBLE',
+  'FAILED_COMPARISON',
+  'VERIFIED_MATCH',
+]);
+export type VisualBaselineStatus = z.infer<typeof VisualBaselineStatusSchema>;
+
+export const VisualDiffResultSchema = z
+  .object({
+    scenarioId: z.string().min(1),
+    baselineStatus: VisualBaselineStatusSchema,
+    baselineArtifactId: z.string().optional(),
+    baselineHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    candidateHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    widthPx: z.number().int().positive().optional(),
+    heightPx: z.number().int().positive().optional(),
+    comparatorTool: z.string().min(1).max(120).optional(),
+    threshold: z.number().min(0).max(1).optional(),
+    includeAA: z.boolean().optional(),
+    mismatchedPixels: z.number().int().nonnegative().optional(),
+    totalPixels: z.number().int().positive().optional(),
+    mismatchRatio: z.number().min(0).max(1).optional(),
+    maxAllowedMismatchRatio: z.number().min(0).max(1).optional(),
+    diffArtifactPath: SafeRelativeArtifactPathSchema.optional(),
+    passed: z.boolean(),
+    notes: z.array(z.string().min(1)),
+  })
+  .strict();
+export type VisualDiffResult = z.infer<typeof VisualDiffResultSchema>;
+
+export const VisualCritiqueItemSchema = z
+  .object({
+    observationId: z.string().regex(/^VCR-\d{2}$/),
+    category: z.enum([
+      'hierarchy',
+      'typography',
+      'negative-space',
+      'alignment',
+      'balance',
+      'density',
+      'shape-language',
+      'surface-treatment',
+      'rhythm',
+      'focal-clarity',
+      'state-differentiation',
+      'motion-purpose',
+      'anti-repetition',
+    ]),
+    severity: z.enum(['INFO', 'SUGGESTION', 'CONCERN']),
+    mandatoryBlocker: z.boolean(),
+    observedIssue: z.string().min(5).max(320),
+    evidence: z.string().min(5).max(320),
+    affectedStateOrViewport: z.string().min(1).max(120),
+    designSystemRequirement: z.string().min(3).max(200),
+    suggestedCorrection: z.string().min(5).max(320),
+    verificationLimitations: z.string().min(5).max(260),
+  })
+  .strict();
+export type VisualCritiqueItem = z.infer<typeof VisualCritiqueItemSchema>;
+
+export const ResponsiveMeasurementSchema = z
+  .object({
+    viewportWidth: z.number().int().positive(),
+    viewportHeight: z.number().int().positive(),
+    containerWidth: z.number().int().positive().optional(),
+    direction: z.enum(['ltr', 'rtl']),
+    documentScrollWidth: z.number().nonnegative(),
+    documentClientWidth: z.number().positive(),
+    pageHorizontalOverflowPx: z.number().nonnegative(),
+    localizedScrollContainers: z.number().int().nonnegative(),
+    clippedElements: z.number().int().nonnegative(),
+    overlappingControls: z.number().int().nonnegative(),
+    missingPrimaryActions: z.number().int().nonnegative(),
+    minInteractiveWidthPx: z.number().nonnegative().optional(),
+    minInteractiveHeightPx: z.number().nonnegative().optional(),
+    belowAaTarget24PxCount: z.number().int().nonnegative(),
+    belowRecommended44PxCount: z.number().int().nonnegative(),
+    longTextHandled: z.boolean(),
+    passed: z.boolean(),
+    issues: z.array(z.string().min(1)),
+  })
+  .strict();
+export type ResponsiveMeasurement = z.infer<typeof ResponsiveMeasurementSchema>;
+
+export const AccessibilityFindingSchema = z
+  .object({
+    ruleId: z.string().min(1).max(120),
+    layer: z.enum([
+      'LAYER_A_STATIC',
+      'LAYER_B_AUTOMATED_BROWSER',
+      'LAYER_C_BEHAVIOR',
+      'LAYER_D_MANUAL',
+    ]),
+    standardClass: RankingStandardClassSchema,
+    criterion: z.string().min(1).max(120),
+    severity: z.enum(['CRITICAL', 'SERIOUS', 'MODERATE', 'MINOR', 'INFO']),
+    status: z.enum(['PASS', 'FAIL', 'INCOMPLETE', 'MANUAL_REQUIRED', 'INAPPLICABLE']),
+    message: z.string().min(1).max(400),
+    affectedSelector: z.string().max(240).optional(),
+    evidence: z.string().max(320).optional(),
+  })
+  .strict();
+export type AccessibilityFinding = z.infer<typeof AccessibilityFindingSchema>;
+
+export const VerificationGateResultSchema = z
+  .object({
+    gateId: VerificationGateIdSchema,
+    status: VerificationGateStatusSchema,
+    method: z.string().min(1).max(200),
+    toolExecuted: z.boolean(),
+    toolIdentity: z.string().min(1).max(160),
+    toolVersion: z.string().min(1).max(80).optional(),
+    entryParticipated: z.boolean().optional(),
+    commandSummary: z.string().max(400).optional(),
+    exitCode: z.number().int().optional(),
+    durationMs: z.number().nonnegative().optional(),
+    notApplicableJustification: z.string().min(10).max(320).optional(),
+    evidenceSummary: z.array(z.string().min(1)),
+    diagnostics: z.array(VerificationDiagnosticSchema),
+    artifactRefs: z.array(z.string().min(1)),
+    remediationSuggestions: z.array(z.string().min(1)),
+    limitations: z.array(z.string().min(1)).min(1),
+    failureReason: z.string().max(400).optional(),
+  })
+  .strict();
+export type VerificationGateResult = z.infer<typeof VerificationGateResultSchema>;
+
+export const PublicationEligibilityResultSchema = z
+  .object({
+    eligible: z.boolean(),
+    targetLifecycleState: ComponentLifecycleStateSchema,
+    passedChecks: z.array(z.string().min(1)),
+    blockingReasons: z.array(z.string().min(1)),
+    requiredApprovals: z.array(z.string().min(1)),
+    conditions: z.array(z.string().min(1)),
+  })
+  .strict();
+export type PublicationEligibilityResult = z.infer<typeof PublicationEligibilityResultSchema>;
+
+export const ComponentVerificationReportSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/component-verification-report.json')
+      .default('https://schemas.uiforge.dev/v1/component-verification-report.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    verificationId: z.string().regex(/^VER-[A-F0-9]{12}$/),
+    reportHash: z.string().regex(/^[a-f0-9]{64}$/),
+    canonicalComponentId: ComponentIdSchema.optional(),
+    implementationId: z.string().regex(/^IMP-[A-F0-9]{12}$/),
+    sourceId: z.string().regex(/^SRC-[A-Z0-9-]+$/),
+    revisionId: z.string().regex(/^REV-[A-F0-9]{12}$/),
+    sourceContentHash: z.string().regex(/^[a-f0-9]{64}$/),
+    extractedMetadataRevision: z.string().min(1),
+    registrySnapshotHash: z.string().regex(/^[a-f0-9]{64}$/),
+    licensePolicyVersion: z.string().min(1),
+    dependencyFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    designSystemFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    verificationPolicyVersion: z.string().min(1),
+    fixtureIdentity: z.string().min(1),
+    environmentFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    trustTier: ExecutionTrustTierSchema,
+    gateResults: z.array(VerificationGateResultSchema).length(6),
+    responsiveMeasurements: z.array(ResponsiveMeasurementSchema),
+    accessibilityFindings: z.array(AccessibilityFindingSchema),
+    axeCoreStatus: z.enum(['EXECUTED', 'NOT_INSTALLED', 'BLOCKED']),
+    axeVersion: z.string().min(1).max(40).optional(),
+    axeSummary: z
+      .object({
+        passes: z.number().int().nonnegative(),
+        violations: z.number().int().nonnegative(),
+        incomplete: z.number().int().nonnegative(),
+        inapplicable: z.number().int().nonnegative(),
+        tags: z.array(z.string().min(1)),
+      })
+      .strict()
+      .optional(),
+    manualVerificationRequired: z.array(z.string().min(1)),
+    screenshotArtifacts: z.array(ScreenshotArtifactRecordSchema),
+    visualDiffs: z.array(VisualDiffResultSchema),
+    visualCritique: z.array(VisualCritiqueItemSchema),
+    attributionLedger: z.array(AttributionLedgerEntrySchema),
+    requiredApprovals: z.array(z.string().min(1)),
+    unresolvedIssues: z.array(z.string().min(1)),
+    verificationScope: z.string().min(10),
+    publicationEligibility: PublicationEligibilityResultSchema,
+    executedAt: z.string().datetime().optional(),
+    limitations: z.array(z.string().min(1)).min(1),
+    // Zero-trust forensic hardening additive optional fields (v1 backward-compatible)
+    buildProofLevel: z
+      .enum([
+        'SOURCE_EMIT_PASSED',
+        'FRAMEWORK_BUILD_PASSED',
+        'RUNTIME_MOUNT_PASSED',
+        'UNSUPPORTED_BUILD_ENVIRONMENT',
+      ])
+      .optional(),
+    adoptionTier: z
+      .enum([
+        'CONCEPTUAL_ONLY',
+        'TRUSTED_FIXTURE_VERIFIED',
+        'CONDITIONAL_ADOPTION',
+        'PRODUCTION_ELIGIBLE',
+        'BLOCKED',
+      ])
+      .optional(),
+    sourceRenderProvenance: z
+      .object({
+        sourceContentHash: z.string().regex(/^[a-f0-9]{64}$/),
+        emittedJsHash: z.string().regex(/^[a-f0-9]{64}$/),
+        runtimeKind: z.enum(['UIFORGE_COMPILED_JSX_DOM_SHIM', 'REACT_DOM', 'STATIC_HTML_FIXTURE']),
+        mountedExport: z.string().min(1).max(120),
+        propsJson: z.string().max(4000),
+        componentCssHash: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+        phase09VarsHash: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+        reactVersion: z.string().min(1).max(40).optional(),
+        reactDomVersion: z.string().min(1).max(40).optional(),
+        buildTool: z.string().min(1).max(80).optional(),
+        dependencyLockfileHash: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+        designSystemHash: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+        fixturePropsHash: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+export type ComponentVerificationReport = z.infer<typeof ComponentVerificationReportSchema>;
