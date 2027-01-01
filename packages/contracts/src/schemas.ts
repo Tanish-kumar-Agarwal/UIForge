@@ -7533,3 +7533,69 @@ export const CompositionPageSlotSpecSchema = z
   })
   .strict();
 export type CompositionPageSlotSpec = z.infer<typeof CompositionPageSlotSpecSchema>;
+
+
+export const CrossPageConventionProfileSchema = z
+  .object({
+    pageId: z.string().min(1),
+    shellPattern: z.string().min(1).optional(),
+    primaryNavComponentId: ComponentIdSchema.optional(),
+    buttonComponentId: ComponentIdSchema.optional(),
+    formControlComponentId: ComponentIdSchema.optional(),
+    directionIds: z.array(VisualDirectionIdSchema).optional(),
+    themeMode: z.enum(['LIGHT', 'DARK', 'DUAL']).optional(),
+    targetDensity: z.enum(['AIRY', 'BALANCED', 'COMPACT', 'DENSE']).optional(),
+    currencyCode: z.string().min(3).max(3).optional(),
+    dateFormat: z.string().min(1).max(40).optional(),
+    spacingTier: z.enum(['TIGHT', 'STANDARD', 'GENEROUS']).optional(),
+    sectionOrder: z.array(z.string().min(1)).optional(),
+    primaryTypographyScale: z.string().min(1).optional(),
+  })
+  .strict();
+export type CrossPageConventionProfile = z.infer<typeof CrossPageConventionProfileSchema>;
+
+export const PageCompositionRequestSchema = z
+  .object({
+    pageId: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/),
+    pageTitle: z.string().min(2).max(120),
+    pageArchetype: z
+      .enum([
+        'LANDING',
+        'DASHBOARD',
+        'OPERATIONAL_CONSOLE',
+        'AUTHENTICATION',
+        'ECOMMERCE',
+        'DOCUMENTATION',
+        'SETTINGS',
+        'SIMPLE_UTILITY',
+        'GENERAL',
+      ])
+      .default('GENERAL'),
+    workflowSummary: z.string().min(5).max(300).optional(),
+    slots: z.array(CompositionPageSlotSpecSchema).min(1),
+    requiredRequirementIds: z.array(z.string().min(1)).default([]),
+    designSystemContext: RankingDesignSystemContextSchema.optional(),
+    projectContext: RankingProjectContextSchema.optional(),
+    upstreamProvenance: ComponentUpstreamProvenanceSchema.optional(),
+    expectedProvenance: ComponentExpectedProvenanceSchema.optional(),
+    priorPages: z.array(CrossPageConventionProfileSchema).optional(),
+    maxDependencyCount: z.number().int().min(0).max(50).optional(),
+    allowApprovalRequiredDeps: z.boolean().default(true),
+    allowRestrictedLicenses: z.boolean().default(false),
+    allowMultiplePrimaryActions: z.boolean().default(false),
+    excludeIds: z.array(ComponentIdSchema).optional(),
+    noCarousels: z.boolean().default(false),
+    noAnimationRequired: z.boolean().default(false),
+    noDarkOnly: z.boolean().default(false),
+    searchOptions: z
+      .object({
+        exactThreshold: z.number().int().min(1).max(5000).default(512),
+        initialBeamPerSlot: z.number().int().min(1).max(20).default(5),
+        maxBeamWidth: z.number().int().min(1).max(200).default(64),
+        maxSearchStates: z.number().int().min(1).max(20000).default(4096),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+export type PageCompositionRequest = z.infer<typeof PageCompositionRequestSchema>;
