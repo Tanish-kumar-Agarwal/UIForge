@@ -9,8 +9,10 @@ import {
   findBlockedExternalMatch,
   isExternalCandidateBlocked,
 } from '../shared/external-ecosystem.js';
+import { evaluateSlotPlacementCompatibility } from '../shared/placement.js';
 import { MAX_RECURSION_DEPTH } from '../shared/security.js';
 import { C38_SEED_TOKEN_PATHS } from '../shared/validation.js';
+import { evaluateVisualizationPolicy } from './viz-policy.js';
 
 export function collectRequiredChildIds(
   byId: ReadonlyMap<string, ComponentDescriptor>,
@@ -544,6 +546,79 @@ export function evaluateCompositionHardInvariants(
       !lockFail,
       lockFail ? 'VIOLATED' : 'VERIFIED',
       lockFail ?? 'All locked brownfield slots preserved.',
+    ),
+  );
+
+  // 8. Region, orientation, and structural slot-placement compatibility (enforced even on locked slots!)
+  const placementFailures: string[] = [];
+  const placementConditions: string[] = [];
+  for (const a of assignment) {
+    const p = evaluateSlotPlacementCompatibility(a.descriptor, {
+      slotRole: a.slot.slotRole,
+      pageRegion: a.slot.pageRegion,
+      orientation: a.slot.orientation,
+      preferredRegions: a.slot.preferredRegions,
+      prohibitedRegions: a.slot.prohibitedRegions,
+      containerWidthPx: a.slot.containerWidthPx,
+      isReadOnlySimpleSlot: a.slot.isReadOnlySimpleSlot,
+      hasVisualizationSpec: a.slot.visualizationSpec !== undefined,
+      vizDataShape: a.slot.visualizationSpec?.dataShape,
+    });
+    if (p.status === 'INCOMPATIBLE' && !a.slot.allowAdaptedPlacement) {
+      placementFailures.push(`[${a.slot.slotId}:${a.descriptor.id}] ${p.reason}`);
+    } else if (p.status === 'INCOMPATIBLE' && a.slot.allowAdaptedPlacement) {
+      placementConditions.push(
+        `Adapted placement override allowed on slot '${a.slot.slotId}' (${a.descriptor.id}): ${p.reason}`,
+      );
+    } else if (p.status === 'CONDITIONAL_ADAPTATION' || p.status === 'UNKNOWN_COMPATIBILITY') {
+      placementConditions.push(
+        `Slot '${a.slot.slotId}' (${a.descriptor.id}) placement is ${p.status}: ${p.reason}`,
+      );
+    }
+  }
+  conditions.push(...placementConditions);
+  checks.push(
+    makeGate(
+      'CG-PLACEMENT',
+      'Assigned components must be structurally compatible with their target region, orientation, and slot responsibility.',
+      placementFailures.length === 0,
+      placementFailures.length > 0
+        ? 'VIOLATED'
+        : placementConditions.length > 0
+          ? 'UNVERIFIED'
+          : 'VERIFIED',
+      placementFailures.length === 0
+        ? placementConditions.length > 0
+          ? `No hard placement incompatibilities (${placementConditions.length} conditional/unknown note(s)).`
+          : `All ${assignment.length} assigned slot(s) compatible with region and structural responsibility.`
+        : placementFailures.join(' | '),
+    ),
+  );
+
+  // 9. Mandatory data visualization correctness & readiness (non-compensable!)
+  const vizPolicy = evaluateVisualizationPolicy(assignment);
+  for (const cond of vizPolicy.conditionalItems) {
+    conditions.push(`[${cond.code}] ${cond.message}`);
+  }
+  checks.push(
+    makeGate(
+      'CG-VIZ-READINESS',
+      'Mandatory visualization correctness conflicts (incompatible units, unseparated currencies, conflicting semantic colors, wrong chart shape on mandatory task, missing required accessible alternative) block composition readiness.',
+      vizPolicy.mandatoryConflicts.length === 0,
+      !vizPolicy.applicable
+        ? 'VERIFIED'
+        : vizPolicy.mandatoryConflicts.length > 0
+          ? 'VIOLATED'
+          : vizPolicy.conditionalItems.length > 0
+            ? 'UNVERIFIED'
+            : 'VERIFIED',
+      !vizPolicy.applicable
+        ? 'Not applicable: zero visualization slots on page.'
+        : vizPolicy.mandatoryConflicts.length > 0
+          ? vizPolicy.mandatoryConflicts.map((c) => `[${c.code}] ${c.message}`).join(' | ')
+          : vizPolicy.conditionalItems.length > 0
+            ? `No mandatory visualization conflicts; ${vizPolicy.conditionalItems.length} conditional evidence item(s) require verification/approval.`
+            : 'All visualization checks satisfy mandatory correctness requirements (static metadata).',
     ),
   );
 
