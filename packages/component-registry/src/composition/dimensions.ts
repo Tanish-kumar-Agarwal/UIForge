@@ -410,6 +410,118 @@ export function evaluateSixCompositionDimensions(
   // -------------------------------------------------------------------------
   // 5. DENSITY
   // -------------------------------------------------------------------------
+  const dim5: CompositionDimensionEvaluation = (() => {
+    let score = 7.9;
+    const positive: string[] = [];
+    const negative: string[] = [];
+    const diags: Diag[] = [];
+    const evidence: string[] = [];
 
-  return [dim1, dim2, dim3, dim4];
+    const classifyDensity = (d: ComponentDescriptor): 'AIRY' | 'BALANCED' | 'DENSE' => {
+      const chars = d.metadata?.stylingRequirements.visualCharacteristics ?? [];
+      if (
+        chars.includes('high-density') ||
+        d.id === 'CMP-TBL-DENSE-OPERATIONAL' ||
+        d.id === 'CMP-DASH-MONITORING'
+      ) {
+        return 'DENSE';
+      }
+      if (
+        chars.includes('spacious') ||
+        d.primaryCategory === 'hero' ||
+        d.primaryCategory === 'testimonials'
+      ) {
+        return 'AIRY';
+      }
+      return 'BALANCED';
+    };
+
+    const mainBand = assignment
+      .filter((a) => a.slot.pageRegion === 'main' || a.slot.pageRegion === 'hero')
+      .map((a) => ({
+        slotId: a.slot.slotId,
+        id: a.descriptor.id,
+        d: classifyDensity(a.descriptor),
+      }));
+    evidence.push(`mainDensity=${mainBand.map((b) => `${b.slotId}:${b.d}`).join(',')}`);
+
+    let jarringJumps = 0;
+    for (let i = 1; i < mainBand.length; i++) {
+      const prev = mainBand[i - 1]!;
+      const curr = mainBand[i]!;
+      if ((prev.d === 'AIRY' && curr.d === 'DENSE') || (prev.d === 'DENSE' && curr.d === 'AIRY')) {
+        jarringJumps++;
+        diags.push({
+          code: 'DEN-JARRING-JUMP',
+          severity: 'WARNING',
+          standardClass: 'CONTEXTUAL_HEURISTIC',
+          message: `Adjacent slots '${prev.slotId}' (${prev.d}) and '${curr.slotId}' (${curr.d}) jump abruptly between airy and dense pacing.`,
+          affectedSlotIds: [prev.slotId, curr.slotId],
+        });
+      }
+    }
+    if (jarringJumps > 0) {
+      score -= Math.min(2.4, jarringJumps * 1.2);
+      negative.push(
+        `${jarringJumps} abrupt AIRY <-> DENSE transition(s) between adjacent main bands.`,
+      );
+    } else {
+      positive.push('Smooth density progression across vertical page bands.');
+    }
+
+    if (ds?.targetDensity) {
+      const matchesTarget = assignment.filter((a) => {
+        const c = classifyDensity(a.descriptor);
+        if (ds.targetDensity === 'DENSE' || ds.targetDensity === 'COMPACT') {
+          return (
+            c === 'DENSE' ||
+            a.descriptor.metadata?.variantDimensions.density.some((x) =>
+              x.toLowerCase().includes('compact'),
+            )
+          );
+        }
+        if (ds.targetDensity === 'AIRY') return c === 'AIRY' || c === 'BALANCED';
+        return c === 'BALANCED' || c === 'AIRY' || c === 'DENSE';
+      }).length;
+      evidence.push(`targetDensity=${ds.targetDensity}:${matchesTarget}/${assignment.length}`);
+      if (
+        matchesTarget < assignment.length &&
+        (ds.targetDensity === 'DENSE' || ds.targetDensity === 'COMPACT')
+      ) {
+        score -= 0.7;
+        negative.push(
+          `Not all composed components expose compact/dense variants for targetDensity='${ds.targetDensity}'.`,
+        );
+      }
+    }
+
+    // Confirmed repeated KPI/product cards are explicitly NOT penalized for count!
+    const confirmedCardGroups = assignment.filter(
+      (a) => a.descriptor.primaryCategory === 'cards' && (a.slot.confirmedItemCount ?? 0) >= 3,
+    );
+    if (confirmedCardGroups.length > 0) {
+      positive.push('Repeated card slots backed by confirmed item counts preserved cleanly.');
+    }
+
+    return {
+      dimension: 'density',
+      applicability: 'APPLICABLE',
+      score: clamp10(score),
+      confidence: 'MEDIUM',
+      verificationStatus: 'STATIC_METADATA',
+      isHeuristic: true,
+      evidence,
+      positiveFactors: positive,
+      negativeFactors: negative,
+      diagnostics: diags,
+      rationale:
+        'Evaluates band-to-band density pacing and target density alignment without falsely penalizing confirmed repeated cards.',
+    };
+  })();
+
+  // -------------------------------------------------------------------------
+  // 6. DATA VISUALIZATION CONSISTENCY (dedicated deep logic!)
+  // -------------------------------------------------------------------------
+
+  return [dim1, dim2, dim3, dim4, dim5];
 }
