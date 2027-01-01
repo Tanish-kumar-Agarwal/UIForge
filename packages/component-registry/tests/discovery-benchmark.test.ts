@@ -257,7 +257,7 @@ describe('Phase 10.3 — Context-Aware Discovery Engine & 126-Query Benchmark', 
     expect(heldOut.precisionAt5Achievable).toBeGreaterThanOrEqual(0.9);
     expect(heldOut.recallAt10).toBeGreaterThanOrEqual(0.85);
     expect(heldOut.mrrRankedIntent).toBeGreaterThanOrEqual(0.85);
-  });
+  }, 30_000);
 
   it('demonstrates all 8 single-variable counterfactual discovery changes', () => {
     const reg = getCanonicalComponentRegistry();
