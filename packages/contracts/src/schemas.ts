@@ -7434,6 +7434,42 @@ export const CompositionDimensionKeySchema = z.enum([
 ]);
 export type CompositionDimensionKey = z.infer<typeof CompositionDimensionKeySchema>;
 
+export const CompositionDiagnosticEnforcementClassSchema = z.enum([
+  'MANDATORY_CONFLICT',
+  'CONDITIONAL_EVIDENCE',
+  'ADVISORY_WARNING',
+]);
+export type CompositionDiagnosticEnforcementClass = z.infer<
+  typeof CompositionDiagnosticEnforcementClassSchema
+>;
+
+export const CompositionReadinessImpactSchema = z.enum([
+  'BLOCKS_COMPOSITION',
+  'REQUIRES_CONDITION_OR_APPROVAL',
+  'ADVISORY_ONLY',
+]);
+export type CompositionReadinessImpact = z.infer<typeof CompositionReadinessImpactSchema>;
+
+export const CompositionDimensionDiagnosticSchema = z
+  .object({
+    code: z.string().min(1),
+    severity: z.enum(['INFO', 'WARNING', 'ERROR']),
+    standardClass: RankingStandardClassSchema,
+    message: z.string().min(5),
+    affectedSlotIds: z.array(z.string().min(1)),
+    antiPatternRef: z.string().min(1).optional(),
+    enforcementClass: CompositionDiagnosticEnforcementClassSchema.optional(),
+    verificationStatus: RankingVerificationStatusSchema.optional(),
+    affectedComponentIds: z.array(ComponentIdSchema).optional(),
+    affectedSeries: z.array(z.string().min(1)).optional(),
+    requirementRefs: z.array(z.string().min(1)).optional(),
+    evidenceRefs: z.array(z.string().min(1)).optional(),
+    suggestedCorrection: z.string().min(5).optional(),
+    readinessImpact: CompositionReadinessImpactSchema.optional(),
+  })
+  .strict();
+export type CompositionDimensionDiagnostic = z.infer<typeof CompositionDimensionDiagnosticSchema>;
+
 export const CompositionDimensionEvaluationSchema = z
   .object({
     dimension: CompositionDimensionKeySchema,
@@ -7445,18 +7481,7 @@ export const CompositionDimensionEvaluationSchema = z
     evidence: z.array(z.string().min(1)),
     positiveFactors: z.array(z.string().min(1)),
     negativeFactors: z.array(z.string().min(1)),
-    diagnostics: z.array(
-      z
-        .object({
-          code: z.string().min(1),
-          severity: z.enum(['INFO', 'WARNING', 'ERROR']),
-          standardClass: RankingStandardClassSchema,
-          message: z.string().min(5),
-          affectedSlotIds: z.array(z.string().min(1)),
-          antiPatternRef: z.string().min(1).optional(),
-        })
-        .strict(),
-    ),
+    diagnostics: z.array(CompositionDimensionDiagnosticSchema),
     rationale: z.string().min(10),
   })
   .strict();
