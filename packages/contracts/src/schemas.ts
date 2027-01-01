@@ -7470,3 +7470,66 @@ export const AntiTemplateFindingSchema = z
   })
   .strict();
 export type AntiTemplateFinding = z.infer<typeof AntiTemplateFindingSchema>;
+
+
+export const VisualizationSlotSpecSchema = z
+  .object({
+    slotId: z.string().min(1),
+    dataShape: z.enum([
+      'time-series',
+      'category-comparison',
+      'part-to-whole',
+      'correlation',
+      'distribution',
+      'single-kpi',
+      'tabular-record-set',
+    ]),
+    semanticColorRole: z.string().min(1).max(60).optional(),
+    categoricalPaletteId: z.string().min(1).max(60).optional(),
+    numericPrecision: z.number().int().min(0).max(6).optional(),
+    currencyCode: z.string().min(3).max(3).optional(),
+    unit: z.string().min(1).max(24).optional(),
+    dateFormat: z.string().min(1).max(40).optional(),
+    timezone: z.string().min(1).max(60).optional(),
+    hasLegend: z.boolean().optional(),
+    hasAxisLabels: z.boolean().optional(),
+    hasAccessibleAlternative: z.boolean().optional(),
+    metricKey: z.string().min(1).max(80).optional(),
+    vizLibrary: z.string().min(1).max(80).optional(),
+  })
+  .strict();
+export type VisualizationSlotSpec = z.infer<typeof VisualizationSlotSpecSchema>;
+
+export const CompositionPageSlotSpecSchema = z
+  .object({
+    slotId: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/),
+    slotRole: z.string().min(2).max(120),
+    pageRegion: z.enum([
+      'header',
+      'sidebar',
+      'hero',
+      'main',
+      'aside',
+      'footer',
+      'overlay-layer',
+      'inline',
+    ]),
+    required: z.boolean().default(true),
+    landmarkLabel: z.string().min(1).max(80).optional(),
+    headingLevel: z.number().int().min(1).max(6).optional(),
+    columnSpan: z.number().int().min(1).max(24).optional(),
+    actionEmphasis: z.enum(['PRIMARY', 'SECONDARY', 'TERTIARY', 'NONE']).optional(),
+    isModalConcurrent: z.boolean().default(false),
+    isNestedDialogManaged: z.boolean().default(false),
+    hasConfirmedData: z.boolean().optional(),
+    confirmedItemCount: z.number().int().min(1).max(1000).optional(),
+    isBentoRequested: z.boolean().default(false),
+    isHeroRequired: z.boolean().default(false),
+    isMarketingSlot: z.boolean().default(false),
+    requirementIds: z.array(z.string().min(1)).default([]),
+    lockedComponentId: ComponentIdSchema.optional(),
+    visualizationSpec: VisualizationSlotSpecSchema.optional(),
+    ranking: ComponentRankingResultSchema,
+  })
+  .strict();
+export type CompositionPageSlotSpec = z.infer<typeof CompositionPageSlotSpecSchema>;
