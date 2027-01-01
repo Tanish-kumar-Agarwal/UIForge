@@ -51,8 +51,8 @@ jobs:
       - name: Lint all packages
         run: pnpm lint
 
-      - name: Run unit & contract tests
-        run: pnpm test
+      - name: Run unit, contract & benchmark tests
+        run: pnpm vitest run --exclude packages/component-registry/tests/component-verification.test.ts --exclude packages/component-registry/tests/runtime-axe-sandbox.test.ts
 
       - name: Verify architectural boundaries & circularity
         run: pnpm test:boundaries
@@ -63,8 +63,72 @@ jobs:
       - name: Verify agent skills & docs citations
         run: pnpm test:skills
 
+      - name: Verify Phase 05 knowledge integrity
+        run: node research/phase-05/07-quality-and-validation/validate_phase05.js
+
       - name: Build all packages
         run: pnpm build
+
+  browser-verify:
+    name: Real React 19 + Chromium + axe-core + Sandbox (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+
+      - name: Setup Corepack & pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@9.15.0 --activate
+
+      - name: Cache pnpm dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.pnpm-store
+          key: ${{ runner.os }}-pnpm-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace packages
+        run: pnpm build
+
+      - name: Provision Chromium browser (pinned playwright@1.50.1)
+        run: pnpm --filter @uiforge/component-registry exec playwright install chromium
+
+      - name: Install Linux Chromium system dependencies
+        if: runner.os == 'Linux'
+        run: pnpm --filter @uiforge/component-registry exec playwright install-deps chromium
+
+      - name: Pull approved sandbox runtime image (Linux Docker daemon)
+        if: runner.os == 'Linux'
+        run: docker pull node:24-alpine
+
+      - name: Execute mandatory browser, React 19, axe-core & sandbox verification
+        env:
+          UIFORGE_REQUIRE_BROWSER: '1'
+          UIFORGE_REQUIRE_SANDBOX: ${{ runner.os == 'Linux' && '1' || '0' }}
+        run: pnpm vitest run --maxWorkers=1 packages/component-registry/tests/component-verification.test.ts packages/component-registry/tests/runtime-axe-sandbox.test.ts
+
+      - name: Upload bounded verification screenshot summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-specimens-${{ matrix.os }}
+          path: .uiforge/component-verification/specimens
+          retention-days: 7
+          if-no-files-found: ignore
 
   fresh-clone:
     name: Fresh-Clone Verification
@@ -87,5 +151,5 @@ jobs:
           corepack prepare pnpm@9.15.0 --activate
           pnpm install --frozen-lockfile
           pnpm typecheck
-          pnpm test
+          pnpm vitest run --exclude packages/component-registry/tests/component-verification.test.ts --exclude packages/component-registry/tests/runtime-axe-sandbox.test.ts
           pnpm build
