@@ -7439,3 +7439,34 @@ export const CompositionDimensionEvaluationSchema = z
   })
   .strict();
 export type CompositionDimensionEvaluation = z.infer<typeof CompositionDimensionEvaluationSchema>;
+
+
+export const AntiTemplateRuleIdSchema = z.enum([
+  'unnecessary-hero',
+  'repeated-generic-dashboard-shell',
+  'excessive-card-fragmentation',
+  'unjustified-bento-grid',
+  'competing-primary-actions',
+  'repetitive-section-sequencing',
+  'unnecessary-overlays',
+  'redundant-visualizations',
+  'decorative-statistics-without-data',
+  'irrelevant-marketing-components',
+  'overcomplicated-simple-page',
+  'arbitrary-variation-without-justification',
+]);
+export type AntiTemplateRuleId = z.infer<typeof AntiTemplateRuleIdSchema>;
+
+export const AntiTemplateFindingSchema = z
+  .object({
+    ruleId: AntiTemplateRuleIdSchema,
+    severity: z.enum(['INFO', 'WARNING', 'ERROR']),
+    standardClass: RankingStandardClassSchema,
+    message: z.string().min(5),
+    affectedSlotIds: z.array(z.string().min(1)),
+    affectedComponentIds: z.array(ComponentIdSchema),
+    evidence: z.array(z.string().min(1)),
+    remediation: z.string().min(5),
+  })
+  .strict();
+export type AntiTemplateFinding = z.infer<typeof AntiTemplateFindingSchema>;
