@@ -308,6 +308,16 @@ export function evaluateHardConstraints(
   }
 
   // 5. Explicit polarity exclusions
+  const noDestructiveConfirm = effectiveExclusions.has('no-destructive-confirm');
+  if (noDestructiveConfirm && d.id === 'CMP-MODL-DESTRUCTIVE-CONFIRM') {
+    return {
+      passed: false,
+      eliminatedBy: 'noDestructiveConfirm',
+      eliminatedReason: 'Excluded by explicit no-destructive-confirm constraint.',
+      dependencyStatus: depEval.status,
+      frameworkCompatibilityNote: fwEval.note,
+    };
+  }
   const noCarousels = q.noCarousels || effectiveExclusions.has('no-carousels');
   if (
     noCarousels &&
