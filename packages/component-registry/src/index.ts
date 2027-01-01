@@ -127,3 +127,156 @@ export {
   type SolveOutcome,
 } from './composition/solver.js';
 export { composePage } from './composition/engine.js';
+// Phase 10.6 — Intelligent Component Registry Management
+export {
+  assertLifecycleTransition,
+  canTransitionLifecycle,
+  describeArtifactKind,
+  isRecordVerifiedAndEligible,
+  type EpistemicClassificationSummary,
+} from './management/lifecycle.js';
+export {
+  DEFAULT_INGESTION_LIMITS,
+  classifyFileRole,
+  detectUntrustedConfigFiles,
+  detectUntrustedLifecycleScripts,
+  inspectZipArchiveSafety,
+  sha256Bytes,
+  validateAndNormalizeIngestionFiles,
+  type ArchiveEntryInspection,
+  type ArchiveSafetyReport,
+  type IngestionLimits,
+  type RawIngestionFile,
+  type SafeNormalizedFile,
+} from './management/source-security.js';
+export {
+  DEFAULT_LICENSE_POLICY,
+  DEFAULT_LICENSE_POLICY_VERSION,
+  evaluateLicenseAndAttribution,
+  parseSpdxExpression,
+  type EvaluateLicenseInput,
+  type LicensePolicyConfig,
+} from './management/license-governance.js';
+export {
+  REGISTRY_SCHEMA_VERSION,
+  VERIFICATION_POLICY_VERSION,
+  canRollbackToRevision,
+  computeBundleContentDigest,
+  computeDeterministicImplementationId,
+  createSourceRevisionRecord,
+  isPinnedVersion,
+  type CreateRevisionInput,
+} from './management/versioning.js';
+export {
+  doesVersionSatisfyRange,
+  extractPackageName,
+  parseSemver,
+  validateComponentDependencies,
+  type DependencyValidationInput,
+  type ParsedSemver,
+} from './management/dependency-validator.js';
+export {
+  EXTRACTOR_VERSION,
+  countOriginBreakdown,
+  detectMetadataContradictions,
+  extractMetadataWithoutTsCompiler,
+  extractStyleSignalsFromCss,
+  type AstParserPort,
+} from './management/extractor.js';
+export {
+  DependencyAwareRegistryCache,
+  INVALIDATION_SCOPES_BY_TRIGGER,
+  computeCompositeCacheId,
+  type CacheEntry,
+  type InvalidationTrigger,
+} from './management/cache.js';
+export { detectComponentUpdate, type ObservedCandidateUpdate } from './management/updates.js';
+export {
+  classifyDuplicateIngestion,
+  ingestComponentImplementation,
+  parseShadcnRegistryManifest,
+  type IngestComponentRequest,
+  type ShadcnRegistryItemManifest,
+} from './management/ingestion.js';
+export {
+  ManagedComponentRegistry,
+  type ManagedImplementationState,
+  type ManagedRegistrySnapshot,
+} from './management/managed-registry.js';
+// Phase 10.7 — Production-Grade Component Verification
+export {
+  DEFAULT_MAX_SCREENSHOT_BYTES,
+  validatePngBuffer,
+  type PngValidationResult,
+} from './verification/png-validator.js';
+export {
+  evaluateExecutionTrustBoundary,
+  type BrowserCaptureOutcome,
+  type BrowserVerificationAdapterPort,
+  type BrowserVerificationAdapterResult,
+  type BuildAdapterResult,
+  type CompilerBuildAdapterPort,
+  type ComputedStyleSnapshot,
+  type PixelComparatorPort,
+  type PixelDiffOutcome,
+  type StrictTypeCheckAdapterPort,
+  type TrustBoundaryContext,
+  type TypeAdapterResult,
+  type VisualCritiqueEvaluator,
+  type VisualCritiqueInput,
+} from './verification/adapters.js';
+export {
+  DEFAULT_RESPONSIVE_VIEWPORTS,
+  buildVerifiedScreenshotArtifact,
+  evaluateVisualBaselineComparison,
+  planScreenshotScenarios,
+  type ApprovedBaselineInput,
+  type ScreenshotPlanOptions,
+} from './verification/screenshot-policy.js';
+export { evaluateContextualVisualCritique } from './verification/critique.js';
+export {
+  evaluatePublicationEligibility,
+  runComponentVerificationPipeline,
+  type RunComponentVerificationOptions,
+} from './verification/pipeline.js';
+// Controlled host adapters (zero new runtime dependencies)
+export {
+  readBoundedLocalComponentDir,
+  writeBoundedArtifactAtomic,
+} from './adapters/local-fs-adapter.js';
+export {
+  createTypeScriptAstAdapter,
+  createTypeScriptBuildAdapter,
+  createTypeScriptStrictTypeAdapter,
+} from './adapters/ts-adapter.js';
+export {
+  createPixelmatchComparator,
+  createPlaywrightBrowserAdapter,
+  isLocalPlaywrightAvailable,
+} from './adapters/playwright-adapter.js';
+export {
+  DEFAULT_PHASE09_SPECIMEN_CSS_VARS,
+  renderSpecimenHtml,
+  type SpecimenRenderOptions,
+} from './adapters/specimen-renderer.js';
+export {
+  compileAndMountComponentHtml,
+  type CompiledMountBundle,
+} from './adapters/source-mount-runtime.js';
+export {
+  compileAndMountReactDomHtml,
+  getRealReactRuntimeAvailability,
+  type ReactDomMountBundle,
+} from './adapters/react-dom-runtime.js';
+export {
+  DEFAULT_SANDBOX_LIMITS,
+  buildHardenedDockerArgs,
+  probeContainerSandbox,
+  runInContainerSandbox,
+  runSandboxAdversarialSelfTest,
+  type ContainerSandboxLimits,
+  type ContainerSandboxProbe,
+  type ContainerSandboxRunRequest,
+  type ContainerSandboxRunResult,
+  type SandboxAdversarialProbeSummary,
+} from './adapters/container-sandbox-adapter.js';
