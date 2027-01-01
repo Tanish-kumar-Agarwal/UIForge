@@ -1,10 +1,12 @@
 import type {
   ComponentDescriptor,
+  CompositionDimensionDiagnostic,
   CompositionDimensionEvaluation,
   CompositionPageSlotSpec,
   PageCompositionRequest,
   RankingStandardClass,
 } from '@uiforge/contracts';
+import { evaluateVisualizationPolicy } from './viz-policy.js';
 
 function clamp10(n: number): number {
   return Math.round(Math.max(0, Math.min(10, n)) * 1000) / 1000;
@@ -520,20 +522,11 @@ export function evaluateSixCompositionDimensions(
   })();
 
   // -------------------------------------------------------------------------
-  // 6. DATA VISUALIZATION CONSISTENCY (dedicated deep logic!)
+  // 6. DATA VISUALIZATION CONSISTENCY (delegated to shared viz-policy module)
   // -------------------------------------------------------------------------
   const dim6: CompositionDimensionEvaluation = (() => {
-    const vizItems = assignment.filter(
-      (a) =>
-        a.slot.visualizationSpec !== undefined ||
-        a.descriptor.primaryCategory === 'charts' ||
-        a.descriptor.id === 'CMP-DASH-KPI-SUMMARY' ||
-        a.descriptor.id === 'CMP-CARD-METRIC' ||
-        a.descriptor.id === 'CMP-DATA-STATISTIC',
-    );
-    const tableItems = assignment.filter((a) => a.descriptor.primaryCategory === 'tables');
-
-    if (vizItems.length === 0) {
+    const policy = evaluateVisualizationPolicy(assignment);
+    if (!policy.applicable) {
       return {
         dimension: 'dataVisualizationConsistency',
         applicability: 'NOT_APPLICABLE',
@@ -541,10 +534,8 @@ export function evaluateSixCompositionDimensions(
         confidence: 'HIGH',
         verificationStatus: 'STATIC_METADATA',
         isHeuristic: true,
-        evidence: ['zeroVisualizationSlots=true'],
-        positiveFactors: [
-          'Page contains no visualization, chart, or KPI slots; dimension marked NOT_APPLICABLE.',
-        ],
+        evidence: policy.evidence,
+        positiveFactors: policy.positiveFactors,
         negativeFactors: [],
         diagnostics: [],
         rationale:
@@ -552,237 +543,25 @@ export function evaluateSixCompositionDimensions(
       };
     }
 
-    let score = 8.4;
-    const positive: string[] = [];
-    const negative: string[] = [];
-    const diags: Diag[] = [];
-    const evidence: string[] = [`vizSlots=${vizItems.length}`, `tableSlots=${tableItems.length}`];
-
-    const specs = [...vizItems, ...tableItems]
-      .filter((a) => a.slot.visualizationSpec !== undefined)
-      .map((a) => ({ slot: a.slot, d: a.descriptor, v: a.slot.visualizationSpec! }));
-
-    // A. Shared categorical palette, semantic color roles, currency, precision, unit, date/timezone, viz library
-    const checkUnique = (
-      label: string,
-      code: string,
-      vals: Array<{ slotId: string; val: string }>,
-      penalty: number,
-    ) => {
-      const uniq = new Set(vals.map((x) => x.val));
-      if (uniq.size > 1) {
-        score -= penalty;
-        negative.push(`Inconsistent ${label}: [${[...uniq].join(' vs ')}].`);
-        diags.push({
-          code,
-          severity: 'WARNING',
-          standardClass: 'INTERNAL_POLICY',
-          message: `Inconsistent ${label} across data/viz slots: [${[...uniq].join(', ')}].`,
-          affectedSlotIds: [...new Set(vals.map((x) => x.slotId))],
-        });
-      } else if (uniq.size === 1) {
-        positive.push(`Consistent ${label} ('${[...uniq][0]}') across slots.`);
-      }
-    };
-
-    checkUnique(
-      'categoricalPaletteId',
-      'VIZ-PALETTE-DRIFT',
-      specs
-        .filter((s) => s.v.categoricalPaletteId)
-        .map((s) => ({ slotId: s.slot.slotId, val: s.v.categoricalPaletteId! })),
-      1.3,
-    );
-    checkUnique(
-      'currencyCode',
-      'VIZ-CURRENCY-DRIFT',
-      specs
-        .filter((s) => s.v.currencyCode)
-        .map((s) => ({ slotId: s.slot.slotId, val: s.v.currencyCode! })),
-      1.5,
-    );
-    checkUnique(
-      'numericPrecision',
-      'VIZ-PRECISION-DRIFT',
-      specs
-        .filter((s) => s.v.numericPrecision !== undefined)
-        .map((s) => ({ slotId: s.slot.slotId, val: String(s.v.numericPrecision) })),
-      1.0,
-    );
-    checkUnique(
-      'dateFormat',
-      'VIZ-DATE-DRIFT',
-      specs
-        .filter((s) => s.v.dateFormat)
-        .map((s) => ({ slotId: s.slot.slotId, val: s.v.dateFormat! })),
-      1.1,
-    );
-    checkUnique(
-      'timezone',
-      'VIZ-TIMEZONE-DRIFT',
-      specs.filter((s) => s.v.timezone).map((s) => ({ slotId: s.slot.slotId, val: s.v.timezone! })),
-      1.2,
-    );
-    checkUnique(
-      'vizLibrary',
-      'VIZ-LIBRARY-FRAGMENTATION',
-      specs
-        .filter((s) => s.v.vizLibrary)
-        .map((s) => ({ slotId: s.slot.slotId, val: s.v.vizLibrary! })),
-      1.4,
-    );
-
-    // Same metricKey must not use conflicting units or semantic color roles!
-    const byMetric = new Map<string, typeof specs>();
-    for (const s of specs) {
-      if (!s.v.metricKey) continue;
-      const k = s.v.metricKey.toLowerCase();
-      const arr = byMetric.get(k) ?? [];
-      arr.push(s);
-      byMetric.set(k, arr);
-    }
-    for (const [metric, group] of byMetric.entries()) {
-      const units = new Set(group.map((g) => g.v.unit).filter(Boolean));
-      if (units.size > 1) {
-        score -= 1.6;
-        negative.push(`Metric '${metric}' uses conflicting units [${[...units].join(' vs ')}].`);
-        diags.push({
-          code: 'VIZ-UNIT-CONFLICT',
-          severity: 'ERROR',
-          standardClass: 'INTERNAL_POLICY',
-          message: `Metric '${metric}' mixes incompatible units across chart/table/KPI slots.`,
-          affectedSlotIds: group.map((g) => g.slot.slotId),
-        });
-      }
-      const colors = new Set(group.map((g) => g.v.semanticColorRole).filter(Boolean));
-      if (colors.size > 1) {
-        score -= 1.2;
-        negative.push(
-          `Metric '${metric}' uses conflicting semantic colors [${[...colors].join(' vs ')}].`,
-        );
-        diags.push({
-          code: 'VIZ-SEMANTIC-COLOR-CONFLICT',
-          severity: 'WARNING',
-          standardClass: 'INTERNAL_POLICY',
-          message: `Metric '${metric}' mapped to inconsistent semantic color roles across slots.`,
-          affectedSlotIds: group.map((g) => g.slot.slotId),
-        });
-      }
-      if (group.length > 1 && units.size <= 1 && colors.size <= 1) {
-        positive.push(
-          `Metric '${metric}' aligned consistently across ${group.length} chart/table/KPI slot(s).`,
-        );
-      }
-    }
-
-    // B. Data-shape to component appropriateness, legends, axis labels, and accessible alternatives
-    const seenShapeMetric = new Set<string>();
-    for (const s of specs) {
-      const ideal = DATA_SHAPE_TO_COMPONENT_HINTS[s.v.dataShape];
-      if (ideal && !ideal.includes(s.d.id)) {
-        score -= 2.5;
-        negative.push(
-          `Slot '${s.slot.slotId}' pairs dataShape '${s.v.dataShape}' with suboptimal '${s.d.id}'.`,
-        );
-        diags.push({
-          code: 'VIZ-CHART-MISMATCH',
-          severity: 'WARNING',
-          standardClass: 'CONTEXTUAL_HEURISTIC',
-          message: `Component '${s.d.id}' is not recommended for dataShape '${s.v.dataShape}'.`,
-          affectedSlotIds: [s.slot.slotId],
-        });
-      }
-      if (s.d.primaryCategory === 'charts') {
-        if (s.v.hasLegend === false && s.v.dataShape !== 'single-kpi') {
-          score -= 0.7;
-          diags.push({
-            code: 'VIZ-MISSING-LEGEND',
-            severity: 'INFO',
-            standardClass: 'APG_GUIDANCE',
-            message: `Chart slot '${s.slot.slotId}' omits explicit legend.`,
-            affectedSlotIds: [s.slot.slotId],
-          });
-        }
-        if (
-          s.v.hasAxisLabels === false &&
-          (s.v.dataShape === 'time-series' ||
-            s.v.dataShape === 'category-comparison' ||
-            s.v.dataShape === 'correlation' ||
-            s.v.dataShape === 'distribution')
-        ) {
-          score -= 0.9;
-          diags.push({
-            code: 'VIZ-MISSING-AXIS-LABELS',
-            severity: 'WARNING',
-            standardClass: 'APG_GUIDANCE',
-            message: `Axis-based chart '${s.slot.slotId}' omits axis labels.`,
-            affectedSlotIds: [s.slot.slotId],
-          });
-        }
-        const hasA11yAlt =
-          s.v.hasAccessibleAlternative === true ||
-          (s.d.metadata?.accessibilityStatus.capabilities.includes('text-alternative') ?? false) ||
-          (s.d.metadata?.accessibilityStatus.capabilities.includes('screen-reader-chart-summary') ??
-            false);
-        if (!hasA11yAlt || s.v.hasAccessibleAlternative === false) {
-          score -= 1.4;
-          negative.push(
-            `Chart '${s.slot.slotId}' lacks documented accessible text/table alternative.`,
-          );
-          diags.push({
-            code: 'VIZ-NO-A11Y-ALT',
-            severity: 'ERROR',
-            standardClass: 'WCAG_NORMATIVE',
-            message: `Chart slot '${s.slot.slotId}' lacks text/tabular alternative (WCAG 2.2 SC 1.1.1 / SC 1.4.1).`,
-            affectedSlotIds: [s.slot.slotId],
-          });
-        }
-      }
-      if (s.v.metricKey) {
-        const dupKey = `${s.v.metricKey.toLowerCase()}::${s.v.dataShape}`;
-        if (seenShapeMetric.has(dupKey)) {
-          score -= 1.0;
-          negative.push(`Duplicate '${s.v.dataShape}' visualization for '${s.v.metricKey}'.`);
-        }
-        seenShapeMetric.add(dupKey);
-      }
-    }
-
-    // Check shared viz package dependencies across chart components
-    const chartLibs = new Set<string>();
-    for (const v of vizItems) {
-      for (const dep of v.descriptor.runtimeDependencies) {
-        chartLibs.add(dep.packageName);
-      }
-    }
-    if (chartLibs.size > 1) {
-      score -= 1.0;
-      negative.push(
-        `Multiple visualization runtime packages implied: [${[...chartLibs].join(', ')}].`,
-      );
-    }
-
-    if (specs.length === 0) {
-      evidence.push('visualizationSpecsMissing=true');
-      negative.push(
-        'Chart/KPI components lack explicit VisualizationSlotSpec (currency, units, precision, dateFormat, metricKey unverified).',
-      );
-      score = Math.min(score, 6.2);
-    }
-
+    const baseScore = 8.4 - policy.scorePenalty;
+    const score =
+      policy.specs.length === 0 ? Math.min(clamp10(baseScore), 6.2) : clamp10(baseScore);
     return {
       dimension: 'dataVisualizationConsistency',
       applicability: 'APPLICABLE',
-      score: clamp10(score),
-      confidence: specs.length > 0 ? 'MEDIUM' : 'LOW',
-      verificationStatus: 'STATIC_METADATA',
+      score,
+      confidence: policy.specs.length > 0 ? 'MEDIUM' : 'LOW',
+      verificationStatus:
+        policy.conditionalItems.length > 0 || policy.specs.length === 0
+          ? 'UNVERIFIED'
+          : 'STATIC_METADATA',
       isHeuristic: true,
-      evidence,
-      positiveFactors: positive,
-      negativeFactors: negative,
-      diagnostics: diags,
+      evidence: policy.evidence,
+      positiveFactors: policy.positiveFactors,
+      negativeFactors: policy.negativeFactors,
+      diagnostics: policy.diagnostics,
       rationale:
-        'Evaluates semantic colors, categorical palettes, precision, currency, units, date/timezone, chart suitability, legends, axes, accessible alternatives, duplicate charts, and viz library coherence.',
+        'Evaluates semantic colors, categorical palettes, precision, currency, units, date/timezone, chart suitability, legends, axes, accessible alternatives, duplicate charts, and viz library coherence with explicit mandatory vs conditional vs advisory enforcement.',
     };
   })();
 
