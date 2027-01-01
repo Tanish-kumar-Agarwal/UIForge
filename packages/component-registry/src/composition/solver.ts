@@ -228,3 +228,70 @@ export function scoreCompositionAssignment(
   };
 }
 
+function buildEquivalenceBucketKey(d: ComponentDescriptor): string {
+  const reqDeps = (d.metadata?.dependencyProfile.requiredDependencies ?? [])
+    .map((x) => x.packageName.toLowerCase())
+    .sort()
+    .join(',');
+  const optDeps = (d.metadata?.dependencyProfile.optionalDependencies ?? [])
+    .map((x) => x.packageName.toLowerCase())
+    .sort()
+    .join(',');
+  const suit = d.metadata?.frameworkCompatibility.serverClientSuitability ?? 'UNK';
+  const lic = d.license.status;
+  return `${d.primaryCategory}|${suit}|${lic}|req:${reqDeps}|opt:${optDeps}`;
+}
+
+/**
+ * Selects slot candidates preserving top-K ranked items AND one representative from every
+ * unique (category, runtime boundary, license, dependency signature) equivalence bucket so
+ * a globally necessary rank-6+ candidate is never prematurely discarded!
+ */
+export function selectCandidatesWithBucketPreservation(
+  fullPool: ReadonlyArray<CandidateAssignmentItem>,
+  beamLimit: number,
+  lockedId?: string,
+): { kept: CandidateAssignmentItem[]; truncated: boolean } {
+  if (fullPool.length <= beamLimit) {
+    return { kept: [...fullPool], truncated: false };
+  }
+  const chosenIds = new Set<string>();
+  const kept: CandidateAssignmentItem[] = [];
+
+  if (lockedId) {
+    const lk = fullPool.find((x) => x.descriptor.id === lockedId);
+    if (lk) {
+      chosenIds.add(lk.descriptor.id);
+      kept.push(lk);
+    }
+  }
+
+  // Always preserve at least one representative per equivalence bucket
+  const seenBuckets = new Set<string>();
+  for (const item of fullPool) {
+    const bKey = buildEquivalenceBucketKey(item.descriptor);
+    if (!seenBuckets.has(bKey)) {
+      seenBuckets.add(bKey);
+      if (!chosenIds.has(item.descriptor.id)) {
+        chosenIds.add(item.descriptor.id);
+        kept.push(item);
+      }
+    }
+  }
+
+  // Fill remaining slots in strict ranked order up to beamLimit
+  for (const item of fullPool) {
+    if (kept.length >= beamLimit) break;
+    if (!chosenIds.has(item.descriptor.id)) {
+      chosenIds.add(item.descriptor.id);
+      kept.push(item);
+    }
+  }
+
+  // Keep deterministic ranked order
+  const rankMap = new Map(fullPool.map((item, idx) => [item.descriptor.id, idx]));
+  kept.sort((a, b) => (rankMap.get(a.descriptor.id) ?? 0) - (rankMap.get(b.descriptor.id) ?? 0));
+
+  return { kept, truncated: kept.length < fullPool.length };
+}
+
