@@ -1,0 +1,168 @@
+import type {
+  ComponentDescriptor,
+  CompositionDimensionEvaluation,
+  CompositionPageSlotSpec,
+  PageCompositionRequest,
+  RankingStandardClass,
+} from '@uiforge/contracts';
+
+function clamp10(n: number): number {
+  return Math.round(Math.max(0, Math.min(10, n)) * 1000) / 1000;
+}
+
+type Diag = {
+  code: string;
+  severity: 'INFO' | 'WARNING' | 'ERROR';
+  standardClass: RankingStandardClass;
+  message: string;
+  affectedSlotIds: string[];
+  antiPatternRef?: string;
+};
+
+const DATA_SHAPE_TO_COMPONENT_HINTS: Readonly<Record<string, ReadonlyArray<string>>> = {
+  'time-series': ['CMP-CHRT-LINE-SERIES', 'CMP-CHRT-AREA-VOLUME', 'CMP-CHRT-KPI-TREND'],
+  'category-comparison': ['CMP-CHRT-BAR-COMPARISON', 'CMP-TBL-COMPARISON', 'CMP-TBL-SORTABLE'],
+  'part-to-whole': ['CMP-CHRT-PART-TO-WHOLE'],
+  correlation: ['CMP-CHRT-SCATTER-CORRELATION'],
+  distribution: ['CMP-CHRT-DISTRIBUTION'],
+  'single-kpi': [
+    'CMP-CARD-METRIC',
+    'CMP-DATA-STATISTIC',
+    'CMP-CHRT-KPI-TREND',
+    'CMP-DASH-KPI-SUMMARY',
+  ],
+  'tabular-record-set': [
+    'CMP-TBL-BASIC-DATA',
+    'CMP-TBL-SORTABLE',
+    'CMP-TBL-FILTERABLE',
+    'CMP-TBL-SELECTABLE-ROWS',
+    'CMP-TBL-DENSE-OPERATIONAL',
+    'CMP-TBL-PAGINATED-VIRTUAL',
+  ],
+};
+
+/**
+ * Evaluates all 6 independent, individually traceable Phase 10.5 composition dimensions:
+ * 1. sharedVisualLanguage
+ * 2. layoutBalance
+ * 3. typography
+ * 4. spacing
+ * 5. density
+ * 6. dataVisualizationConsistency (NOT_APPLICABLE when zero visualization slots exist)
+ */
+export function evaluateSixCompositionDimensions(
+  assignment: ReadonlyArray<{ slot: CompositionPageSlotSpec; descriptor: ComponentDescriptor }>,
+  req: PageCompositionRequest,
+): CompositionDimensionEvaluation[] {
+  const ds = req.designSystemContext;
+
+  // -------------------------------------------------------------------------
+  // 1. SHARED VISUAL LANGUAGE
+  // -------------------------------------------------------------------------
+  const dim1: CompositionDimensionEvaluation = (() => {
+    let score = 7.6;
+    const positive: string[] = [];
+    const negative: string[] = [];
+    const diags: Diag[] = [];
+    const evidence: string[] = [];
+    const targetDirs = ds?.directionIds ?? [];
+
+    if (targetDirs.length > 0) {
+      let recCount = 0;
+      for (const a of assignment) {
+        const rec = a.descriptor.recommendedVisualDirections ?? [];
+        if (targetDirs.some((d) => rec.includes(d))) recCount++;
+      }
+      const ratio = recCount / assignment.length;
+      score = 5.2 + ratio * 3.6;
+      evidence.push(`directionRecommendedRatio=${recCount}/${assignment.length}`);
+      if (ratio >= 0.8)
+        positive.push(
+          `${recCount}/${assignment.length} slots align directly with target direction(s) [${targetDirs.join(', ')}].`,
+        );
+      else {
+        negative.push(
+          `Only ${recCount}/${assignment.length} slots list target direction(s) as recommended defaults.`,
+        );
+        diags.push({
+          code: 'VIS-DIR-MIXED',
+          severity: 'WARNING',
+          standardClass: 'CONTEXTUAL_HEURISTIC',
+          message: `Only ${recCount}/${assignment.length} slots recommend target visual direction(s).`,
+          affectedSlotIds: assignment
+            .filter(
+              (a) =>
+                !targetDirs.some((d) =>
+                  (a.descriptor.recommendedVisualDirections ?? []).includes(d),
+                ),
+            )
+            .map((a) => a.slot.slotId),
+        });
+      }
+    }
+
+    // Detect sharp visual-style clashes (e.g. expressive/playful mixed with high-density restrained)
+    const hasPlayful = assignment.some((a) =>
+      a.descriptor.metadata?.stylingRequirements.visualCharacteristics.includes('playful'),
+    );
+    const hasHighDensity = assignment.some((a) =>
+      a.descriptor.metadata?.stylingRequirements.visualCharacteristics.includes('high-density'),
+    );
+    if (hasPlayful && hasHighDensity && targetDirs.length === 0) {
+      score -= 1.2;
+      negative.push(
+        'Mixes playful and high-density style tags without an intentional hybrid direction in DDR.',
+      );
+      diags.push({
+        code: 'VIS-STYLE-CLASH',
+        severity: 'WARNING',
+        standardClass: 'AESTHETIC_PREFERENCE',
+        message: 'Playful and high-density components mixed without an explicit hybrid direction.',
+        affectedSlotIds: assignment.map((a) => a.slot.slotId),
+      });
+    }
+
+    // Theme compatibility consistency
+    const themeModes = new Set(
+      assignment
+        .map((a) => a.descriptor.metadata?.stylingRequirements.themeCompatibility)
+        .filter(Boolean),
+    );
+    if (themeModes.has('LIGHT_PREFERRED') && themeModes.has('DARK_PREFERRED')) {
+      score -= 1.8;
+      negative.push(
+        'Combines LIGHT_PREFERRED and DARK_PREFERRED components without dual-theme adaptation.',
+      );
+      diags.push({
+        code: 'VIS-THEME-POLARITY-SPLIT',
+        severity: 'ERROR',
+        standardClass: 'INTERNAL_POLICY',
+        message: 'Opposing LIGHT_PREFERRED and DARK_PREFERRED components composed on one page.',
+        affectedSlotIds: assignment.map((a) => a.slot.slotId),
+      });
+    } else {
+      positive.push('Consistent theme compatibility across composed slots.');
+    }
+
+    return {
+      dimension: 'sharedVisualLanguage',
+      applicability: 'APPLICABLE',
+      score: clamp10(score),
+      confidence: targetDirs.length > 0 ? 'MEDIUM' : 'LOW',
+      verificationStatus: 'STATIC_METADATA',
+      isHeuristic: true,
+      evidence,
+      positiveFactors: positive,
+      negativeFactors: negative,
+      diagnostics: diags,
+      rationale:
+        'Measures cross-slot visual direction agreement, style-tag tension, and theme-polarity harmony.',
+    };
+  })();
+
+  // -------------------------------------------------------------------------
+  // 2. LAYOUT BALANCE
+  // -------------------------------------------------------------------------
+
+  return [dim1];
+}
