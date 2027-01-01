@@ -1770,3 +1770,213 @@ describe('Post-Shipping Hardening — 20 Creative Counterfactual Composition Pai
   });
 });
 
+describe('Post-Shipping Hardening — Adaptive Beam Equivalence Preservation & Stability (§8 & §10)', () => {
+  it('preserves candidates differing in peer-dep version constraints, required DAG children, and placement class', () => {
+    const baseTbl = reg.getById('CMP-TBL-SORTABLE')!;
+    const mk = (id: ComponentId, mutate: (d: ComponentDescriptor) => void): ComponentDescriptor => {
+      const d = structuredClone(baseTbl);
+      d.id = id;
+      d.name = id;
+      mutate(d);
+      return d;
+    };
+    const childOk = mk('CMP-TBL-EQ-CHILD' as ComponentId, () => {});
+    const p1 = mk('CMP-TBL-EQ-P1' as ComponentId, (d) => {
+      d.metadata!.dependencyProfile.peerDependencies = [
+        {
+          packageName: '@eq/peer',
+          versionConstraint: '^1.0.0',
+          spdxId: 'MIT',
+          localAvailability: 'NOT_INSTALLED',
+          approvalRequired: true,
+          reason: 'Peer v1',
+        },
+      ];
+    });
+    const p2 = mk('CMP-TBL-EQ-P2' as ComponentId, (d) => {
+      d.metadata!.dependencyProfile.peerDependencies = [
+        {
+          packageName: '@eq/peer',
+          versionConstraint: '^2.0.0',
+          spdxId: 'MIT',
+          localAvailability: 'NOT_INSTALLED',
+          approvalRequired: true,
+          reason: 'Peer v2',
+        },
+      ];
+    });
+    const p3 = mk('CMP-TBL-EQ-P3' as ComponentId, (d) => {
+      d.compositionRelations = [
+        {
+          targetId: 'CMP-TBL-EQ-CHILD' as ComponentId,
+          relation: 'uses-primitive',
+          required: true,
+          notes: 'Required child',
+        },
+      ];
+    });
+    const ext = reg.extend([childOk, p1, p2, p3]);
+    const rk = ext.rankSlotCandidates({
+      slotId: 'eq',
+      slotRole: 'Table',
+      required: true,
+      discoveryResult: ext.discover({ ids: [p1.id, p2.id, p3.id] }),
+    });
+    const byId = new Map(ext.listAll().map((d) => [d.id, d]));
+    const pool = rk.rankedCandidates.map((r) => ({
+      slot: {
+        slotId: 'eq',
+        slotRole: 'Table',
+        pageRegion: 'main' as const,
+        required: true,
+        isModalConcurrent: false,
+        isNestedDialogManaged: false,
+        isBentoRequested: false,
+        isHeroRequired: false,
+        isMarketingSlot: false,
+        requirementIds: [],
+        ranking: rk,
+      },
+      descriptor: byId.get(r.componentId)!,
+      ranked: r,
+    }));
+    // With beamLimit=1, ALL 3 candidates MUST survive because peer version & required child differ!
+    const sel = selectCandidatesWithBucketPreservation(pool, 1, undefined, {
+      byId,
+      slot: pool[0]!.slot,
+    });
+    expect(sel.kept.map((x) => x.descriptor.id).sort()).toEqual([p1.id, p2.id, p3.id].sort());
+
+    // Slot-order permutation & larger-budget monotonicity (§10)
+    const sA = {
+      slotId: 'sa',
+      slotRole: 'Header navigation bar',
+      pageRegion: 'header' as const,
+      required: true,
+      requirementIds: ['R1'],
+      ranking: mkSlotRank('sa', 'Header nav', ['CMP-NAV-HEADER-BAR']),
+    };
+    const sB = {
+      slotId: 'sb',
+      slotRole: 'Sortable table',
+      pageRegion: 'main' as const,
+      required: true,
+      requirementIds: ['R2'],
+      ranking: mkSlotRank('sb', 'Sortable table', ['CMP-TBL-SORTABLE', 'CMP-TBL-FILTERABLE']),
+    };
+    const cAB = reg.composePage({
+      pageId: 'perm',
+      pageTitle: 'Perm',
+      pageArchetype: 'DASHBOARD',
+      requiredRequirementIds: ['R1', 'R2'],
+      slots: [sA, sB],
+    });
+    const cBA = reg.composePage({
+      pageId: 'perm',
+      pageTitle: 'Perm',
+      pageArchetype: 'DASHBOARD',
+      requiredRequirementIds: ['R1', 'R2'],
+      slots: [sB, sA],
+    });
+    expect(cAB.totalGlobalScore).toBe(cBA.totalGlobalScore);
+    expect(cAB.selectedAssignments.map((a) => `${a.slotId}=${a.componentId}`).sort()).toEqual(
+      cBA.selectedAssignments.map((a) => `${a.slotId}=${a.componentId}`).sort(),
+    );
+    const cSmall = reg.composePage({
+      pageId: 'mono',
+      pageTitle: 'Mono',
+      pageArchetype: 'DASHBOARD',
+      requiredRequirementIds: ['R1', 'R2'],
+      searchOptions: {
+        exactThreshold: 1,
+        initialBeamPerSlot: 1,
+        maxBeamWidth: 2,
+        maxSearchStates: 16,
+      },
+      slots: [sA, sB],
+    });
+    const cLarge = reg.composePage({
+      pageId: 'mono',
+      pageTitle: 'Mono',
+      pageArchetype: 'DASHBOARD',
+      requiredRequirementIds: ['R1', 'R2'],
+      searchOptions: {
+        exactThreshold: 1,
+        initialBeamPerSlot: 2,
+        maxBeamWidth: 8,
+        maxSearchStates: 256,
+      },
+      slots: [sA, sB],
+    });
+    if (cSmall.totalGlobalScore !== null && cLarge.totalGlobalScore !== null) {
+      expect(cLarge.totalGlobalScore).toBeGreaterThanOrEqual(cSmall.totalGlobalScore - 0.0001);
+    }
+
+    // Force genuine multi-pass beam expansion (66 distinct-bucket candidates exceed maxBucketReps=64; HM12)
+    const baseTbl2 = reg.getById('CMP-TBL-SORTABLE')!;
+    const many = Array.from({ length: 66 }, (_, idx) => {
+      const d = structuredClone(baseTbl2);
+      d.id = `CMP-TBL-XP-${String(idx + 1).padStart(2, '0')}` as ComponentId;
+      d.name = `Expand ${idx + 1}`;
+      if (idx < 65) {
+        d.metadata!.dependencyProfile.zeroDependencyPattern = false;
+        d.metadata!.dependencyProfile.requiredDependencies = [
+          {
+            packageName: `@xp/pkg-${idx + 1}`,
+            spdxId: 'MIT',
+            localAvailability: 'NOT_INSTALLED',
+            approvalRequired: true,
+            reason: 'Unique bucket conflict',
+          },
+        ];
+        d.metadata!.dependencyProfile.adoptionReadiness = 'APPROVAL_REQUIRED';
+      }
+      return d;
+    });
+    const extXp = reg.extend(many);
+    const rkXp = extXp.rankSlotCandidates({
+      slotId: 'xp',
+      slotRole: 'Table',
+      expectedCategory: 'tables',
+      required: true,
+      allowApprovalRequiredDeps: true,
+      weightOverrides: {
+        maintenanceStatus: 0.55,
+        dependencyCost: 0.01,
+        functionalSuitability: 0.44,
+      },
+      projectContext: { deprecationNotes: { 'CMP-TBL-XP-66': 'Legacy fallback' } },
+      discoveryResult: extXp.discover({
+        categories: ['tables'],
+        excludeIds: reg.getByCategory('tables', { includeSecondary: true }).map((d) => d.id),
+        maxResults: 100,
+      }),
+    });
+    const xpRes = extXp.composePage({
+      pageId: 'xp-expand',
+      pageTitle: 'Expansion Pass Test',
+      pageArchetype: 'DASHBOARD',
+      requiredRequirementIds: [],
+      allowApprovalRequiredDeps: false,
+      searchOptions: {
+        exactThreshold: 1,
+        initialBeamPerSlot: 2,
+        maxBeamWidth: 8,
+        maxSearchStates: 1000,
+      },
+      slots: [
+        {
+          slotId: 'xp',
+          slotRole: 'Table',
+          pageRegion: 'main',
+          required: true,
+          requirementIds: [],
+          ranking: rkXp,
+        },
+      ],
+    });
+    expect(['COMPOSED', 'COMPOSED_WITH_CONDITIONS']).toContain(xpRes.outcome);
+    expect(xpRes.searchReport.expansionPasses).toBeGreaterThan(1);
+    expect(xpRes.selectedAssignments[0]!.componentId).toBe('CMP-TBL-XP-66');
+  });
+});
