@@ -928,6 +928,125 @@ export function evaluateEightCriteria(
   }
 
   // =========================================================================
+  // 8. MAINTENANCE STATUS (default 5% — honest, NEVER auto-maxed!)
+  // =========================================================================
+  {
+    const ver = m?.sourceVersion;
+    const isProjectOwned = req.projectContext?.projectOwnedComponentIds?.includes(d.id) ?? false;
+    const depNote = req.projectContext?.deprecationNotes?.[d.id];
+    const ageDays = req.projectContext?.maintenanceEvidenceAgeDays?.[d.id];
+    const verifiedUpstream = req.projectContext?.verifiedUpstreamVersions?.[d.id];
+
+    let score = 4.5;
+    let confidence: RequirementConfidence = 'UNKNOWN';
+    let verificationStatus: RankingVerificationStatus = 'UNKNOWN';
+    const evidence: string[] = [];
+    const positive: string[] = [];
+    const negative: string[] = [];
+    const missing: string[] = [];
+    const constraints: string[] = [];
+
+    if (depNote) {
+      score = 2.0;
+      confidence = 'HIGH';
+      verificationStatus = 'PROJECT_VERIFIED';
+      posNote(negative, `Deprecated/superseded: ${depNote}`);
+      constraints.push('deprecated-component');
+      evidence.push('deprecated=true');
+    } else if (isProjectOwned) {
+      score = 7.8;
+      confidence = 'MEDIUM';
+      verificationStatus = 'PROJECT_VERIFIED';
+      posNote(
+        positive,
+        'Owned directly inside the project repository (clear maintenance ownership).',
+      );
+      evidence.push('projectOwned=true');
+    } else if (ver?.versionStatus === 'CATALOGUE_REVISION') {
+      // Conceptual UIForge descriptor — explicitly NOT granted 10/10!
+      score = 6.2;
+      confidence = 'MEDIUM';
+      verificationStatus = 'CATALOGUE_VERIFIED';
+      posNote(positive, `Tracked internally at catalogue revision ${ver.catalogueRevision}.`);
+      posNote(
+        negative,
+        'Conceptual descriptor only — no executable implementation lifecycle or release cadence exists yet.',
+      );
+      missing.push(
+        'No executable component package maintenance metrics exist for conceptual descriptors.',
+      );
+      evidence.push(`versionStatus=CATALOGUE_REVISION:${ver.catalogueRevision}`);
+    } else if (verifiedUpstream) {
+      score = 7.2;
+      confidence = 'MEDIUM';
+      verificationStatus = 'PROJECT_VERIFIED';
+      posNote(positive, `Caller supplied verified upstream version '${verifiedUpstream}'.`);
+      evidence.push(`verifiedUpstreamVersion=${verifiedUpstream}`);
+    } else if (
+      ver?.versionStatus === 'UNVERIFIED_LATEST' ||
+      (ver?.externalSourceVersions.length ?? 0) > 0
+    ) {
+      score = 4.6;
+      confidence = 'LOW';
+      verificationStatus = 'UNVERIFIED';
+      posNote(
+        negative,
+        'External reference upstream version is UNVERIFIED_LATEST (live maintenance status unverified).',
+      );
+      missing.push(
+        'Upstream npm/GitHub commit freshness, release cadence, and CVE status were not queried offline.',
+      );
+      evidence.push(`versionStatus=${ver?.versionStatus ?? 'UNVERIFIED_LATEST'}`);
+    } else {
+      score = 4.0;
+      confidence = 'UNKNOWN';
+      verificationStatus = 'UNKNOWN';
+      posNote(negative, 'No verifiable maintenance or version evidence available.');
+      missing.push('Source revision and maintenance evidence unknown.');
+      evidence.push('versionStatus=UNKNOWN');
+    }
+
+    if (m?.licensing.classification === 'RESTRICTED_OPTIONAL') {
+      score -= 0.7;
+      posNote(
+        negative,
+        'Restricted Phase 02.5 candidate requires ongoing legal/a11y review tracking.',
+      );
+    }
+    if (ageDays !== undefined) {
+      evidence.push(`evidenceAgeDays=${ageDays}`);
+      if (ageDays > 365) {
+        score -= 1.4;
+        posNote(negative, `Maintenance evidence is stale (${ageDays} days old > 365).`);
+      } else if (ageDays <= 90) {
+        score += 0.5;
+        posNote(positive, `Recent maintenance evidence (${ageDays} days old).`);
+      }
+    }
+
+    if (d.compositionRelations.filter((r) => r.required).length >= 2) {
+      score -= 0.4;
+      posNote(negative, 'Multi-child composite increases future migration/upgrade surface.');
+    }
+
+    results.push(
+      buildEval({
+        criterion: 'maintenanceStatus',
+        applicability: ver ? 'APPLICABLE' : 'PARTIAL',
+        score,
+        weight: weights.maintenanceStatus,
+        confidence,
+        verificationStatus,
+        evidence,
+        positiveFactors: positive,
+        negativeFactors: negative,
+        missingEvidence: missing,
+        relevantConstraints: constraints,
+        rationale:
+          'Distinguishes project-owned, deprecated, catalogue-only descriptor, and unverified external maintenance honestly without fabricating upstream health.',
+      }),
+    );
+  }
 
   return results;
 }
