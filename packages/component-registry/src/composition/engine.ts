@@ -297,6 +297,27 @@ export function composePage(
         : solved.searchReport.budgetExhausted
           ? 'SEARCH_BUDGET_EXHAUSTED'
           : 'NO_VIABLE_COMPOSITION';
+    const preservedDims = solved.bestInfeasibleSample?.dimensions ?? emptyDims;
+    const failedSampleChecks = solved.bestInfeasibleSample
+      ? solved.bestInfeasibleSample.invariant.checks.filter((c) => !c.passed)
+      : [];
+    const hardChecks: RankingHardGateCheck[] = [
+      makeGate(
+        outcome === 'INCOMPLETE_SLOTS' ? 'CG-REQUIRED-SLOTS' : 'CG-SEARCH-FEASIBILITY',
+        outcome === 'INCOMPLETE_SLOTS'
+          ? 'All required slots must have viable candidates.'
+          : 'Feasible composition must satisfy all hard invariants within search budget.',
+        false,
+        outcome === 'SEARCH_BUDGET_EXHAUSTED' ? 'UNVERIFIED' : 'VIOLATED',
+        solved.searchReport.notes.join(' '),
+      ),
+      ...failedSampleChecks,
+    ];
+    const vizConcerns = preservedDims.flatMap((d) =>
+      d.diagnostics
+        .filter((diag) => diag.enforcementClass === 'MANDATORY_CONFLICT')
+        .map((diag) => `[${diag.code}] ${diag.message}`),
+    );
     return finalize({
       pageId: req.pageId,
       pageTitle: req.pageTitle,
@@ -323,34 +344,33 @@ export function composePage(
       expandedRequiredChildren: [],
       tokenRoleUnion: [],
       c38SeedRolesUsed: [],
-      dimensionEvaluations: emptyDims,
-      visualCoherenceSummary: { score: 0, strengths: [], concerns: [outcome] },
+      dimensionEvaluations: preservedDims,
+      visualCoherenceSummary: {
+        score: solved.bestInfeasibleSample?.visualCoherenceScore ?? 0,
+        strengths: [],
+        concerns: [outcome, ...vizConcerns],
+      },
       technicalFitSummary: {
         score: 0,
-        accessibilityFindings: [],
-        responsiveFindings: [],
+        accessibilityFindings: solved.bestInfeasibleSample?.a11yFindings ?? [],
+        responsiveFindings: solved.bestInfeasibleSample?.responsiveFindings ?? [],
         uncoveredRequirementIds: req.requiredRequirementIds,
         dependencySummary: 'No feasible composition formed.',
         runtimeVerified: false,
       },
-      antiTemplateFindings: [],
+      antiTemplateFindings: solved.bestInfeasibleSample?.antiTemplate ?? [],
       crossPageConsistency: { evaluatedAgainstPages: [], consistent: true, findings: [] },
       dependencyLedger: [],
-      hardInvariantChecks: [
-        makeGate(
-          outcome === 'INCOMPLETE_SLOTS' ? 'CG-REQUIRED-SLOTS' : 'CG-SEARCH-FEASIBILITY',
-          outcome === 'INCOMPLETE_SLOTS'
-            ? 'All required slots must have viable candidates.'
-            : 'Feasible composition must satisfy all hard invariants within search budget.',
-          false,
-          outcome === 'SEARCH_BUDGET_EXHAUSTED' ? 'UNVERIFIED' : 'VIOLATED',
-          solved.searchReport.notes.join(' '),
-        ),
-      ],
+      hardInvariantChecks: hardChecks,
       provenanceChecks: provChecks,
       searchReport: solved.searchReport,
       rejectedAlternatives: solved.rejectedAlternatives,
       requiredApprovals: [
+        ...(vizConcerns.length > 0
+          ? [
+              'Resolve mandatory visualization conflict(s) documented in dataVisualizationConsistency diagnostics.',
+            ]
+          : []),
         outcome === 'SEARCH_BUDGET_EXHAUSTED'
           ? 'Increase search budget or narrow slot pools before concluding infeasibility.'
           : 'Relax conflicting constraints or broaden slot discovery candidates with explicit user approval.',
