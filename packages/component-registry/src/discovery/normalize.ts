@@ -166,7 +166,7 @@ const NL_CATEGORY_RULES: ReadonlyArray<readonly [RegExp, ComponentCategoryId]> =
     'overlays',
   ],
   [
-    /\b(?:data[- ]display|badges?|avatars?|metadata list|status indicator|progress bar|timeline|empty states?|loading states?|error states?|async states?)\b/i,
+    /\b(?:data[- ]display|badges?|avatars?|metadata list|status indicator|progress bar|timeline|empty[- ]states?|loading[- ]states?|error[- ]states?|async[- ]states?)\b/i,
     'data-display',
   ],
   [
@@ -383,6 +383,15 @@ export function parseNaturalLanguageQuery(rawQuery: string): ParsedNaturalLangua
     /\bkeyboard\s+navigation\b/gi,
     ' keyboard-operable ',
   );
+  // Double-negation protection on accessibility: "do not exclude keyboard navigation"
+  if (
+    /\b(?:do\s+not|don't|not|never)\s+(?:exclude|excluding|remove|removing|ban|banning|disable|disabling)\s+keyboard\b/i.test(
+      rawQuery,
+    )
+  ) {
+    negatedProhibitions.add('exclude-keyboard');
+    detectedA11yCapabilities.add('keyboard-operable');
+  }
   for (const [posRe, negRe, flag] of exclusionPatterns) {
     if (negRe && negRe.test(rawQuery)) {
       negatedProhibitions.add(flag);
@@ -454,7 +463,7 @@ export function parseNaturalLanguageQuery(rawQuery: string): ParsedNaturalLangua
   ) {
     detectedA11yCapabilities.add('non-color-status');
   }
-  if (/\b(?:without\s+requiring\s+dragging|rearrangement)\b/i.test(rawQuery)) {
+  if (/\b(?:without\s+(?:requiring\s+)?dragging|rearrange(?:ment)?)\b/i.test(rawQuery)) {
     detectedA11yCapabilities.add('drag-drop-alternative');
     detectedCategories.add('interactive');
   }
@@ -474,6 +483,94 @@ export function parseNaturalLanguageQuery(rawQuery: string): ParsedNaturalLangua
     detectedCategories.add('authentication');
   }
   if (/\bpermanently\s+deleting\b/i.test(rawQuery)) detectedCategories.add('modals');
+  // Family A: Destructive confirmation paraphrases (only when irreversible / account / records / payment / approval cue exists!)
+  const isRecoverableCue =
+    /\b(?:can\s+be\s+restored|restor(?:e|able)|archive|undo|move\s+(?:a\s+|the\s+)?document\s+to\s+trash|to\s+trash|discard\s+unsaved)\b/i.test(
+      sanitizedForCategories,
+    );
+  const isDestructiveConfirmCue =
+    !isRecoverableCue &&
+    !detectedExclusions.has('no-destructive-confirm') &&
+    !detectedExclusions.has('no-confirmation-dialog') &&
+    /\b(?:permanently\s+(?:remove|delete|erase)|irreversible\s+delet(?:e|ion|ing)?|ask\s+before\s+erasing|erase\s+all\s+records|remove\s+(?:a\s+)?customer\s+and\s+all\s+associated\s+history|confirm\s+before\s+deleting|require\s+approval\s+before\s+deleting)\b/i.test(
+      sanitizedForCategories,
+    );
+  if (isDestructiveConfirmCue) {
+    detectedCategories.add('modals');
+    functionalPhraseHits.push('destructive confirmation');
+  }
+  if (isRecoverableCue) {
+    functionalPhraseHits.push('recoverable action');
+  }
+  // Family C: Informational interactions (never destructive modal, never full-width hero!)
+  if (
+    /\b(?:show\s+(?:a\s+)?success\s+message|notify\s+(?:the\s+)?user\s+that\s+changes\s+were\s+saved)\b/i.test(
+      sanitizedForCategories,
+    )
+  ) {
+    detectedCategories.add('overlays');
+    functionalPhraseHits.push('notification');
+  }
+  if (/\bexplain\s+an\s+unavailable\s+option\b/i.test(sanitizedForCategories)) {
+    detectedCategories.add('overlays');
+    functionalPhraseHits.push('tooltip');
+  }
+  if (
+    /\b(?:show\s+(?:an\s+)?account\s+status|read\s+(?:the\s+)?current\s+operational\s+status)\b/i.test(
+      sanitizedForCategories,
+    )
+  ) {
+    detectedCategories.add('data-display');
+    functionalPhraseHits.push('status indicator');
+  }
+  if (/\bsystem[- ]wide\s+announcement\b/i.test(sanitizedForCategories)) {
+    detectedCategories.add('hero');
+    functionalPhraseHits.push('announcement');
+  }
+  // Family E: Functional alternatives
+  if (
+    /\b(?:expand\s+additional\s+information|reveal\s+optional\s+answers\s+individually)\b/i.test(
+      sanitizedForCategories,
+    )
+  ) {
+    detectedCategories.add('interactive');
+    functionalPhraseHits.push('disclosure');
+  }
+  if (/\bnavigate\s+through\s+multiple\s+result\s+pages\b/i.test(sanitizedForCategories)) {
+    detectedCategories.add('navigation');
+    functionalPhraseHits.push('pagination');
+  }
+  if (/\bfind\s+commands\s+using\s+keyboard\s+shortcuts\b/i.test(sanitizedForCategories)) {
+    detectedCategories.add('navigation');
+    functionalPhraseHits.push('command palette');
+  }
+  if (/\bcompare\s+numerical\s+values\b/i.test(sanitizedForCategories)) {
+    detectedCategories.add('charts');
+    functionalPhraseHits.push('comparison');
+  }
+  if (/\bexplore\s+detailed\s+transaction\s+records\b/i.test(sanitizedForCategories)) {
+    detectedCategories.add('tables');
+    functionalPhraseHits.push('financial tables');
+  }
+  // Family F: Contradictory & ambiguous requests (honest abstention cues — never fabricate winners!)
+  if (
+    /\brequire\s+confirmation\b/i.test(rawQuery) &&
+    (detectedExclusions.has('no-confirmation-dialog') ||
+      detectedExclusions.has('no-destructive-confirm'))
+  ) {
+    ambiguities.push(
+      'Contradictory requirements: confirmation requested while confirmation UI is explicitly prohibited.',
+    );
+  }
+  if (
+    /\b(?:show\s+(?:a\s+)?message\s+before\s+continuing|make\s+the\s+action\s+safer|let\s+users\s+remove\s+something|show\s+more\s+information\s+without\s+specifying|display\s+additional\s+details)\b/i.test(
+      rawQuery,
+    )
+  ) {
+    ambiguities.push(
+      'Ambiguous interaction intent: clarify whether inline feedback, disclosure, notification, or interrupting modal is intended.',
+    );
+  }
   if (/\b(?:asynchronous\s+progress|async\s+progress)\b/i.test(rawQuery)) {
     detectedCategories.add('data-display');
   }
