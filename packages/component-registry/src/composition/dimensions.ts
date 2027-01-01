@@ -12,35 +12,8 @@ function clamp10(n: number): number {
   return Math.round(Math.max(0, Math.min(10, n)) * 1000) / 1000;
 }
 
-type Diag = {
-  code: string;
-  severity: 'INFO' | 'WARNING' | 'ERROR';
+type Diag = CompositionDimensionDiagnostic & {
   standardClass: RankingStandardClass;
-  message: string;
-  affectedSlotIds: string[];
-  antiPatternRef?: string;
-};
-
-const DATA_SHAPE_TO_COMPONENT_HINTS: Readonly<Record<string, ReadonlyArray<string>>> = {
-  'time-series': ['CMP-CHRT-LINE-SERIES', 'CMP-CHRT-AREA-VOLUME', 'CMP-CHRT-KPI-TREND'],
-  'category-comparison': ['CMP-CHRT-BAR-COMPARISON', 'CMP-TBL-COMPARISON', 'CMP-TBL-SORTABLE'],
-  'part-to-whole': ['CMP-CHRT-PART-TO-WHOLE'],
-  correlation: ['CMP-CHRT-SCATTER-CORRELATION'],
-  distribution: ['CMP-CHRT-DISTRIBUTION'],
-  'single-kpi': [
-    'CMP-CARD-METRIC',
-    'CMP-DATA-STATISTIC',
-    'CMP-CHRT-KPI-TREND',
-    'CMP-DASH-KPI-SUMMARY',
-  ],
-  'tabular-record-set': [
-    'CMP-TBL-BASIC-DATA',
-    'CMP-TBL-SORTABLE',
-    'CMP-TBL-FILTERABLE',
-    'CMP-TBL-SELECTABLE-ROWS',
-    'CMP-TBL-DENSE-OPERATIONAL',
-    'CMP-TBL-PAGINATED-VIRTUAL',
-  ],
 };
 
 /**
@@ -121,6 +94,28 @@ export function evaluateSixCompositionDimensions(
         standardClass: 'AESTHETIC_PREFERENCE',
         message: 'Playful and high-density components mixed without an explicit hybrid direction.',
         affectedSlotIds: assignment.map((a) => a.slot.slotId),
+      });
+    }
+
+    // Focal-point competition when multiple hero/announcement banners compete on one page
+    const focalHeroes = assignment.filter((a) => a.descriptor.primaryCategory === 'hero');
+    if (focalHeroes.length > 1) {
+      score -= 1.0;
+      negative.push(
+        `${focalHeroes.length} competing hero/banner focal points may dilute primary visual emphasis.`,
+      );
+      diags.push({
+        code: 'VIS-FOCAL-COMPETITION',
+        severity: 'WARNING',
+        standardClass: 'CONTEXTUAL_HEURISTIC',
+        message: `Multiple hero/banner slots (${focalHeroes.length}) compete for primary above-the-fold focal hierarchy.`,
+        affectedSlotIds: focalHeroes.map((h) => h.slot.slotId),
+        affectedComponentIds: focalHeroes.map((h) => h.descriptor.id),
+        enforcementClass: 'ADVISORY_WARNING',
+        verificationStatus: 'STATIC_METADATA',
+        suggestedCorrection:
+          'Keep one dominant focal hero or clearly demote secondary banners in scale and contrast.',
+        readinessImpact: 'ADVISORY_ONLY',
       });
     }
 
@@ -226,6 +221,19 @@ export function evaluateSixCompositionDimensions(
     if (mainCount === 0 && assignment.length > 1) {
       score -= 0.8;
       negative.push('No slots assigned to primary main region.');
+    }
+
+    // Context-aware asymmetry note (never mandatory — editorial/luxury/portfolio showcase only)
+    const isShowcaseDir = (ds?.directionIds ?? []).some(
+      (d) => d === 'VDIR-EDITORIAL' || d === 'VDIR-LUXURY' || d === 'VDIR-EXPERIMENTAL',
+    );
+    const hasAsymmetric = assignment.some((a) =>
+      a.descriptor.metadata?.stylingRequirements.visualCharacteristics.includes('asymmetric'),
+    );
+    if (isShowcaseDir && hasAsymmetric) {
+      positive.push(
+        'Intentional asymmetry aligns contextually with showcase/editorial direction (never treated as a universal requirement).',
+      );
     }
 
     return {
@@ -495,6 +503,22 @@ export function evaluateSixCompositionDimensions(
           `Not all composed components expose compact/dense variants for targetDensity='${ds.targetDensity}'.`,
         );
       }
+    }
+
+    // Check intentional whitespace vs operational density context (never universal!)
+    const isOperational =
+      req.pageArchetype === 'DASHBOARD' || req.pageArchetype === 'OPERATIONAL_CONSOLE';
+    const isShowcase =
+      (ds?.directionIds ?? []).some((d) => d === 'VDIR-EDITORIAL' || d === 'VDIR-LUXURY') ||
+      req.pageArchetype === 'LANDING';
+    const airySlots = mainBand.filter((b) => b.d === 'AIRY');
+    if (isOperational && ds?.targetDensity === 'DENSE' && airySlots.length >= 2) {
+      score -= 0.6;
+      negative.push(
+        'Multiple airy showcase bands on a dense operational console may waste scannable viewport space.',
+      );
+    } else if (isShowcase && airySlots.length >= 1) {
+      positive.push('Purposeful negative space aligns contextually with editorial/landing pacing.');
     }
 
     // Confirmed repeated KPI/product cards are explicitly NOT penalized for count!
