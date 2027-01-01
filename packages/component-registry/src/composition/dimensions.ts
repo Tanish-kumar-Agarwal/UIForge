@@ -341,6 +341,75 @@ export function evaluateSixCompositionDimensions(
   // -------------------------------------------------------------------------
   // 4. SPACING
   // -------------------------------------------------------------------------
+  const dim4: CompositionDimensionEvaluation = (() => {
+    let score = 8.0;
+    const positive: string[] = [];
+    const negative: string[] = [];
+    const diags: Diag[] = [];
+    const evidence: string[] = [];
 
-  return [dim1, dim2, dim3];
+    const spacingBound = assignment.filter(
+      (a) => a.descriptor.tokenDependencies.spacing.length > 0,
+    ).length;
+    const ratio = spacingBound / assignment.length;
+    evidence.push(`spacingTokenBound=${spacingBound}/${assignment.length}`);
+    if (ratio < 1) {
+      score -= (1 - ratio) * 2.5;
+      negative.push(
+        `${assignment.length - spacingBound} slot(s) lack declared Phase 09 spacing token bindings.`,
+      );
+    } else {
+      positive.push('All composed slots bind to canonical Phase 09 spacing tokens.');
+    }
+
+    const noHardcoded = assignment.every((a) => a.descriptor.tokenDependencies.noHardcodedValues);
+    if (!noHardcoded) {
+      score -= 2.2;
+      negative.push('Hardcoded spacing values detected on one or more components.');
+      diags.push({
+        code: 'SPC-HARDCODED',
+        severity: 'ERROR',
+        standardClass: 'INTERNAL_POLICY',
+        message: 'Hardcoded spacing values violate canonical token-based spacing rhythm.',
+        affectedSlotIds: assignment
+          .filter((a) => !a.descriptor.tokenDependencies.noHardcodedValues)
+          .map((a) => a.slot.slotId),
+      });
+    }
+
+    if (ds?.spacingScaleSteps !== undefined) {
+      evidence.push(`spacingScaleSteps=${ds.spacingScaleSteps}`);
+      if (ds.spacingScaleSteps < 4) {
+        score -= 0.7;
+        negative.push(
+          'Very narrow spacing scale (<4 steps) limits rhythmic separation across sections.',
+        );
+      } else {
+        positive.push(
+          `Spacing scale provides ${ds.spacingScaleSteps} steps for clear vertical rhythm.`,
+        );
+      }
+    }
+
+    return {
+      dimension: 'spacing',
+      applicability: 'APPLICABLE',
+      score: clamp10(score),
+      confidence: 'MEDIUM',
+      verificationStatus: 'STATIC_METADATA',
+      isHeuristic: true,
+      evidence,
+      positiveFactors: positive,
+      negativeFactors: negative,
+      diagnostics: diags,
+      rationale:
+        'Verifies token-driven spacing rhythm, absence of hardcoded values, and spacing-scale granularity.',
+    };
+  })();
+
+  // -------------------------------------------------------------------------
+  // 5. DENSITY
+  // -------------------------------------------------------------------------
+
+  return [dim1, dim2, dim3, dim4];
 }
