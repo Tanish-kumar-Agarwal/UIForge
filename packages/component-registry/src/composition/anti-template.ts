@@ -273,3 +273,71 @@ export function evaluateAntiTemplateRules(
   return findings;
 }
 
+/**
+ * Checks cross-page consistency against previously composed pages without forcing identical layouts.
+ */
+export function evaluateCrossPageConsistency(
+  assignment: ReadonlyArray<{ slot: CompositionPageSlotSpec; descriptor: ComponentDescriptor }>,
+  req: PageCompositionRequest,
+): { evaluatedAgainstPages: string[]; consistent: boolean; findings: string[] } {
+  const prior = req.priorPages ?? [];
+  if (prior.length === 0) {
+    return { evaluatedAgainstPages: [], consistent: true, findings: [] };
+  }
+  const findings: string[] = [];
+  const navIds = new Set(
+    assignment
+      .filter((a) => a.descriptor.primaryCategory === 'navigation')
+      .map((a) => a.descriptor.id),
+  );
+  const dirs = new Set(req.designSystemContext?.directionIds ?? []);
+  const currencyCodes = new Set(
+    assignment.map((a) => a.slot.visualizationSpec?.currencyCode).filter(Boolean) as string[],
+  );
+  const dateFormats = new Set(
+    assignment.map((a) => a.slot.visualizationSpec?.dateFormat).filter(Boolean) as string[],
+  );
+
+  for (const prev of prior) {
+    if (prev.primaryNavComponentId && navIds.size > 0 && !navIds.has(prev.primaryNavComponentId)) {
+      findings.push(
+        `Page '${req.pageId}' diverges from '${prev.pageId}' primary navigation '${prev.primaryNavComponentId}'.`,
+      );
+    }
+    if (
+      prev.themeMode &&
+      req.designSystemContext?.themeMode &&
+      prev.themeMode !== req.designSystemContext.themeMode &&
+      prev.themeMode !== 'DUAL' &&
+      req.designSystemContext.themeMode !== 'DUAL'
+    ) {
+      findings.push(
+        `Theme mode '${req.designSystemContext.themeMode}' conflicts with prior page '${prev.pageId}' ('${prev.themeMode}').`,
+      );
+    }
+    if (prev.directionIds?.length && dirs.size > 0) {
+      const overlap = prev.directionIds.some((d) => dirs.has(d));
+      if (!overlap) {
+        findings.push(
+          `Visual direction [${[...dirs].join(', ')}] has zero overlap with prior page '${prev.pageId}' [${prev.directionIds.join(', ')}].`,
+        );
+      }
+    }
+    if (prev.currencyCode && currencyCodes.size > 0 && !currencyCodes.has(prev.currencyCode)) {
+      findings.push(
+        `Currency convention [${[...currencyCodes].join(', ')}] differs from prior page '${prev.pageId}' ('${prev.currencyCode}').`,
+      );
+    }
+    if (prev.dateFormat && dateFormats.size > 0 && !dateFormats.has(prev.dateFormat)) {
+      findings.push(
+        `Date format [${[...dateFormats].join(', ')}] differs from prior page '${prev.pageId}' ('${prev.dateFormat}').`,
+      );
+    }
+  }
+
+  return {
+    evaluatedAgainstPages: prior.map((p) => p.pageId),
+    consistent: findings.length === 0,
+    findings,
+  };
+}
