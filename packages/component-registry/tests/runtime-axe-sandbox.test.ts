@@ -4,8 +4,11 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SANDBOX_LIMITS,
   buildHardenedDockerArgs,
+  buildVerifiedScreenshotArtifact,
   compileAndMountComponentHtml,
   compileAndMountReactDomHtml,
+  computeCanonicalReportHash,
+  createBaselineApprovalRecord,
   createPlaywrightBrowserAdapter,
   createTypeScriptAstAdapter,
   getCanonicalComponentRegistry,
@@ -104,12 +107,62 @@ describe('Phase 10.6–10.7 — Real React 19 Runtime, axe-core, Adversarial Pro
     const makeReport = (
       overrides: Partial<ComponentVerificationReport>,
     ): ComponentVerificationReport => {
-      const reportHash = sha256({ rev: rec.revision.revisionId, tag: Math.random() });
-      return {
+      const png1x1 = Buffer.from(
+        '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c63f8cfc0f01f00050001ff89993d1d0000000049454e44ae426082',
+        'hex',
+      );
+      const specProv = {
+        scenarioId: 'SCN-PROVUNIT01',
+        componentId: rec.componentName,
+        implementationId: rec.implementationId,
+        revisionId: rec.revision.revisionId,
+        sourceContentHash: rec.revision.contentDigest,
+        fixtureId: 'prov',
+        variant: 'default',
+        interactionState: 'default',
+        theme: 'light' as const,
+        viewportWidth: 320,
+        viewportHeight: 240,
+        deviceScaleFactor: 1,
+        locale: 'en-US',
+        direction: 'ltr' as const,
+        timezone: 'UTC',
+        reducedMotion: true,
+        fontConfig: 'sys',
+        propsSummary: {},
+      };
+      const artProv = buildVerifiedScreenshotArtifact({
+        spec: specProv,
+        pngBuffer: png1x1,
+        expectedRevisionId: rec.revision.revisionId,
+        expectedSourceHash: rec.revision.contentDigest,
+        browserName: 'chromium',
+        browserVersion: 'unit',
+      });
+      const browserEnvProv = sha256({
+        browserName: 'chromium',
+        browserVersion: 'unit',
+        envFingerprint: rec.revision.environmentFingerprint,
+      });
+      const aprProv = createBaselineApprovalRecord({
+        approvalScope: 'PRODUCTION_APPROVAL',
+        implementationId: rec.implementationId,
+        revisionId: rec.revision.revisionId,
+        sourceContentHash: rec.revision.contentDigest,
+        scenarioId: specProv.scenarioId,
+        artifactId: artProv.artifactId,
+        artifactContentHash: artProv.contentHash!,
+        environmentFingerprint: browserEnvProv,
+        runtimeKind: 'REACT_DOM',
+        runtimeVersion: base.reactVersion,
+        approverAuthority: 'test-only:synthetic-provenance-unit-policy',
+        approverKind: 'AUTHORIZED_RELEASE_POLICY',
+        policyVersion: rec.revision.verificationPolicyVersion,
+        rationale: 'Synthetic unit-only provenance check approval (NOT real user sign-off).',
+      });
+      const baseObj: Omit<ComponentVerificationReport, 'verificationId' | 'reportHash'> = {
         $schema: 'https://schemas.uiforge.dev/v1/component-verification-report.json',
         contractVersion: '1.0.0',
-        verificationId: `VER-${reportHash.slice(0, 12).toUpperCase()}`,
-        reportHash,
         implementationId: rec.implementationId,
         sourceId: rec.sourceId,
         revisionId: rec.revision.revisionId,
@@ -131,6 +184,9 @@ describe('Phase 10.6–10.7 — Real React 19 Runtime, axe-core, Adversarial Pro
           method: 'prov',
           toolExecuted: true,
           toolIdentity: 'prov',
+          ...(gateId === 'BUILD' || gateId === 'TYPE'
+            ? { entryParticipated: true, exitCode: 0 }
+            : {}),
           evidenceSummary: ['ok'],
           diagnostics: [],
           artifactRefs: [],
@@ -142,8 +198,23 @@ describe('Phase 10.6–10.7 — Real React 19 Runtime, axe-core, Adversarial Pro
         axeCoreStatus: 'EXECUTED',
         axeVersion: '4.14.1',
         manualVerificationRequired: [],
-        screenshotArtifacts: [],
-        visualDiffs: [],
+        screenshotArtifacts: [artProv],
+        visualDiffs: [
+          {
+            scenarioId: specProv.scenarioId,
+            baselineStatus: 'VERIFIED_MATCH',
+            baselineArtifactId: artProv.artifactId,
+            baselineHash: artProv.contentHash!,
+            candidateHash: artProv.contentHash!,
+            widthPx: 1,
+            heightPx: 1,
+            mismatchedPixels: 0,
+            totalPixels: 1,
+            mismatchRatio: 0,
+            passed: true,
+            notes: ['Synthetic unit provenance match.'],
+          },
+        ],
         visualCritique: [],
         attributionLedger: rec.attributionLedger,
         requiredApprovals: [],
@@ -157,12 +228,15 @@ describe('Phase 10.6–10.7 — Real React 19 Runtime, axe-core, Adversarial Pro
           requiredApprovals: [],
           conditions: [],
         },
+        buildProofLevel: 'FRAMEWORK_BUILD_PASSED',
+        adoptionTier: 'PRODUCTION_ELIGIBLE',
         sourceRenderProvenance: {
           sourceContentHash: rec.revision.contentDigest,
           emittedJsHash: base.emittedJsHash,
           runtimeKind: 'REACT_DOM',
           mountedExport: 'ActionButton',
           propsJson: base.propsJson,
+          fixturePropsHash: base.fixturePropsHash,
           phase09VarsHash: base.phase09VarsHash,
           designSystemHash: dsA,
           dependencyLockfileHash: lockA,
@@ -170,8 +244,15 @@ describe('Phase 10.6–10.7 — Real React 19 Runtime, axe-core, Adversarial Pro
           reactDomVersion: base.reactDomVersion,
           buildTool: base.buildTool,
         },
+        baselineApprovals: [aprProv],
         limitations: ['test'],
         ...overrides,
+      };
+      const reportHash = computeCanonicalReportHash(baseObj);
+      return {
+        verificationId: `VER-${reportHash.slice(0, 12).toUpperCase()}`,
+        reportHash,
+        ...baseObj,
       };
     };
     const policies = {

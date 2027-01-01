@@ -28,7 +28,7 @@ export default tseslint.config(
             'packages/project-analyzer/tests/*.ts',
             'packages/tokens/tests/*.ts',
           ],
-          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 30,
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 32,
         },
         tsconfigRootDir: import.meta.dirname,
       },

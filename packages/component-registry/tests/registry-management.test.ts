@@ -6,9 +6,13 @@ import {
   DEFAULT_LICENSE_POLICY,
   DependencyAwareRegistryCache,
   ManagedComponentRegistry,
+  REQUIRED_SANDBOX_SECURITY_FLAGS,
   buildVerifiedScreenshotArtifact,
   canTransitionLifecycle,
   compileAndMountComponentHtml,
+  computeCanonicalReportHash,
+  computeSandboxSessionDigest,
+  createBaselineApprovalRecord,
   createTypeScriptAstAdapter,
   createTypeScriptStrictTypeAdapter,
   detectComponentUpdate,
@@ -1238,18 +1242,91 @@ export function ActionButton({ label }: ButtonProps) { return <button>{label}</b
         method: 'unit-proof',
         toolExecuted: true,
         toolIdentity: 'unit-proof',
+        ...(gateId === 'BUILD' || gateId === 'TYPE'
+          ? { entryParticipated: true, exitCode: 0 }
+          : {}),
         evidenceSummary: ['ok'],
         diagnostics: [],
         artifactRefs: [],
         remediationSuggestions: [],
         limitations: ['Unit test stub only.'],
       }));
-      const reportHash = sha256({ id: rec.revision.revisionId, policyVer });
-      return {
+      const dsFp = sha256({ ds: '1' });
+      const envFp = rec.revision.environmentFingerprint;
+      const browserEnvFp = sha256({
+        browserName: 'chromium',
+        browserVersion: 'unit',
+        envFingerprint: envFp,
+      });
+      const valid1x1 = Buffer.from(
+        '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c63f8cfc0f01f00050001ff89993d1d0000000049454e44ae426082',
+        'hex',
+      );
+      const specUnit = {
+        scenarioId: 'SCN-MGRUNIT01',
+        componentId: rec.componentName,
+        implementationId: rec.implementationId,
+        revisionId: rec.revision.revisionId,
+        sourceContentHash: rec.revision.contentDigest,
+        fixtureId: 'unit',
+        variant: 'default',
+        interactionState: 'default',
+        theme: 'light' as const,
+        viewportWidth: 320,
+        viewportHeight: 240,
+        deviceScaleFactor: 1,
+        locale: 'en-US',
+        direction: 'ltr' as const,
+        timezone: 'UTC',
+        reducedMotion: true,
+        fontConfig: 'sys',
+        propsSummary: {},
+      };
+      const art = buildVerifiedScreenshotArtifact({
+        spec: specUnit,
+        pngBuffer: valid1x1,
+        expectedRevisionId: rec.revision.revisionId,
+        expectedSourceHash: rec.revision.contentDigest,
+        browserName: 'chromium',
+        browserVersion: 'unit',
+      });
+      const approval = createBaselineApprovalRecord({
+        approvalScope: 'PRODUCTION_APPROVAL',
+        implementationId: rec.implementationId,
+        revisionId: rec.revision.revisionId,
+        sourceContentHash: rec.revision.contentDigest,
+        scenarioId: specUnit.scenarioId,
+        artifactId: art.artifactId,
+        artifactContentHash: art.contentHash!,
+        environmentFingerprint: browserEnvFp,
+        runtimeKind: 'REACT_DOM',
+        runtimeVersion: '19.2.0',
+        approverAuthority: 'test-only:synthetic-unit-release-policy',
+        approverKind: 'AUTHORIZED_RELEASE_POLICY',
+        policyVersion: policyVer,
+        rationale: 'Synthetic unit-only stub approval (NOT real human approval).',
+      });
+      const pinDigest = `sha256:${'e'.repeat(64)}`;
+      const sbxBase = {
+        implementationId: rec.implementationId,
+        revisionId: rec.revision.revisionId,
+        sourceContentHash: rec.revision.contentDigest,
+        runtime: 'docker' as const,
+        image: `node@${pinDigest}`,
+        imageDigestPinned: true,
+        imageDigest: pinDigest,
+        osType: 'linux' as const,
+        serverVersion: 'unit',
+        securityFlags: [...REQUIRED_SANDBOX_SECURITY_FLAGS],
+        stagesExecuted: ['BUILD', 'TYPE', 'BROWSER'] as const,
+      };
+      const sbxDigest = computeSandboxSessionDigest({
+        ...sbxBase,
+        stagesExecuted: [...sbxBase.stagesExecuted],
+      });
+      const payload: Omit<ComponentVerificationReport, 'verificationId' | 'reportHash'> = {
         $schema: 'https://schemas.uiforge.dev/v1/component-verification-report.json',
         contractVersion: '1.0.0',
-        verificationId: `VER-${reportHash.slice(0, 12).toUpperCase()}`,
-        reportHash,
         implementationId: rec.implementationId,
         sourceId: rec.sourceId,
         revisionId: rec.revision.revisionId,
@@ -1258,18 +1335,33 @@ export function ActionButton({ label }: ButtonProps) { return <button>{label}</b
         registrySnapshotHash: regHash,
         licensePolicyVersion: rec.licenseEvaluation.policyVersion,
         dependencyFingerprint: rec.dependencyValidation.dependencyFingerprint,
-        designSystemFingerprint: sha256({ ds: '1' }),
+        designSystemFingerprint: dsFp,
         verificationPolicyVersion: policyVer,
         fixtureIdentity: 'unit',
-        environmentFingerprint: rec.revision.environmentFingerprint,
+        environmentFingerprint: envFp,
         trustTier: 'UNTRUSTED_ISOLATED_REQUIRED',
         gateResults: gates,
         responsiveMeasurements: [],
         accessibilityFindings: [],
         axeCoreStatus: 'EXECUTED',
         manualVerificationRequired: [],
-        screenshotArtifacts: [],
-        visualDiffs: [],
+        screenshotArtifacts: [art],
+        visualDiffs: [
+          {
+            scenarioId: specUnit.scenarioId,
+            baselineStatus: 'VERIFIED_MATCH',
+            baselineArtifactId: art.artifactId,
+            baselineHash: art.contentHash!,
+            candidateHash: art.contentHash!,
+            widthPx: 1,
+            heightPx: 1,
+            mismatchedPixels: 0,
+            totalPixels: 1,
+            mismatchRatio: 0,
+            passed: true,
+            notes: ['Synthetic unit stub match.'],
+          },
+        ],
         visualCritique: [],
         attributionLedger: rec.attributionLedger,
         requiredApprovals: [],
@@ -1283,7 +1375,35 @@ export function ActionButton({ label }: ButtonProps) { return <button>{label}</b
           requiredApprovals: [],
           conditions: [],
         },
+        buildProofLevel: 'FRAMEWORK_BUILD_PASSED',
+        adoptionTier: 'PRODUCTION_ELIGIBLE',
+        sourceRenderProvenance: {
+          sourceContentHash: rec.revision.contentDigest,
+          emittedJsHash: sha256({ js: rec.revision.revisionId }),
+          runtimeKind: 'REACT_DOM',
+          mountedExport: rec.componentName,
+          propsJson: '{}',
+          fixturePropsHash: sha256('{}'),
+          phase09VarsHash: dsFp,
+          designSystemHash: dsFp,
+          reactVersion: '19.2.0',
+          reactDomVersion: '19.2.0',
+          buildTool: 'esbuild@0.28.2',
+        },
+        sandboxExecutionEvidence: {
+          sessionId: `SBX-${sbxDigest.slice(0, 12).toUpperCase()}`,
+          ...sbxBase,
+          stagesExecuted: [...sbxBase.stagesExecuted],
+          sessionDigest: sbxDigest,
+        },
+        baselineApprovals: [approval],
         limitations: ['Unit test lifecycle assertion only.'],
+      };
+      const reportHash = computeCanonicalReportHash(payload);
+      return {
+        verificationId: `VER-${reportHash.slice(0, 12).toUpperCase()}`,
+        reportHash,
+        ...payload,
       };
     };
 
@@ -1390,6 +1510,22 @@ export function ActionButton({ label }: ButtonProps) { return <button>{label}</b
       makeChunk('IEND', Buffer.alloc(0)),
     ]);
     expect(validatePngBuffer(altValidPng).valid).toBe(true);
+    const m26Approval = createBaselineApprovalRecord({
+      approvalScope: 'SIMULATED_FIXTURE_APPROVAL',
+      implementationId: sameVerA.implementationId,
+      revisionId: sameVerA.revision.revisionId,
+      sourceContentHash: sameVerA.revision.contentDigest,
+      scenarioId: spec.scenarioId,
+      artifactId: 'SCR-BASE00000001',
+      artifactContentHash: validatePngBuffer(altValidPng).sha256!,
+      environmentFingerprint: sameVerA.revision.environmentFingerprint,
+      runtimeKind: 'REACT_DOM',
+      runtimeVersion: '19.2.0',
+      approverAuthority: 'vitest:registry-management-harness',
+      approverKind: 'TEST_HARNESS_SIMULATION',
+      policyVersion: sameVerA.revision.verificationPolicyVersion,
+      rationale: 'Simulated fixture baseline for comparator mismatch regression test.',
+    });
     const failedDiff = evaluateVisualBaselineComparison({
       scenarioId: spec.scenarioId,
       candidateArtifact: validArt,
@@ -1399,9 +1535,12 @@ export function ActionButton({ label }: ButtonProps) { return <button>{label}</b
         revisionId: sameVerA.revision.revisionId,
         environmentFingerprint: sameVerA.revision.environmentFingerprint,
         pngBuffer: altValidPng,
-        approved: true,
+        approval: m26Approval,
       },
       currentEnvironmentFingerprint: sameVerA.revision.environmentFingerprint,
+      expectedRuntimeKind: 'REACT_DOM',
+      expectedRuntimeVersion: '19.2.0',
+      expectedPolicyVersion: sameVerA.revision.verificationPolicyVersion,
       comparator: {
         compare: () => ({
           executed: true,
@@ -1663,12 +1802,82 @@ export const MemoBtn = memo<FwdProps>((props) => <button>{props.label}</button>)
       ],
       astParser: tsAst,
     });
-    const repHash = sha256({ k: sampleRec.revision.revisionId });
-    const baseGoodReport: ComponentVerificationReport = {
+    const dsFpUnit = sha256({ ds: '1' });
+    const envFpUnit = sampleRec.revision.environmentFingerprint;
+    const browserEnvFpUnit = sha256({
+      browserName: 'chromium',
+      browserVersion: 'unit',
+      envFingerprint: envFpUnit,
+    });
+    const pngUnit = Buffer.from(
+      '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c63f8cfc0f01f00050001ff89993d1d0000000049454e44ae426082',
+      'hex',
+    );
+    const specUnit5 = {
+      scenarioId: 'SCN-AUTHUNIT01',
+      componentId: sampleRec.componentName,
+      implementationId: sampleRec.implementationId,
+      revisionId: sampleRec.revision.revisionId,
+      sourceContentHash: sampleRec.revision.contentDigest,
+      fixtureId: 'unit',
+      variant: 'default',
+      interactionState: 'default',
+      theme: 'light' as const,
+      viewportWidth: 320,
+      viewportHeight: 240,
+      deviceScaleFactor: 1,
+      locale: 'en-US',
+      direction: 'ltr' as const,
+      timezone: 'UTC',
+      reducedMotion: true,
+      fontConfig: 'sys',
+      propsSummary: {},
+    };
+    const artUnit5 = buildVerifiedScreenshotArtifact({
+      spec: specUnit5,
+      pngBuffer: pngUnit,
+      expectedRevisionId: sampleRec.revision.revisionId,
+      expectedSourceHash: sampleRec.revision.contentDigest,
+      browserName: 'chromium',
+      browserVersion: 'unit',
+    });
+    const aprUnit5 = createBaselineApprovalRecord({
+      approvalScope: 'PRODUCTION_APPROVAL',
+      implementationId: sampleRec.implementationId,
+      revisionId: sampleRec.revision.revisionId,
+      sourceContentHash: sampleRec.revision.contentDigest,
+      scenarioId: specUnit5.scenarioId,
+      artifactId: artUnit5.artifactId,
+      artifactContentHash: artUnit5.contentHash!,
+      environmentFingerprint: browserEnvFpUnit,
+      runtimeKind: 'REACT_DOM',
+      runtimeVersion: '19.2.0',
+      approverAuthority: 'test-only:synthetic-unit-release-policy',
+      approverKind: 'AUTHORIZED_RELEASE_POLICY',
+      policyVersion: sampleRec.revision.verificationPolicyVersion,
+      rationale: 'Synthetic unit-only stub approval (NOT real human approval).',
+    });
+    const pinUnit5 = `sha256:${'c'.repeat(64)}`;
+    const sbxUnit5Base = {
+      implementationId: sampleRec.implementationId,
+      revisionId: sampleRec.revision.revisionId,
+      sourceContentHash: sampleRec.revision.contentDigest,
+      runtime: 'docker' as const,
+      image: `node@${pinUnit5}`,
+      imageDigestPinned: true,
+      imageDigest: pinUnit5,
+      osType: 'linux' as const,
+      serverVersion: 'unit',
+      securityFlags: [...REQUIRED_SANDBOX_SECURITY_FLAGS],
+      stagesExecuted: ['BUILD', 'TYPE', 'BROWSER'] as const,
+    };
+    const sbxUnit5Digest = computeSandboxSessionDigest({
+      ...sbxUnit5Base,
+      stagesExecuted: [...sbxUnit5Base.stagesExecuted],
+    });
+    const baseGoodPayload: Omit<ComponentVerificationReport, 'verificationId' | 'reportHash'> = {
       $schema: 'https://schemas.uiforge.dev/v1/component-verification-report.json',
       contractVersion: '1.0.0',
-      verificationId: `VER-${repHash.slice(0, 12).toUpperCase()}`,
-      reportHash: repHash,
       implementationId: sampleRec.implementationId,
       sourceId: sampleRec.sourceId,
       revisionId: sampleRec.revision.revisionId,
@@ -1677,10 +1886,10 @@ export const MemoBtn = memo<FwdProps>((props) => <button>{props.label}</button>)
       registrySnapshotHash: regHash,
       licensePolicyVersion: sampleRec.licenseEvaluation.policyVersion,
       dependencyFingerprint: sampleRec.dependencyValidation.dependencyFingerprint,
-      designSystemFingerprint: sha256({ ds: '1' }),
+      designSystemFingerprint: dsFpUnit,
       verificationPolicyVersion: sampleRec.revision.verificationPolicyVersion,
       fixtureIdentity: 'unit',
-      environmentFingerprint: sampleRec.revision.environmentFingerprint,
+      environmentFingerprint: envFpUnit,
       trustTier: 'UNTRUSTED_ISOLATED_REQUIRED',
       gateResults: (
         ['BUILD', 'TYPE', 'RESPONSIVE', 'ACCESSIBILITY', 'VISUAL', 'DEPENDENCY'] as const
@@ -1690,6 +1899,9 @@ export const MemoBtn = memo<FwdProps>((props) => <button>{props.label}</button>)
         method: 'unit-proof',
         toolExecuted: true,
         toolIdentity: 'unit-proof',
+        ...(gateId === 'BUILD' || gateId === 'TYPE'
+          ? { entryParticipated: true, exitCode: 0 }
+          : {}),
         evidenceSummary: ['ok'],
         diagnostics: [],
         artifactRefs: [],
@@ -1700,8 +1912,23 @@ export const MemoBtn = memo<FwdProps>((props) => <button>{props.label}</button>)
       accessibilityFindings: [],
       axeCoreStatus: 'EXECUTED',
       manualVerificationRequired: [],
-      screenshotArtifacts: [],
-      visualDiffs: [],
+      screenshotArtifacts: [artUnit5],
+      visualDiffs: [
+        {
+          scenarioId: specUnit5.scenarioId,
+          baselineStatus: 'VERIFIED_MATCH',
+          baselineArtifactId: artUnit5.artifactId,
+          baselineHash: artUnit5.contentHash!,
+          candidateHash: artUnit5.contentHash!,
+          widthPx: 1,
+          heightPx: 1,
+          mismatchedPixels: 0,
+          totalPixels: 1,
+          mismatchRatio: 0,
+          passed: true,
+          notes: ['Synthetic unit stub match.'],
+        },
+      ],
       visualCritique: [],
       attributionLedger: sampleRec.attributionLedger,
       requiredApprovals: [],
@@ -1715,7 +1942,35 @@ export const MemoBtn = memo<FwdProps>((props) => <button>{props.label}</button>)
         requiredApprovals: [],
         conditions: [],
       },
+      buildProofLevel: 'FRAMEWORK_BUILD_PASSED',
+      adoptionTier: 'PRODUCTION_ELIGIBLE',
+      sourceRenderProvenance: {
+        sourceContentHash: sampleRec.revision.contentDigest,
+        emittedJsHash: sha256({ js: sampleRec.revision.revisionId }),
+        runtimeKind: 'REACT_DOM',
+        mountedExport: sampleRec.componentName,
+        propsJson: '{}',
+        fixturePropsHash: sha256('{}'),
+        phase09VarsHash: dsFpUnit,
+        designSystemHash: dsFpUnit,
+        reactVersion: '19.2.0',
+        reactDomVersion: '19.2.0',
+        buildTool: 'esbuild@0.28.2',
+      },
+      sandboxExecutionEvidence: {
+        sessionId: `SBX-${sbxUnit5Digest.slice(0, 12).toUpperCase()}`,
+        ...sbxUnit5Base,
+        stagesExecuted: [...sbxUnit5Base.stagesExecuted],
+        sessionDigest: sbxUnit5Digest,
+      },
+      baselineApprovals: [aprUnit5],
       limitations: ['Unit stub.'],
+    };
+    const repHash = computeCanonicalReportHash(baseGoodPayload);
+    const baseGoodReport: ComponentVerificationReport = {
+      verificationId: `VER-${repHash.slice(0, 12).toUpperCase()}`,
+      reportHash: repHash,
+      ...baseGoodPayload,
     };
     const policies = {
       licensePolicyVersion: sampleRec.licenseEvaluation.policyVersion,

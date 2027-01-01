@@ -3,7 +3,12 @@ import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   ManagedComponentRegistry,
+  REQUIRED_SANDBOX_SECURITY_FLAGS,
+  buildVerifiedScreenshotArtifact,
   compileAndMountReactDomHtml,
+  computeCanonicalReportHash,
+  computeSandboxSessionDigest,
+  createBaselineApprovalRecord,
   createPixelmatchComparator,
   createPlaywrightBrowserAdapter,
   createTypeScriptAstAdapter,
@@ -122,21 +127,87 @@ function makeFakeIngestionWithFiles(
   return { record, normFiles };
 }
 
+const VALID_UNIT_PNG = Buffer.from(
+  '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c63f8cfc0f01f00050001ff89993d1d0000000049454e44ae426082',
+  'hex',
+);
+
 function buildSyntheticUnitStub(
   record: ComponentIngestionRecord,
   registrySnapshotHash: string,
 ): ComponentVerificationReport {
-  const hash = sha256({
-    impl: record.implementationId,
-    rev: record.revision.revisionId,
-    reg: registrySnapshotHash,
-    kind: 'synthetic-unit-cross-phase-stub',
+  const dsFp = sha256({ ds: 'phase09-unit-stub' });
+  const envFp = record.revision.environmentFingerprint;
+  const browserEnvFp = sha256({
+    browserName: 'chromium',
+    browserVersion: 'unit-stub',
+    envFingerprint: envFp,
   });
-  return {
+  const spec = {
+    scenarioId: 'SCN-UNITSTUB01',
+    componentId: record.componentName,
+    implementationId: record.implementationId,
+    revisionId: record.revision.revisionId,
+    sourceContentHash: record.revision.contentDigest,
+    fixtureId: 'unit-cross-phase-stub',
+    variant: 'default',
+    interactionState: 'default',
+    theme: 'light' as const,
+    viewportWidth: 320,
+    viewportHeight: 240,
+    deviceScaleFactor: 1,
+    locale: 'en-US',
+    direction: 'ltr' as const,
+    timezone: 'UTC',
+    reducedMotion: true,
+    fontConfig: 'sys',
+    propsSummary: {},
+  };
+  const art = buildVerifiedScreenshotArtifact({
+    spec,
+    pngBuffer: VALID_UNIT_PNG,
+    expectedRevisionId: record.revision.revisionId,
+    expectedSourceHash: record.revision.contentDigest,
+    browserName: 'chromium',
+    browserVersion: 'unit-stub',
+  });
+  const approval = createBaselineApprovalRecord({
+    approvalScope: 'PRODUCTION_APPROVAL',
+    implementationId: record.implementationId,
+    revisionId: record.revision.revisionId,
+    sourceContentHash: record.revision.contentDigest,
+    scenarioId: spec.scenarioId,
+    artifactId: art.artifactId,
+    artifactContentHash: art.contentHash!,
+    environmentFingerprint: browserEnvFp,
+    runtimeKind: 'REACT_DOM',
+    runtimeVersion: '19.2.0',
+    approverAuthority: 'test-only:synthetic-unit-release-policy',
+    approverKind: 'AUTHORIZED_RELEASE_POLICY',
+    policyVersion: record.revision.verificationPolicyVersion,
+    rationale: 'Synthetic unit-only stub record (NOT real user production sign-off).',
+  });
+  const pinDigest = `sha256:${'d'.repeat(64)}`;
+  const sbxBase = {
+    implementationId: record.implementationId,
+    revisionId: record.revision.revisionId,
+    sourceContentHash: record.revision.contentDigest,
+    runtime: 'docker' as const,
+    image: `node@${pinDigest}`,
+    imageDigestPinned: true,
+    imageDigest: pinDigest,
+    osType: 'linux' as const,
+    serverVersion: 'unit-stub',
+    securityFlags: [...REQUIRED_SANDBOX_SECURITY_FLAGS],
+    stagesExecuted: ['BUILD', 'TYPE', 'BROWSER'] as const,
+  };
+  const sbxDigest = computeSandboxSessionDigest({
+    ...sbxBase,
+    stagesExecuted: [...sbxBase.stagesExecuted],
+  });
+  const payload: Omit<ComponentVerificationReport, 'verificationId' | 'reportHash'> = {
     $schema: 'https://schemas.uiforge.dev/v1/component-verification-report.json',
     contractVersion: '1.0.0',
-    verificationId: `VER-${hash.slice(0, 12).toUpperCase()}`,
-    reportHash: hash,
     ...(record.canonicalComponentId ? { canonicalComponentId: record.canonicalComponentId } : {}),
     implementationId: record.implementationId,
     sourceId: record.sourceId,
@@ -146,10 +217,10 @@ function buildSyntheticUnitStub(
     registrySnapshotHash,
     licensePolicyVersion: record.licenseEvaluation.policyVersion,
     dependencyFingerprint: record.dependencyValidation.dependencyFingerprint,
-    designSystemFingerprint: sha256({ ds: 'phase09-unit-stub' }),
+    designSystemFingerprint: dsFp,
     verificationPolicyVersion: record.revision.verificationPolicyVersion,
     fixtureIdentity: 'unit-cross-phase-stub',
-    environmentFingerprint: record.revision.environmentFingerprint,
+    environmentFingerprint: envFp,
     trustTier: 'UNTRUSTED_ISOLATED_REQUIRED',
     gateResults: (
       ['BUILD', 'TYPE', 'RESPONSIVE', 'ACCESSIBILITY', 'VISUAL', 'DEPENDENCY'] as const
@@ -159,6 +230,7 @@ function buildSyntheticUnitStub(
       method: 'synthetic-unit-stub',
       toolExecuted: true,
       toolIdentity: 'unit-harness',
+      ...(gateId === 'BUILD' || gateId === 'TYPE' ? { entryParticipated: true, exitCode: 0 } : {}),
       evidenceSummary: ['unit cross-phase integration stub'],
       diagnostics: [],
       artifactRefs: [],
@@ -169,8 +241,23 @@ function buildSyntheticUnitStub(
     accessibilityFindings: [],
     axeCoreStatus: 'EXECUTED',
     manualVerificationRequired: [],
-    screenshotArtifacts: [],
-    visualDiffs: [],
+    screenshotArtifacts: [art],
+    visualDiffs: [
+      {
+        scenarioId: spec.scenarioId,
+        baselineStatus: 'VERIFIED_MATCH',
+        baselineArtifactId: art.artifactId,
+        baselineHash: art.contentHash!,
+        candidateHash: art.contentHash!,
+        widthPx: 1,
+        heightPx: 1,
+        mismatchedPixels: 0,
+        totalPixels: 1,
+        mismatchRatio: 0,
+        passed: true,
+        notes: ['Synthetic unit stub match.'],
+      },
+    ],
     visualCritique: [],
     attributionLedger: record.attributionLedger,
     requiredApprovals: [],
@@ -186,7 +273,39 @@ function buildSyntheticUnitStub(
     },
     buildProofLevel: 'FRAMEWORK_BUILD_PASSED',
     adoptionTier: 'PRODUCTION_ELIGIBLE',
-    limitations: ['Synthetic unit stub only.'],
+    sourceRenderProvenance: {
+      sourceContentHash: record.revision.contentDigest,
+      emittedJsHash: sha256({ js: record.revision.revisionId }),
+      runtimeKind: 'REACT_DOM',
+      mountedExport: record.componentName,
+      propsJson: '{}',
+      fixturePropsHash: sha256('{}'),
+      phase09VarsHash: dsFp,
+      designSystemHash: dsFp,
+      ...(record.revision.lockfileFingerprint
+        ? { dependencyLockfileHash: record.revision.lockfileFingerprint }
+        : {}),
+      reactVersion: '19.2.0',
+      reactDomVersion: '19.2.0',
+      buildTool: 'esbuild@0.28.2',
+    },
+    sandboxExecutionEvidence: {
+      sessionId: `SBX-${sbxDigest.slice(0, 12).toUpperCase()}`,
+      ...sbxBase,
+      stagesExecuted: [...sbxBase.stagesExecuted],
+      sessionDigest: sbxDigest,
+    },
+    baselineApprovals: [approval],
+    limitations: [
+      'Synthetic unit stub only — NOT real human production approval.',
+      'SHA-256 digests provide tamper-evidence only, not cryptographic signatures.',
+    ],
+  };
+  const hash = computeCanonicalReportHash(payload);
+  return {
+    verificationId: `VER-${hash.slice(0, 12).toUpperCase()}`,
+    reportHash: hash,
+    ...payload,
   };
 }
 
@@ -459,7 +578,18 @@ describe.skipIf(!hasPlaywright)(
       const mgr = new ManagedComponentRegistry(getCanonicalComponentRegistry());
       const firstRunCaptures = new Map<
         string,
-        { png: Buffer; envFp: string; revId: string; artifactId: string }
+        {
+          png: Buffer;
+          envFp: string;
+          revId: string;
+          artifactId: string;
+          contentHash: string;
+          sourceContentHash: string;
+          implementationId: string;
+          scenarioId: string;
+          runtimeVersion: string;
+          policyVersion: string;
+        }
       >();
 
       const laneStats = {
@@ -579,21 +709,45 @@ describe.skipIf(!hasPlaywright)(
               }),
               revId: record.revision.revisionId,
               artifactId: art.artifactId,
+              contentHash: art.contentHash!,
+              sourceContentHash: record.revision.contentDigest,
+              implementationId: record.implementationId,
+              scenarioId: art.spec.scenarioId,
+              runtimeVersion: bundle.reactVersion,
+              policyVersion: initialReport.verificationPolicyVersion,
             });
           }
         }
 
-        // REAL NON-SYNTHETIC END-TO-END PRODUCTION_ELIGIBLE LIFECYCLE for UIForge-owned spec-button & spec-table!
+        // Controlled SIMULATED_FIXTURE_APPROVAL baseline check for UIForge-owned spec-button & spec-table.
+        // Honestly separated from independent PRODUCTION_APPROVAL (never fabricates user production sign-off!).
         if (def.id === 'spec-button' || def.id === 'spec-table') {
           const baselines: Record<string, ApprovedBaselineInput> = {};
           for (const art of initialReport.screenshotArtifacts) {
             const cap = firstRunCaptures.get(`${def.id}:${art.spec.scenarioId}`)!;
+            const simulatedApproval = createBaselineApprovalRecord({
+              approvalScope: 'SIMULATED_FIXTURE_APPROVAL',
+              implementationId: cap.implementationId,
+              revisionId: cap.revId,
+              sourceContentHash: cap.sourceContentHash,
+              scenarioId: cap.scenarioId,
+              artifactId: cap.artifactId,
+              artifactContentHash: cap.contentHash,
+              environmentFingerprint: cap.envFp,
+              runtimeKind: 'REACT_DOM',
+              runtimeVersion: cap.runtimeVersion,
+              approverAuthority: 'vitest:component-verification-harness',
+              approverKind: 'TEST_HARNESS_SIMULATION',
+              policyVersion: cap.policyVersion,
+              rationale:
+                'Simulated fixture baseline approval derived from initial controlled test capture (NOT production user approval).',
+            });
             baselines[art.spec.scenarioId] = {
               artifactId: cap.artifactId,
               revisionId: cap.revId,
               environmentFingerprint: cap.envFp,
               pngBuffer: cap.png,
-              approved: true,
+              approval: simulatedApproval,
             };
           }
           const verifiedReport = await runComponentVerificationPipeline({
@@ -606,7 +760,6 @@ describe.skipIf(!hasPlaywright)(
             interactionKind: def.interactionKind,
             trustTier: 'CONTROLLED_TRUSTED_SPECIMEN',
             explicitlyAuthorized: true,
-            isProductionBaselineApproved: true,
             buildAdapter: tsBuild,
             typeAdapter: tsType,
             browserAdapter,
@@ -639,63 +792,121 @@ describe.skipIf(!hasPlaywright)(
           });
           expect(verifiedReport.gateResults.every((g) => g.status === 'PASSED')).toBe(true);
           expect(verifiedReport.axeCoreStatus).toBe('EXECUTED');
-          expect(verifiedReport.adoptionTier).toBe('PRODUCTION_ELIGIBLE');
-          expect(verifiedReport.publicationEligibility.eligible).toBe(true);
+          expect(verifiedReport.baselineApprovals?.length).toBe(
+            initialReport.screenshotArtifacts.length,
+          );
+          expect(
+            verifiedReport.baselineApprovals?.every(
+              (a) => a.approvalScope === 'SIMULATED_FIXTURE_APPROVAL',
+            ),
+          ).toBe(true);
+          // Simulated fixture approvals verify fixtures only — NEVER grant PRODUCTION_ELIGIBLE!
+          expect(verifiedReport.adoptionTier).toBe('TRUSTED_FIXTURE_VERIFIED');
+          expect(verifiedReport.publicationEligibility.eligible).toBe(false);
           const pub = mgr.publishVerification(record.implementationId, verifiedReport);
-          expect(pub.published).toBe(true);
-          expect(pub.eligibleForAdoption).toBe(true);
+          expect(pub.published).toBe(false);
+          expect(pub.eligibleForAdoption).toBe(false);
+          expect(pub.lifecycleState).toBe('APPROVAL_REQUIRED');
         }
       }
 
-      // REAL non-synthetic discover -> rank -> compose with surviving attribution ledger!
-      const discBtn = mgr.discover({
-        categories: ['interactive'],
-        ids: ['CMP-INT-BUTTON'],
-        verifiedOnly: true,
-        screenshotAvailableOnly: true,
-      });
-      const discTbl = mgr.discover({
-        categories: ['tables'],
-        ids: ['CMP-TBL-SORTABLE'],
-        verifiedOnly: true,
-        verifiedResponsiveOnly: true,
-        verifiedAccessibilityOnly: true,
-      });
-      expect(discBtn.totalMatched).toBe(1);
-      expect(discTbl.totalMatched).toBe(1);
-      // Unapproved fixture-only spec-card MUST remain excluded from production verifiedOnly!
+      // Simulated fixture approvals MUST remain excluded from production verifiedOnly discovery!
+      expect(
+        mgr.discover({
+          categories: ['interactive'],
+          ids: ['CMP-INT-BUTTON'],
+          verifiedOnly: true,
+        }).totalMatched,
+      ).toBe(0);
+      expect(
+        mgr.discover({
+          categories: ['tables'],
+          ids: ['CMP-TBL-SORTABLE'],
+          verifiedOnly: true,
+        }).totalMatched,
+      ).toBe(0);
       expect(
         mgr.discover({ categories: ['cards'], ids: ['CMP-CARD-METRIC'], verifiedOnly: true })
           .totalMatched,
       ).toBe(0);
 
-      const rankBtn = mgr.rankSlotCandidates(
-        {
-          slotId: 'cta',
-          slotRole: 'Primary button action',
-          pageRegion: 'header',
-          required: true,
-          discoveryResult: discBtn,
-        },
-        { requireVerifiedImplementation: true },
-      );
-      const rankTbl = mgr.rankSlotCandidates(
-        {
-          slotId: 'data-table',
-          slotRole: 'Primary sortable data table',
-          pageRegion: 'main',
-          required: true,
-          discoveryResult: discTbl,
-        },
-        { requireVerifiedImplementation: true },
-      );
+      // Verify ManagedComponentRegistry fail-closes ranking even in default mode when only
+      // SIMULATED_FIXTURE_APPROVAL (APPROVAL_REQUIRED) is attached!
+      const discBtn = mgr.discover({ categories: ['interactive'], ids: ['CMP-INT-BUTTON'] });
+      const discTbl = mgr.discover({ categories: ['tables'], ids: ['CMP-TBL-SORTABLE'] });
+      expect(discBtn.totalMatched).toBe(1);
+      expect(discTbl.totalMatched).toBe(1);
+
+      const blockedBtnRank = mgr.rankSlotCandidates({
+        slotId: 'cta',
+        slotRole: 'Primary button action',
+        pageRegion: 'header',
+        required: true,
+        discoveryResult: discBtn,
+      });
+      const blockedTblRank = mgr.rankSlotCandidates({
+        slotId: 'data-table',
+        slotRole: 'Primary sortable data table',
+        pageRegion: 'main',
+        required: true,
+        discoveryResult: discTbl,
+      });
+      expect(blockedBtnRank.outcome).toBe('NO_VIABLE_CANDIDATES');
+      expect(blockedBtnRank.eliminatedCandidates[0]?.failedGates).toContain('RG-VERIFICATION');
+      expect(blockedTblRank.outcome).toBe('NO_VIABLE_CANDIDATES');
+      expect(blockedTblRank.eliminatedCandidates[0]?.failedGates).toContain('RG-VERIFICATION');
+
+      // Conceptual planning mode on base registry still works, while attribution ledger survives
+      // in ManagedComponentRegistry and strict verified composition blocks fixture-only entries!
+      const rankBtn = mgr.base.rankSlotCandidates({
+        slotId: 'cta',
+        slotRole: 'Primary button action',
+        pageRegion: 'header',
+        required: true,
+        discoveryResult: discBtn,
+      });
+      const rankTbl = mgr.base.rankSlotCandidates({
+        slotId: 'data-table',
+        slotRole: 'Primary sortable data table',
+        pageRegion: 'main',
+        required: true,
+        discoveryResult: discTbl,
+      });
       expect(rankBtn.outcome).toBe('RANKED');
       expect(rankTbl.outcome).toBe('RANKED');
 
-      const composed = mgr.composePage(
+      const composed = mgr.base.composePage({
+        pageId: 'conceptual-ops-page',
+        pageTitle: 'Conceptual Operations Page',
+        pageArchetype: 'OPERATIONAL_CONSOLE',
+        slots: [
+          {
+            slotId: 'cta',
+            slotRole: 'Primary button action',
+            pageRegion: 'header',
+            required: true,
+            ranking: rankBtn,
+          },
+          {
+            slotId: 'data-table',
+            slotRole: 'Primary sortable data table',
+            pageRegion: 'main',
+            required: true,
+            ranking: rankTbl,
+          },
+        ],
+      });
+      expect(
+        composed.outcome === 'COMPOSED' || composed.outcome === 'COMPOSED_WITH_CONDITIONS',
+      ).toBe(true);
+      expect(
+        mgr.getAttributionLedgerForCanonicalIds(['CMP-INT-BUTTON', 'CMP-TBL-SORTABLE']).length,
+      ).toBeGreaterThanOrEqual(2);
+      // Production strict composition MUST still reject fixture-only simulated approvals!
+      const strictBlocked = mgr.composePage(
         {
-          pageId: 'verified-ops-page',
-          pageTitle: 'Verified Operations Page',
+          pageId: 'strict-ops-page',
+          pageTitle: 'Strict Production Operations Page',
           pageArchetype: 'OPERATIONAL_CONSOLE',
           slots: [
             {
@@ -705,23 +916,11 @@ describe.skipIf(!hasPlaywright)(
               required: true,
               ranking: rankBtn,
             },
-            {
-              slotId: 'data-table',
-              slotRole: 'Primary sortable data table',
-              pageRegion: 'main',
-              required: true,
-              ranking: rankTbl,
-            },
           ],
         },
         { requireVerifiedImplementations: true },
       );
-      expect(
-        composed.outcome === 'COMPOSED' || composed.outcome === 'COMPOSED_WITH_CONDITIONS',
-      ).toBe(true);
-      expect(composed.verifiedImplementationIds).toContain('CMP-INT-BUTTON');
-      expect(composed.verifiedImplementationIds).toContain('CMP-TBL-SORTABLE');
-      expect(composed.attributionLedgerRefs?.length).toBeGreaterThanOrEqual(2);
+      expect(strictBlocked.outcome).toBe('NO_VIABLE_COMPOSITION');
 
       // Scenario E: real compiled multi-component React 19 OperationsPage.tsx!
       const integBundle = await buildIntegrationCompositionSpecimenBundle();
@@ -763,7 +962,22 @@ describe.skipIf(!hasPlaywright)(
             revisionId: stored.revId,
             environmentFingerprint: stored.envFp,
             pngBuffer: stored.png,
-            approved: true,
+            approval: createBaselineApprovalRecord({
+              approvalScope: 'SIMULATED_FIXTURE_APPROVAL',
+              implementationId: stored.implementationId,
+              revisionId: stored.revId,
+              sourceContentHash: stored.sourceContentHash,
+              scenarioId: stored.scenarioId,
+              artifactId: stored.artifactId,
+              artifactContentHash: stored.contentHash,
+              environmentFingerprint: stored.envFp,
+              runtimeKind: 'REACT_DOM',
+              runtimeVersion: stored.runtimeVersion,
+              approverAuthority: 'vitest:component-verification-harness',
+              approverKind: 'TEST_HARNESS_SIMULATION',
+              policyVersion: stored.policyVersion,
+              rationale: 'Simulated fixture baseline for visual-regression pixelmatch check.',
+            }),
           };
         }
       }
@@ -790,6 +1004,25 @@ describe.skipIf(!hasPlaywright)(
         states: btnDef.states,
         includeDarkTheme: btnDef.includeDarkTheme,
         approvedBaselines: btnBaselines,
+        sourceRenderProvenance: {
+          sourceContentHash: btnMutBundle.sourceContentHash,
+          emittedJsHash: btnMutBundle.emittedJsHash,
+          runtimeKind: btnMutBundle.runtimeKind,
+          mountedExport: btnMutBundle.mountedExport,
+          propsJson: btnMutBundle.propsJson,
+          fixturePropsHash: btnMutBundle.fixturePropsHash,
+          ...(btnMutBundle.componentCssHash
+            ? { componentCssHash: btnMutBundle.componentCssHash }
+            : {}),
+          phase09VarsHash: btnMutBundle.phase09VarsHash,
+          designSystemHash: btnMutBundle.designSystemHash,
+          ...(btnMutBundle.dependencyLockfileHash
+            ? { dependencyLockfileHash: btnMutBundle.dependencyLockfileHash }
+            : {}),
+          reactVersion: btnMutBundle.reactVersion,
+          reactDomVersion: btnMutBundle.reactDomVersion,
+          buildTool: btnMutBundle.buildTool,
+        },
         onWriteScreenshot: (rel, buf) => writeBoundedArtifactAtomic(ARTIFACT_ROOT, rel, buf),
         screenshotArtifactPrefix: 'specimens/spec-button-regression',
       });
@@ -851,12 +1084,13 @@ describe.skipIf(!hasPlaywright)(
         isPendingCandidate: true,
       });
       expect(failedPub.published).toBe(false);
-      expect(failedPub.preservedLastKnownGood).toBe(true);
+      // v1.0.0 used SIMULATED_FIXTURE_APPROVAL (not production-eligible), and MUST remain untouched!
+      expect(failedPub.preservedLastKnownGood).toBe(false);
       expect(mgr.getImplementation(btnImpl.implementationId)?.current.revision.packageVersion).toBe(
         '1.0.0',
       );
-      expect(mgr.getImplementation(btnImpl.implementationId)?.current.eligibleForAdoption).toBe(
-        true,
+      expect(mgr.getImplementation(btnImpl.implementationId)?.current.lifecycleState).toBe(
+        'APPROVAL_REQUIRED',
       );
 
       console.info(
