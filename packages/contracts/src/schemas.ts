@@ -7599,3 +7599,74 @@ export const PageCompositionRequestSchema = z
   })
   .strict();
 export type PageCompositionRequest = z.infer<typeof PageCompositionRequestSchema>;
+
+
+export const CompositionDependencyLedgerEntrySchema = z
+  .object({
+    packageName: z.string().min(1),
+    kind: z.enum(['REQUIRED', 'OPTIONAL', 'PEER']),
+    localAvailability: z.enum(['INSTALLED', 'NOT_INSTALLED', 'UNKNOWN']),
+    approvalRequired: z.boolean(),
+    candidateId: z.string().optional(),
+    spdxId: z.string().optional(),
+    usedByComponentIds: z.array(ComponentIdSchema).min(1),
+    versionConflicts: z.array(z.string().min(1)),
+  })
+  .strict();
+export type CompositionDependencyLedgerEntry = z.infer<
+  typeof CompositionDependencyLedgerEntrySchema
+>;
+
+export const ComposedSlotAssignmentSchema = z
+  .object({
+    slotId: z.string().min(1),
+    slotRole: z.string().min(1),
+    pageRegion: z.enum([
+      'header',
+      'sidebar',
+      'hero',
+      'main',
+      'aside',
+      'footer',
+      'overlay-layer',
+      'inline',
+    ]),
+    componentId: ComponentIdSchema,
+    componentName: z.string().min(1),
+    locked: z.boolean(),
+    rankingScore: z.number().finite().min(0).max(10),
+    rankingRank: z.number().int().positive().optional(),
+    requiredChildIds: z.array(ComponentIdSchema),
+    tokenRoles: z.array(z.string().min(1)),
+    requirementIds: z.array(z.string().min(1)),
+  })
+  .strict();
+export type ComposedSlotAssignment = z.infer<typeof ComposedSlotAssignmentSchema>;
+
+export const CompositionSearchReportSchema = z
+  .object({
+    strategy: z.enum(['EXACT_EXHAUSTIVE', 'ADAPTIVE_BEAM']),
+    exactnessClaim: z.enum([
+      'PROVEN_OPTIMAL',
+      'BOUNDED_NOT_PROVEN_OPTIMAL',
+      'INCOMPLETE_DUE_TO_BUDGET',
+    ]),
+    budgetExhausted: z.boolean(),
+    statesExplored: z.number().int().nonnegative(),
+    statesPruned: z.number().int().nonnegative(),
+    cartesianSpaceEstimate: z.number().finite().nonnegative(),
+    truncatedSlots: z.array(z.string().min(1)),
+    expansionPasses: z.number().int().positive(),
+    optimalityGap: z.number().finite().min(0).nullable(),
+    greedyComparison: z
+      .object({
+        feasible: z.boolean(),
+        totalScore: z.number().finite().min(0).max(10).nullable(),
+        scoreDelta: z.number().finite().nullable(),
+        differedSlots: z.array(z.string().min(1)),
+      })
+      .strict(),
+    notes: z.array(z.string().min(1)),
+  })
+  .strict();
+export type CompositionSearchReport = z.infer<typeof CompositionSearchReportSchema>;
