@@ -57,7 +57,12 @@ import {
   ComponentIdSchema,
   ComponentDescriptorSchema,
   ComponentQuerySchema,
+  ComponentRankingResultSchema,
   ComponentRegistrySnapshotSchema,
+  CompositionDecisionRecordSchema,
+  MultiSlotRankingResultSchema,
+  RankingWeightsSchema,
+  RawRankingWeightsSchema,
   ComponentMetadataProfileSchema,
   DiscoveryQuerySchema,
   DiscoveryResultSchema,
@@ -2354,6 +2359,59 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
     expect(() =>
       MetadataCoverageReportSchema.parse({
         totalComponents: -1,
+      }),
+    ).toThrow();
+  });
+
+  it('validates Contract 47 (Ranking) and Contract 48 (Composition) schemas and rejects malformed payloads', () => {
+    const validWeights = RankingWeightsSchema.parse({
+      functionalSuitability: 0.25,
+      designCompatibility: 0.15,
+      technicalCompatibility: 0.15,
+      accessibility: 0.15,
+      responsiveness: 0.1,
+      customization: 0.08,
+      dependencyCost: 0.07,
+      maintenanceStatus: 0.05,
+    });
+    expect(validWeights.functionalSuitability).toBe(0.25);
+    expect(
+      RawRankingWeightsSchema.parse({
+        ...validWeights,
+        accessibility: 1e9,
+      }).accessibility,
+    ).toBe(1e9);
+    expect(() =>
+      RawRankingWeightsSchema.parse({
+        ...validWeights,
+        accessibility: -1,
+      }),
+    ).toThrow();
+    expect(() =>
+      RankingWeightsSchema.parse({
+        ...validWeights,
+        customization: -0.05,
+      }),
+    ).toThrow();
+    expect(() =>
+      RankingWeightsSchema.parse({
+        ...validWeights,
+        unknownKey: 0.1,
+      }),
+    ).toThrow();
+    expect(() =>
+      ComponentRankingResultSchema.parse({
+        rankingId: 'BAD-ID',
+      }),
+    ).toThrow();
+    expect(() =>
+      MultiSlotRankingResultSchema.parse({
+        slotRankings: [],
+      }),
+    ).toThrow();
+    expect(() =>
+      CompositionDecisionRecordSchema.parse({
+        decisionId: 'DDR-0123456789AB',
       }),
     ).toThrow();
   });
