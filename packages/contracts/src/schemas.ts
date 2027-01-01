@@ -7220,13 +7220,41 @@ export const RankingProjectContextSchema = z
   .strict();
 export type RankingProjectContext = z.infer<typeof RankingProjectContextSchema>;
 
+export const SlotPageRegionSchema = z.enum([
+  'header',
+  'sidebar',
+  'hero',
+  'main',
+  'aside',
+  'footer',
+  'overlay-layer',
+  'inline',
+]);
+export type SlotPageRegion = z.infer<typeof SlotPageRegionSchema>;
+
+export const SlotOrientationSchema = z.enum(['HORIZONTAL', 'VERTICAL', 'ANY']);
+export type SlotOrientation = z.infer<typeof SlotOrientationSchema>;
+
+export const SlotPlacementCompatibilityClassSchema = z.enum([
+  'DIRECTLY_COMPATIBLE',
+  'SUPPORTED_ADAPTATION',
+  'CONDITIONAL_ADAPTATION',
+  'UNKNOWN_COMPATIBILITY',
+  'INCOMPATIBLE',
+]);
+export type SlotPlacementCompatibilityClass = z.infer<typeof SlotPlacementCompatibilityClassSchema>;
+
 export const RankingSlotRequestSchema = z
   .object({
     slotId: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/),
     slotRole: z.string().min(2).max(120),
-    pageRegion: z
-      .enum(['header', 'sidebar', 'hero', 'main', 'aside', 'footer', 'overlay-layer', 'inline'])
-      .optional(),
+    pageRegion: SlotPageRegionSchema.optional(),
+    orientation: SlotOrientationSchema.optional(),
+    preferredRegions: z.array(SlotPageRegionSchema).optional(),
+    prohibitedRegions: z.array(SlotPageRegionSchema).optional(),
+    containerWidthPx: z.number().int().positive().max(10000).optional(),
+    isReadOnlySimpleSlot: z.boolean().optional(),
+    allowAdaptedPlacement: z.boolean().optional(),
     required: z.boolean().default(true),
     expectedCategory: ComponentCategoryIdSchema.optional(),
     requiredCapabilities: z.array(z.string().min(1).max(80)).optional(),
