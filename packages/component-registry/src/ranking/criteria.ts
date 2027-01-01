@@ -612,6 +612,76 @@ export function evaluateEightCriteria(
   }
 
   // =========================================================================
+  // 5. RESPONSIVENESS (default 10%)
+  // =========================================================================
+  {
+    const r = m?.responsive;
+    let score = 5.5;
+    const evidence: string[] = [];
+    const positive: string[] = [];
+    const negative: string[] = [];
+    const missing: string[] = [];
+
+    const targets = [...(req.requiredResponsive ?? []), ...(req.preferredResponsive ?? [])];
+    if (targets.length > 0) {
+      const hits = targets.filter((t) => checkResponsiveCapability(d, t));
+      const ratio = hits.length / targets.length;
+      score += ratio * 2.4 - (1 - ratio) * 1.5;
+      evidence.push(`responsiveHits=${hits.length}/${targets.length}`);
+      if (hits.length > 0)
+        posNote(positive, `Supports designed responsive behaviors: ${hits.join(', ')}.`);
+      if (hits.length < targets.length) {
+        posNote(
+          negative,
+          `Missing responsive behavior(s): ${targets.filter((t) => !checkResponsiveCapability(d, t)).join(', ')}.`,
+        );
+      }
+    }
+
+    if (r) {
+      evidence.push(`reflow=${r.reflowStrategy}`);
+      if (r.touchFriendly) {
+        score += 0.6;
+        posNote(positive, 'Touch-friendly ergonomics designed.');
+      } else {
+        score -= 0.4;
+        posNote(negative, 'touchFriendly=false (review target sizes for mobile/touch).');
+      }
+      if (r.containerQuerySuitable) {
+        score += 0.4;
+        posNote(positive, 'Suitable for container-query narrow adaptation.');
+      }
+      if (r.rtlSupport === 'DESIGNED_LOGICAL_PROPERTIES') {
+        score += 0.4;
+        posNote(positive, 'Uses logical CSS properties for RTL parity.');
+      }
+      if (r.verificationStatus === 'DESIGNED_BEHAVIOR' || r.verificationStatus === 'UNVERIFIED') {
+        missing.push(
+          `Responsive behavior status is '${r.verificationStatus}' (not browser-tested).`,
+        );
+      }
+    }
+
+    results.push(
+      buildEval({
+        criterion: 'responsiveness',
+        score,
+        weight: weights.responsiveness,
+        confidence: r?.verificationStatus === 'RUNTIME_TESTED' ? 'HIGH' : 'MEDIUM',
+        verificationStatus:
+          r?.verificationStatus === 'RUNTIME_TESTED' ? 'PROJECT_VERIFIED' : 'STATIC_METADATA',
+        evidence,
+        positiveFactors: positive,
+        negativeFactors: negative,
+        missingEvidence: missing,
+        relevantConstraints: [],
+        rationale:
+          'Evaluates narrow-container adaptation, reflow strategy, touch ergonomics, container queries, and RTL logical properties.',
+      }),
+    );
+  }
+
+  // =========================================================================
 
   return results;
 }
