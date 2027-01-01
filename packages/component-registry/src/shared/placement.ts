@@ -281,5 +281,102 @@ export function evaluateSlotPlacementCompatibility(
     };
   }
 
+  // 3g. Granularity mismatches (dashboard in table, card in checkout, checkout in form field, product detail in card)
+  if (
+    isDashboardShell &&
+    (wantsFocusedTable || wantsAnalyticalChart || wantsBasicFormField || wantsInteractiveForm)
+  ) {
+    return {
+      status: 'INCOMPATIBLE',
+      reason: `Full dashboard shell '${d.name}' cannot substitute for a focused atomic/pattern slot ('${input.slotRole}').`,
+      evidence: [...evidence, 'shellVsFocusedSlot=true'],
+    };
+  }
+  if (isStaticCard && wantsCheckout) {
+    return {
+      status: 'INCOMPATIBLE',
+      reason: `Card component '${d.name}' cannot replace a full-page checkout workflow.`,
+      evidence: [...evidence, 'cardVsCheckout=true'],
+    };
+  }
+  if (isCheckoutFlow && wantsBasicFormField) {
+    return {
+      status: 'INCOMPATIBLE',
+      reason: `Complete checkout flow '${d.name}' cannot fit inside a basic form-field slot.`,
+      evidence: [...evidence, 'checkoutVsField=true'],
+    };
+  }
+  if (isProductDetailPage && input.expectedCategory === 'cards') {
+    return {
+      status: 'INCOMPATIBLE',
+      reason: `Full product detail page '${d.name}' cannot substitute for a product card slot.`,
+      evidence: [...evidence, 'detailPageVsCard=true'],
+    };
+  }
+
+  // 3h. Semantic role replacements (KPI vs chart, tooltip vs modal, dialog vs inline helper, card vs form)
+  if (isKpiMetric && d.primaryCategory !== 'charts' && wantsAnalyticalChart) {
+    return {
+      status: 'INCOMPATIBLE',
+      reason: `KPI/metric readout '${d.name}' cannot replace an analytical chart visualization.`,
+      evidence: [...evidence, 'kpiVsChart=true'],
+    };
+  }
+  if (isOverlayNonModal && !isDrawerOrSheet && wantsModalDialog) {
+    return {
+      status: 'INCOMPATIBLE',
+      reason: `Non-modal overlay/tooltip '${d.name}' lacks modal focus-trap semantics required for a dialog slot.`,
+      evidence: [...evidence, 'overlayVsModal=true'],
+    };
+  }
+  if (isModalDialog && wantsInlineHelper) {
+    return {
+      status: 'INCOMPATIBLE',
+      reason: `Blocking modal dialog '${d.name}' cannot replace a non-blocking inline helper description.`,
+      evidence: [...evidence, 'modalVsInlineHelper=true'],
+    };
+  }
+  if (
+    isModalDialog &&
+    input.expectedCategory === 'forms' &&
+    !/\b(?:modal|dialog|popup)\b/i.test(roleLower)
+  ) {
+    return {
+      status: 'INCOMPATIBLE',
+      reason: `Modal wrapper '${d.name}' cannot substitute for standalone form slot '${input.slotRole}'.`,
+      evidence: [...evidence, 'modalVsStandaloneForm=true'],
+    };
+  }
+  if (isStaticCard && wantsInteractiveForm) {
+    return {
+      status: 'INCOMPATIBLE',
+      reason: `Static content card '${d.name}' cannot replace an interactive form workflow.`,
+      evidence: [...evidence, 'cardVsForm=true'],
+    };
+  }
+
+  // 3i. Interactive heavy grid replacing simple read-only list without justification
+  if (isHeavyGridOrTable && wantsReadOnlyList) {
+    return {
+      status: 'CONDITIONAL_ADAPTATION',
+      reason: `Heavy interactive table/grid '${d.name}' exceeds a simple read-only list requirement; prefer a lightweight list/description list unless sorting/filtering is required.`,
+      evidence: [...evidence, 'heavyGridVsSimpleList=true'],
+    };
+  }
+
+  // 3j. Required chart visualization inside insufficiently sized container
+  if (
+    (d.primaryCategory === 'charts' || input.hasVisualizationSpec) &&
+    input.containerWidthPx !== undefined &&
+    input.containerWidthPx < 240 &&
+    input.vizDataShape !== 'single-kpi'
+  ) {
+    return {
+      status: 'INCOMPATIBLE',
+      reason: `Container width ${input.containerWidthPx}px is too narrow (<240px) for legible chart '${d.name}'.`,
+      evidence: [...evidence, `containerWidthPx=${input.containerWidthPx}`],
+    };
+  }
+
   return { status: 'DIRECTLY_COMPATIBLE', reason: 'Compatible.', evidence };
 }
