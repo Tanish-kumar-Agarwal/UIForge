@@ -832,6 +832,102 @@ export function evaluateEightCriteria(
   }
 
   // =========================================================================
+  // 7. DEPENDENCY COST (default 7%)
+  // =========================================================================
+  {
+    const depEval = evaluateDependencyStatus(d, installedDeps);
+    let score = 9.0;
+    const evidence: string[] = [`adoptionReadiness=${depEval.status}`];
+    const positive: string[] = [];
+    const negative: string[] = [];
+    const missing: string[] = [];
+    const constraints: string[] = [];
+
+    const reqDeps = m?.dependencyProfile.requiredDependencies ?? [];
+    const optDeps = m?.dependencyProfile.optionalDependencies ?? [];
+    const peerDeps = m?.dependencyProfile.peerDependencies ?? [];
+    const totalDeclared = Math.max(d.runtimeDependencies.length, reqDeps.length + optDeps.length);
+
+    if (!depEval.hasExternalDeps) {
+      score = 9.4;
+      posNote(
+        positive,
+        'Zero external runtime dependencies (minimal bundle and supply-chain cost).',
+      );
+    } else if (depEval.status === 'IMMEDIATELY_COMPATIBLE') {
+      score = 8.4;
+      posNote(positive, 'All declared dependencies are already locally installed.');
+    } else if (depEval.status === 'OPTIONAL_INSTALL_AVAILABLE') {
+      score = Math.max(5.5, 7.6 - optDeps.length * 0.5);
+      posNote(positive, 'Core pattern works without installing optional package(s).');
+      posNote(negative, depEval.details);
+    } else if (depEval.status === 'APPROVAL_REQUIRED') {
+      score = Math.max(2.0, 4.6 - reqDeps.length * 0.7);
+      posNote(negative, depEval.details);
+      constraints.push('dependency-install-approval-required');
+    }
+
+    if (totalDeclared > 2) {
+      score -= Math.min(1.5, (totalDeclared - 2) * 0.4);
+      posNote(
+        negative,
+        `High incremental package footprint (${totalDeclared} declared dependencies).`,
+      );
+    }
+
+    // Version conflict inspection against projectContext.installedDepVersions
+    const versionMap = req.projectContext?.installedDepVersions ?? {};
+    for (const dep of [...reqDeps, ...optDeps, ...peerDeps]) {
+      const installedVer = versionMap[dep.packageName];
+      if (installedVer && dep.versionConstraint) {
+        if (!dep.versionConstraint.includes(installedVer.split('.')[0]!)) {
+          score -= 1.8;
+          posNote(
+            negative,
+            `Potential version mismatch for '${dep.packageName}': installed '${installedVer}' vs constraint '${dep.versionConstraint}'.`,
+          );
+          evidence.push(`versionConflict=${dep.packageName}`);
+        } else {
+          evidence.push(`versionAligned=${dep.packageName}:${installedVer}`);
+        }
+      }
+    }
+
+    if (m?.dependencyProfile.externalNetworkRequired) {
+      score -= 1.2;
+      posNote(negative, 'Requires external network assets/requests.');
+    }
+    if (d.license.status === 'APPROVED_WITH_RESTRICTIONS') {
+      score -= 1.0;
+      posNote(negative, 'Restricted optional candidate introduces legal/review overhead.');
+    }
+
+    if (totalDeclared > 0 && Object.keys(versionMap).length === 0) {
+      missing.push(
+        'No installedDepVersions map supplied for transitive version-conflict checking.',
+      );
+    }
+
+    results.push(
+      buildEval({
+        criterion: 'dependencyCost',
+        score,
+        weight: weights.dependencyCost,
+        confidence:
+          Object.keys(versionMap).length > 0 || !depEval.hasExternalDeps ? 'MEDIUM' : 'LOW',
+        verificationStatus: !depEval.hasExternalDeps ? 'CATALOGUE_VERIFIED' : 'STATIC_METADATA',
+        evidence,
+        positiveFactors: positive,
+        negativeFactors: negative,
+        missingEvidence: missing,
+        relevantConstraints: constraints,
+        rationale:
+          'Evaluates zero-dep advantage, already-installed reuse, optional vs required install burden, version conflicts, and external network overhead.',
+      }),
+    );
+  }
+
+  // =========================================================================
 
   return results;
 }
