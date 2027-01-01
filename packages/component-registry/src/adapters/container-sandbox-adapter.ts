@@ -80,6 +80,16 @@ export function probeContainerSandbox(): ContainerSandboxProbe {
         reason: 'Docker info returned empty server version.',
       };
     }
+    if (osType && osType.toLowerCase() !== 'linux') {
+      return {
+        available: false,
+        runtime: 'docker',
+        serverVersion,
+        osType,
+        ...(architecture ? { architecture } : {}),
+        reason: `Hardened sandbox flags (--cap-drop=ALL, --user=65534:65534, --tmpfs, node:24-alpine) require a Linux Docker daemon (found '${osType}').`,
+      };
+    }
     return {
       available: true,
       runtime: 'docker',
