@@ -644,6 +644,35 @@ export function evaluateCandidateHardGates(
   );
   if (!placementPass) failedGates.push('RG-PLACEMENT');
 
+  // 12. Phase 10.6–10.7 executable verification & lifecycle eligibility gate (non-compensable!)
+  const eligEntry = req.implementationEligibilityById?.[d.id];
+  let implVerFail: string | undefined;
+  let implVerStatus: 'VERIFIED' | 'VIOLATED' | 'UNVERIFIED' = 'UNVERIFIED';
+  if (eligEntry) {
+    if (!eligEntry.eligible) {
+      implVerFail = `Managed implementation ineligible (${eligEntry.lifecycleState}): ${eligEntry.reason}`;
+      implVerStatus = 'VIOLATED';
+    } else {
+      implVerStatus = 'VERIFIED';
+    }
+  } else if (req.requireVerifiedImplementation) {
+    implVerFail = `requireVerifiedImplementation=true, but '${d.id}' has no verified executable implementation.`;
+    implVerStatus = 'VIOLATED';
+  }
+  gates.push(
+    makeGate(
+      'RG-VERIFICATION',
+      'Managed implementation eligibility and mandatory Phase 10.7 verification status must pass when active or required.',
+      !implVerFail,
+      implVerStatus,
+      implVerFail ??
+        (eligEntry
+          ? `Verified implementation '${eligEntry.implementationId ?? d.id}' (${eligEntry.lifecycleState}).`
+          : 'Conceptual descriptor mode (no verified implementation required).'),
+    ),
+  );
+  if (implVerFail) failedGates.push('RG-VERIFICATION');
+
   return {
     passed: failedGates.length === 0,
     gates,
