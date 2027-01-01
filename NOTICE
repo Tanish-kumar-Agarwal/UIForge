@@ -7,6 +7,8 @@ This product includes software developed by the UIForge Project (https://uiforge
 Third-Party Software Acknowledgments & Licenses
 ===============================================================================
 
+--- A. Production Runtime Dependencies (Distributed) ---
+
 1. @modelcontextprotocol/sdk
    - License: MIT License
    - Upstream: https://github.com/modelcontextprotocol/typescript-sdk
@@ -16,11 +18,50 @@ Third-Party Software Acknowledgments & Licenses
    - Copyright (c) Colin McDonnell
    - Upstream: https://github.com/colinhacks/zod
 
-3. @axe-core/playwright (Planned Browser Verification Engine)
+3. TypeScript (used by @uiforge/project-analyzer AST parsing)
+   - License: Apache-2.0
+   - Copyright (c) Microsoft Corporation
+   - Upstream: https://github.com/microsoft/TypeScript
+
+--- B. Development & Verification-Only Tooling (devDependencies, Not Bundled) ---
+
+4. @axe-core/playwright (4.14.1) & axe-core (~4.14.1)
+   - Scope: devDependencies ONLY in @uiforge/component-registry (Phase 02.5 OS-A11Y-02).
+     NOTE: @axe-core/cli (OS-A11Y-01) is NOT installed pending legal counsel clearance.
    - License: Mozilla Public License Version 2.0 (MPL-2.0)
    - Copyright (c) Deque Systems, Inc.
-   - Upstream: https://github.com/dequelabs/axe-core-npm
-   - Notice: In compliance with Section 3 of MPL-2.0, any distributed Larger Works containing
-     Covered Software make source code available at the upstream repository cited above.
+   - Upstream: https://github.com/dequelabs/axe-core-npm | https://github.com/dequelabs/axe-core
+   - Notice: Weak file-level copyleft. Source code for Covered Software is available at
+     the upstream repositories cited above in compliance with MPL-2.0 Section 3.
+
+5. playwright (1.50.1)
+   - Scope: devDependencies ONLY in @uiforge/component-registry (Phase 02.5 OS-BROW-01).
+   - License: Apache-2.0
+   - Copyright (c) Microsoft Corporation
+   - Upstream: https://github.com/microsoft/playwright
+
+6. pixelmatch (7.1.0)
+   - Scope: devDependencies ONLY in @uiforge/component-registry (Phase 02.5 OS-VREG-01).
+   - License: ISC
+   - Copyright (c) Mapbox
+   - Upstream: https://github.com/mapbox/pixelmatch
+
+7. pngjs (7.0.0) & @types/pngjs (6.0.5)
+   - Scope: devDependencies ONLY in @uiforge/component-registry.
+   - License: MIT
+   - Upstream: https://github.com/lukeapage/pngjs
+
+8. react (19.2.0), react-dom (19.2.0), @types/react (19.2.0), @types/react-dom (19.2.0)
+   - Scope: devDependencies ONLY in @uiforge/component-registry (specimen runtime verification;
+     zero mandatory consumer runtime dependency per ADR-006).
+   - License: MIT
+   - Copyright (c) Meta Platforms, Inc. and affiliates.
+   - Upstream: https://github.com/facebook/react
+
+9. esbuild (0.28.2)
+   - Scope: devDependencies ONLY in @uiforge/component-registry (specimen browser bundling).
+   - License: MIT
+   - Copyright (c) Evan Wallace
+   - Upstream: https://github.com/evanw/esbuild
 
 ===============================================================================
