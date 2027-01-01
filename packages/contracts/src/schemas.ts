@@ -8452,6 +8452,78 @@ export const ExecutionTrustTierSchema = z.enum([
 ]);
 export type ExecutionTrustTier = z.infer<typeof ExecutionTrustTierSchema>;
 
+export const SandboxExecutionStageSchema = z.enum(['BUILD', 'TYPE', 'RUNTIME_BUNDLE', 'BROWSER']);
+export type SandboxExecutionStage = z.infer<typeof SandboxExecutionStageSchema>;
+
+/**
+ * Tamper-evident (non-cryptographically-signed) record of a verified, revision-bound
+ * OS-level container sandbox execution session. Detects accidental drift, stale reuse,
+ * foreign binding, or unhashed edits; does NOT replace external host attestation.
+ */
+export const SandboxExecutionEvidenceSchema = z
+  .object({
+    sessionId: z.string().regex(/^SBX-[A-F0-9]{12}$/),
+    implementationId: z.string().regex(/^IMP-[A-F0-9]{12}$/),
+    revisionId: z.string().regex(/^REV-[A-F0-9]{12}$/),
+    sourceContentHash: z.string().regex(/^[a-f0-9]{64}$/),
+    runtime: z.literal('docker'),
+    image: z.string().min(1).max(300),
+    imageDigestPinned: z.boolean(),
+    imageDigest: z
+      .string()
+      .regex(/^sha256:[a-f0-9]{64}$/)
+      .optional(),
+    osType: z.literal('linux'),
+    serverVersion: z.string().min(1).max(80),
+    securityFlags: z.array(z.string().min(1)).min(1),
+    stagesExecuted: z.array(SandboxExecutionStageSchema).min(1),
+    issuedAt: z.string().datetime().optional(),
+    sessionDigest: z.string().regex(/^[a-f0-9]{64}$/),
+  })
+  .strict();
+export type SandboxExecutionEvidence = z.infer<typeof SandboxExecutionEvidenceSchema>;
+
+export const BaselineApprovalScopeSchema = z.enum([
+  'SIMULATED_FIXTURE_APPROVAL',
+  'PRODUCTION_APPROVAL',
+]);
+export type BaselineApprovalScope = z.infer<typeof BaselineApprovalScopeSchema>;
+
+export const BaselineApproverKindSchema = z.enum([
+  'HUMAN_REVIEWER',
+  'AUTHORIZED_RELEASE_POLICY',
+  'TEST_HARNESS_SIMULATION',
+]);
+export type BaselineApproverKind = z.infer<typeof BaselineApproverKindSchema>;
+
+/**
+ * Tamper-evident (non-cryptographically-signed) visual baseline approval record bound to
+ * exact implementation, revision, source hash, scenario, artifact digest, runtime,
+ * environment fingerprint, approval authority, scope, and verification policy version.
+ */
+export const BaselineApprovalRecordSchema = z
+  .object({
+    approvalId: z.string().regex(/^APR-[A-F0-9]{12}$/),
+    approvalScope: BaselineApprovalScopeSchema,
+    implementationId: z.string().regex(/^IMP-[A-F0-9]{12}$/),
+    revisionId: z.string().regex(/^REV-[A-F0-9]{12}$/),
+    sourceContentHash: z.string().regex(/^[a-f0-9]{64}$/),
+    scenarioId: z.string().min(1).max(120),
+    artifactId: z.string().min(1).max(120),
+    artifactContentHash: z.string().regex(/^[a-f0-9]{64}$/),
+    environmentFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    runtimeKind: z.enum(['REACT_DOM', 'UIFORGE_COMPILED_JSX_DOM_SHIM', 'STATIC_HTML_FIXTURE']),
+    runtimeVersion: z.string().min(1).max(60),
+    approverAuthority: z.string().min(3).max(160),
+    approverKind: BaselineApproverKindSchema,
+    policyVersion: z.string().min(1).max(80),
+    rationale: z.string().min(5).max(400),
+    approvedAt: z.string().datetime().optional(),
+    approvalDigest: z.string().regex(/^[a-f0-9]{64}$/),
+  })
+  .strict();
+export type BaselineApprovalRecord = z.infer<typeof BaselineApprovalRecordSchema>;
+
 export const VerificationDiagnosticSchema = z
   .object({
     code: z.string().min(1).max(120),
@@ -8713,6 +8785,9 @@ export const ComponentVerificationReportSchema = z
       })
       .strict()
       .optional(),
+    // Trust-integrity hardening additive optional fields (v1 backward-compatible)
+    sandboxExecutionEvidence: SandboxExecutionEvidenceSchema.optional(),
+    baselineApprovals: z.array(BaselineApprovalRecordSchema).optional(),
   })
   .strict();
 export type ComponentVerificationReport = z.infer<typeof ComponentVerificationReportSchema>;

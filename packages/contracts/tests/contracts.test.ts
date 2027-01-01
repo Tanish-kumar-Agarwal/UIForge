@@ -69,7 +69,9 @@ import {
   MetadataCoverageReportSchema,
   ComponentLifecycleStateSchema,
   ComponentIngestionRecordSchema,
+  BaselineApprovalRecordSchema,
   ComponentVerificationReportSchema,
+  SandboxExecutionEvidenceSchema,
   VerificationGateIdSchema,
   VerificationGateStatusSchema,
   AttributionLedgerEntrySchema,
@@ -2702,6 +2704,58 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
     ).toThrow();
     expect(() =>
       ComponentVerificationReportSchema.parse({ ...report, gateResults: gateResults.slice(0, 5) }),
+    ).toThrow();
+    const sbxEvidence = SandboxExecutionEvidenceSchema.parse({
+      sessionId: 'SBX-0123456789AB',
+      implementationId: 'IMP-0123456789AB',
+      revisionId: 'REV-0123456789AB',
+      sourceContentHash: sha256,
+      runtime: 'docker',
+      image: `node@sha256:${sha256}`,
+      imageDigestPinned: true,
+      imageDigest: `sha256:${sha256}`,
+      osType: 'linux',
+      serverVersion: '27.5.1',
+      securityFlags: ['--read-only', '--network=none', '--cap-drop=ALL'],
+      stagesExecuted: ['BUILD', 'TYPE'],
+      sessionDigest: sha256,
+    });
+    const approvalRec = BaselineApprovalRecordSchema.parse({
+      approvalId: 'APR-0123456789AB',
+      approvalScope: 'SIMULATED_FIXTURE_APPROVAL',
+      implementationId: 'IMP-0123456789AB',
+      revisionId: 'REV-0123456789AB',
+      sourceContentHash: sha256,
+      scenarioId: 'SCN-BUTTON01',
+      artifactId: 'SCR-0123456789AB',
+      artifactContentHash: sha256,
+      environmentFingerprint: sha256,
+      runtimeKind: 'REACT_DOM',
+      runtimeVersion: '19.2.0',
+      approverAuthority: 'vitest:component-verification-harness',
+      approverKind: 'TEST_HARNESS_SIMULATION',
+      policyVersion: '2026-ph10.7-v1',
+      rationale: 'Simulated fixture baseline approval for deterministic regression check.',
+      approvalDigest: sha256,
+    });
+    const hardenedReport = ComponentVerificationReportSchema.parse({
+      ...fullReactReport,
+      sandboxExecutionEvidence: sbxEvidence,
+      baselineApprovals: [approvalRec],
+    });
+    expect(hardenedReport.sandboxExecutionEvidence?.imageDigestPinned).toBe(true);
+    expect(hardenedReport.baselineApprovals?.[0]?.approvalScope).toBe('SIMULATED_FIXTURE_APPROVAL');
+    expect(() =>
+      SandboxExecutionEvidenceSchema.parse({ ...sbxEvidence, osType: 'windows' }),
+    ).toThrow();
+    expect(() =>
+      SandboxExecutionEvidenceSchema.parse({ ...sbxEvidence, imageDigest: 'sha256:bad' }),
+    ).toThrow();
+    expect(() =>
+      BaselineApprovalRecordSchema.parse({ ...approvalRec, approvalScope: 'AUTO_APPROVED' }),
+    ).toThrow();
+    expect(() =>
+      BaselineApprovalRecordSchema.parse({ ...approvalRec, extraField: true }),
     ).toThrow();
     expect(() =>
       ScreenshotArtifactRecordSchema.parse({
