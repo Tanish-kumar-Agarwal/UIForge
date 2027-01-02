@@ -10439,3 +10439,31 @@ export const UxManualReviewItemSchema = z
   })
   .strict();
 export type UxManualReviewItem = z.infer<typeof UxManualReviewItemSchema>;
+
+export const UxAxeStateScanSchema = z
+  .object({
+    stateLabel: z.string().min(1).max(100),
+    theme: z.enum(['light', 'dark']),
+    viewportWidth: z.number().int().min(200).max(4096),
+    status: z.enum(['EXECUTED', 'SKIPPED', 'FAILED', 'NOT_INSTALLED', 'EMPTY_DOCUMENT', 'INVALID']),
+    axeVersion: z.string().max(40).optional(),
+    ruleTags: z.array(z.string().min(1)),
+    excludedRules: z.array(
+      z
+        .object({
+          ruleId: z.string().min(1).max(80),
+          justification: z.string().min(5).max(240),
+          authorized: z.boolean(),
+        })
+        .strict(),
+    ),
+    passes: z.number().int().nonnegative(),
+    violations: z.number().int().nonnegative(),
+    violationRuleIds: z.array(z.string().min(1)),
+    incomplete: z.number().int().nonnegative(),
+    inapplicable: z.number().int().nonnegative(),
+    auditedNodeCount: z.number().int().nonnegative(),
+    sourceContentHash: z.string().regex(/^[a-f0-9]{64}$/),
+  })
+  .strict();
+export type UxAxeStateScan = z.infer<typeof UxAxeStateScanSchema>;
