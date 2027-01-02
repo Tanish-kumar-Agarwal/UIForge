@@ -10752,3 +10752,158 @@ export const FunctionalUxScoreReportSchema = z
   })
   .strict();
 export type FunctionalUxScoreReport = z.infer<typeof FunctionalUxScoreReportSchema>;
+
+// ============================================================================
+// 56. AGENT CAPABILITY & DETECTION SCHEMA
+//     (uiforge.contract.agent-capability.v1)
+// ============================================================================
+
+export const AgentIdSchema = z.enum(['opencode', 'claude-code', 'codex', 'generic-mcp']);
+export type AgentId = z.infer<typeof AgentIdSchema>;
+
+export const AgentCapabilityIdSchema = z.enum([
+  'SKILLS',
+  'RULES',
+  'MCP',
+  'COMMANDS',
+  'PROJECT_CONTEXT',
+  'BROWSER',
+  'FILE_OPERATIONS',
+  'HOOKS',
+]);
+export type AgentCapabilityId = z.infer<typeof AgentCapabilityIdSchema>;
+
+export const AgentCapabilityStateSchema = z.enum([
+  'SUPPORTED',
+  'UNSUPPORTED',
+  'UNKNOWN',
+  'AVAILABLE',
+  'DISABLED',
+  'BLOCKED_BY_PERMISSION',
+  'BLOCKED_BY_CONFIGURATION',
+  'REQUIRES_AUTHORIZATION',
+  'VERSION_INCOMPATIBLE',
+  'DOCUMENTED_ONLY',
+  'RUNTIME_VERIFIED',
+]);
+export type AgentCapabilityState = z.infer<typeof AgentCapabilityStateSchema>;
+
+export const AgentCompatibilityDocSourceSchema = z
+  .object({
+    agentId: AgentIdSchema,
+    versionRange: z.string().min(1).max(80),
+    url: z.string().url().max(300),
+    section: z.string().min(2).max(160),
+    verifiedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    scope: z.enum(['PROJECT', 'USER', 'BOTH', 'PROTOCOL']),
+    syntaxFormat: z.enum(['JSON', 'JSONC', 'TOML', 'MARKDOWN_YAML', 'MARKDOWN', 'STDIO_CLI']),
+    capabilityImplications: z.string().min(5).max(300),
+    knownRestrictions: z.array(z.string().min(3).max(240)).max(20),
+    verificationMethod: z.enum([
+      'OFFICIAL_DOCS',
+      'CLI_HELP_PROBE',
+      'PROTOCOL_TEST',
+      'LIVE_RUNTIME_PROBE',
+      'UNVERIFIED',
+    ]),
+    confidence: z.enum(['HIGH', 'MEDIUM', 'LOW', 'UNVERIFIED']),
+  })
+  .strict();
+export type AgentCompatibilityDocSource = z.infer<typeof AgentCompatibilityDocSourceSchema>;
+
+export const AgentCapabilityEntrySchema = z
+  .object({
+    capabilityId: AgentCapabilityIdSchema,
+    declaredSupport: AgentCapabilityStateSchema,
+    effectiveAvailability: AgentCapabilityStateSchema,
+    agentVersion: z.string().min(1).max(80),
+    scope: z.enum(['PROJECT', 'USER', 'BOTH', 'NONE']),
+    detectionMethod: z.enum([
+      'OFFICIAL_SPEC',
+      'CLI_PROBE',
+      'CONFIG_INSPECTION',
+      'MCP_PROBE',
+      'STATIC_FALLBACK',
+      'NOT_PROBED',
+    ]),
+    evidenceSource: z.string().min(3).max(260),
+    runtimeVerificationStatus: z.enum([
+      'RUNTIME_VERIFIED',
+      'DOCUMENTED_ONLY',
+      'UNVERIFIED',
+      'UNSUPPORTED',
+      'BLOCKED',
+    ]),
+    requiredPermissions: z.array(z.string().min(2).max(120)).max(20),
+    limitations: z.array(z.string().min(3).max(240)).max(20),
+    verifiedAt: z.string().min(1).max(40),
+  })
+  .strict();
+export type AgentCapabilityEntry = z.infer<typeof AgentCapabilityEntrySchema>;
+
+export const AgentCapabilitiesSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/agent-capabilities.json')
+      .default('https://schemas.uiforge.dev/v1/agent-capabilities.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    agentId: AgentIdSchema,
+    installedVersion: z.string().min(1).max(80),
+    supportedVersionRange: z.string().min(1).max(80),
+    versionStatus: z.enum([
+      'TESTED_EXACT',
+      'DOCUMENTED_SUPPORTED',
+      'EXPECTED_UNVERIFIED',
+      'KNOWN_INCOMPATIBLE',
+      'UNKNOWN',
+      'MIGRATION_REQUIRED',
+    ]),
+    entries: z.record(AgentCapabilityIdSchema, AgentCapabilityEntrySchema),
+    fileOperationDetails: z
+      .object({
+        read: z.boolean(),
+        write: z.boolean(),
+        create: z.boolean(),
+        rename: z.boolean(),
+        delete: z.boolean(),
+        applyPatch: z.boolean(),
+        workspaceRestricted: z.boolean(),
+      })
+      .strict(),
+    browserMode: z.enum([
+      'NATIVE_BROWSER',
+      'AUTHORIZED_TOOL',
+      'UIFORGE_ADAPTER',
+      'NO_BROWSER_ACCESS',
+    ]),
+    mcpTransportsSupported: z.array(z.enum(['stdio', 'streamable-http', 'sse'])).max(5),
+  })
+  .strict();
+export type AgentCapabilities = z.infer<typeof AgentCapabilitiesSchema>;
+
+export const AgentDetectionResultSchema = z
+  .object({
+    agentId: AgentIdSchema,
+    installed: z.boolean(),
+    executablePath: z.string().max(400).optional(),
+    version: z.string().max(80).optional(),
+    platform: z.enum(['win32', 'linux', 'darwin', 'other']),
+    multipleInstallations: z.array(z.string().max(400)).max(10),
+    projectConfigPaths: z.array(z.string().max(400)).max(20),
+    userConfigPaths: z.array(z.string().max(400)).max(20),
+    detectionState: z.enum([
+      'DETECTED',
+      'NOT_INSTALLED',
+      'VERSION_UNSUPPORTED',
+      'PERMISSION_DENIED',
+      'TIMEOUT',
+      'INVALID_CONFIG',
+      'MALFORMED_VERSION_OUTPUT',
+      'NOT_APPLICABLE',
+    ]),
+    diagnostics: z.array(z.string().min(2).max(320)).max(30),
+    probedAt: z.string().min(1).max(40),
+  })
+  .strict();
+export type AgentDetectionResult = z.infer<typeof AgentDetectionResultSchema>;
+
