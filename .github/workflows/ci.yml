@@ -55,7 +55,7 @@ jobs:
         run: pnpm build
 
       - name: Run unit, contract & benchmark tests
-        run: pnpm vitest run --exclude packages/component-registry/tests/component-verification.test.ts --exclude packages/component-registry/tests/runtime-axe-sandbox.test.ts --exclude packages/component-registry/tests/ux-browser-e2e.test.ts
+        run: pnpm vitest run --exclude packages/component-registry/tests/component-verification.test.ts --exclude packages/component-registry/tests/runtime-axe-sandbox.test.ts --exclude packages/component-registry/tests/ux-browser-e2e.test.ts --exclude packages/core/tests/implementation-browser-e2e.test.ts
 
       - name: Verify architectural boundaries & circularity
         run: pnpm test:boundaries
@@ -123,14 +123,16 @@ jobs:
         env:
           UIFORGE_REQUIRE_BROWSER: '1'
           UIFORGE_REQUIRE_SANDBOX: ${{ runner.os == 'Linux' && '1' || '0' }}
-        run: pnpm vitest run --maxWorkers=1 packages/component-registry/tests/component-verification.test.ts packages/component-registry/tests/runtime-axe-sandbox.test.ts packages/component-registry/tests/trust-integrity.test.ts packages/component-registry/tests/ux-browser-e2e.test.ts
+        run: pnpm vitest run --maxWorkers=1 packages/component-registry/tests/component-verification.test.ts packages/component-registry/tests/runtime-axe-sandbox.test.ts packages/component-registry/tests/trust-integrity.test.ts packages/component-registry/tests/ux-browser-e2e.test.ts packages/core/tests/implementation-browser-e2e.test.ts
 
       - name: Upload bounded verification screenshot summary
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: verification-specimens-${{ matrix.os }}
-          path: .uiforge/component-verification/specimens
+          path: |
+            .uiforge/component-verification/specimens
+            .uiforge/implementation-verification/screenshots
           retention-days: 7
           if-no-files-found: ignore
 
@@ -156,4 +158,4 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm typecheck
           pnpm build
-          pnpm vitest run --exclude packages/component-registry/tests/component-verification.test.ts --exclude packages/component-registry/tests/runtime-axe-sandbox.test.ts --exclude packages/component-registry/tests/ux-browser-e2e.test.ts
+          pnpm vitest run --exclude packages/component-registry/tests/component-verification.test.ts --exclude packages/component-registry/tests/runtime-axe-sandbox.test.ts --exclude packages/component-registry/tests/ux-browser-e2e.test.ts --exclude packages/core/tests/implementation-browser-e2e.test.ts
