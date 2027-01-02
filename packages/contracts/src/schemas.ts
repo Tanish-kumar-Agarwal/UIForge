@@ -10480,3 +10480,62 @@ export const UxLatencySampleSchema = z
   })
   .strict();
 export type UxLatencySample = z.infer<typeof UxLatencySampleSchema>;
+
+export const UxPlaywrightScenarioRunSchema = z
+  .object({
+    scenarioId: z.string().min(2).max(80),
+    journeyId: z.string().max(80).optional(),
+    sourceContentHash: z.string().regex(/^[a-f0-9]{64}$/),
+    verificationPolicyVersion: z.string().min(1).max(40),
+    browserName: z.string().min(1).max(60),
+    browserVersion: z.string().min(1).max(60),
+    viewportWidth: z.number().int().min(200).max(4096),
+    viewportHeight: z.number().int().min(120).max(4096),
+    deviceScaleFactor: z.number().finite().positive().max(4),
+    locale: z.string().min(2).max(20),
+    direction: z.enum(['ltr', 'rtl']),
+    theme: z.enum(['light', 'dark']),
+    reducedMotion: z.boolean(),
+    trustTier: z.enum(['CONTROLLED_UI_FIXTURE', 'UNTRUSTED_ISOLATED_REQUIRED']),
+    sandboxExecuted: z.boolean(),
+    status: z.enum(['PASSED', 'FAILED', 'BLOCKED', 'SKIPPED']),
+    actionObservations: z.array(InteractionActionObservationSchema).max(500),
+    consoleErrors: z.array(z.string().max(300)).max(200),
+    pageErrors: z.array(z.string().max(300)).max(200),
+    networkFailuresSimulated: z.number().int().nonnegative(),
+    axeScans: z.array(UxAxeStateScanSchema).max(50),
+    focusChecks: z
+      .object({
+        focusVisibleVerified: z.boolean(),
+        focusNotObscuredVerified: z.boolean(),
+        focusObscurationKind: z.enum(['NONE', 'PARTIAL', 'FULL', 'POINTER_INTERCEPTED']).optional(),
+        focusOrderLogical: z.boolean(),
+        modalTrapVerified: z.boolean().optional(),
+        modalRestoreVerified: z.boolean().optional(),
+        keyboardOnlyCompleted: z.boolean(),
+      })
+      .strict(),
+    geometryChecks: z
+      .object({
+        minTargetWidthPx: z.number().finite().nonnegative(),
+        minTargetHeightPx: z.number().finite().nonnegative(),
+        targetSizeViolations: z.number().int().nonnegative(),
+        horizontalOverflowAt320Px: z.boolean(),
+        textResize200PercentClipped: z.boolean(),
+        textSpacingOverrideClipped: z.boolean(),
+        browserZoomDistinctNote: z.string().min(5).max(240),
+      })
+      .strict(),
+    contrastChecks: z
+      .object({
+        failingPairs: z.number().int().nonnegative(),
+        unresolvedPairs: z.number().int().nonnegative(),
+      })
+      .strict(),
+    placeholderOnlyLabelCount: z.number().int().nonnegative().optional(),
+    labelDiagnosticsNote: z.string().max(260).optional(),
+    latencySamples: z.array(UxLatencySampleSchema).max(100),
+    secretsRedacted: z.literal(true),
+  })
+  .strict();
+export type UxPlaywrightScenarioRun = z.infer<typeof UxPlaywrightScenarioRunSchema>;
