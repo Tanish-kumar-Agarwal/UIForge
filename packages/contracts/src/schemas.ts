@@ -11523,3 +11523,998 @@ export const McpToolEnvelopeSchema = z
   })
   .strict();
 export type McpToolEnvelope = z.infer<typeof McpToolEnvelopeSchema>;
+
+// ============================================================================
+// 63. IMPLEMENTATION FRAMEWORK CAPABILITIES SCHEMA
+//     (uiforge.contract.implementation-framework-capabilities.v1)
+// ============================================================================
+
+const Sha256HexSchema = z.string().regex(/^[a-f0-9]{64}$/);
+const ImplIdPrefixSchema = (prefix: string) =>
+  z.string().regex(new RegExp(`^${prefix}-[A-Z0-9]{6,16}$`));
+
+export const ImplementationFrameworkIdSchema = z.enum([
+  'react-esbuild',
+  'react-vite',
+  'nextjs',
+  'vue-vite',
+  'sveltekit',
+  'angular',
+  'vanilla-web',
+  'unknown',
+]);
+export type ImplementationFrameworkId = z.infer<typeof ImplementationFrameworkIdSchema>;
+
+export const FrameworkCapabilityStatusSchema = z.enum([
+  'DETECTED',
+  'DOCUMENTED',
+  'PLANNING_SUPPORTED',
+  'SOURCE_GENERATION_SUPPORTED',
+  'BUILD_VERIFIED',
+  'BROWSER_VERIFIED',
+  'SOURCE_PREVIEW_ONLY',
+  'UNSUPPORTED',
+  'RUNTIME_VERIFICATION_PENDING',
+]);
+export type FrameworkCapabilityStatus = z.infer<typeof FrameworkCapabilityStatusSchema>;
+
+export const FrameworkImplementationCapabilitiesSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/implementation-framework-capabilities.json')
+      .default('https://schemas.uiforge.dev/v1/implementation-framework-capabilities.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    frameworkId: ImplementationFrameworkIdSchema,
+    displayName: z.string().min(1).max(80),
+    versionConstraint: z.string().min(1).max(60),
+    overallStatus: FrameworkCapabilityStatusSchema,
+    detected: z.boolean(),
+    documented: z.boolean(),
+    planningSupported: z.boolean(),
+    sourceGenerationSupported: z.boolean(),
+    buildVerified: z.boolean(),
+    browserVerified: z.boolean(),
+    runtimeVerificationPending: z.boolean(),
+    supportedStyling: z.array(z.string().min(1).max(40)).max(12),
+    supportedRouting: z.array(z.string().min(1).max(60)).max(8),
+    requiredTooling: z.array(z.string().min(1).max(80)).max(16),
+    limitations: z.array(z.string().min(5).max(320)).max(20),
+    evidenceRefs: z.array(z.string().min(1).max(160)).max(20),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    if (val.browserVerified && !val.buildVerified) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['browserVerified'],
+        message: 'browserVerified cannot be true when buildVerified is false.',
+      });
+    }
+    if (val.buildVerified && !val.sourceGenerationSupported) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['buildVerified'],
+        message: 'buildVerified cannot be true when sourceGenerationSupported is false.',
+      });
+    }
+    if (
+      val.overallStatus === 'BROWSER_VERIFIED' &&
+      (!val.browserVerified || !val.buildVerified || !val.sourceGenerationSupported)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['overallStatus'],
+        message: 'BROWSER_VERIFIED overallStatus requires full verified capability flags.',
+      });
+    }
+    if (val.overallStatus === 'UNSUPPORTED' && val.buildVerified) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['overallStatus'],
+        message: 'UNSUPPORTED framework cannot report buildVerified=true.',
+      });
+    }
+  });
+export type FrameworkImplementationCapabilities = z.infer<
+  typeof FrameworkImplementationCapabilitiesSchema
+>;
+
+// ============================================================================
+// 64. SAFE IMPLEMENTATION RELATIVE PATH & FILE CHANGE PLAN SCHEMA
+//     (uiforge.contract.implementation-file-change-plan.v1)
+// ============================================================================
+
+const WINDOWS_RESERVED_SEGMENT_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i;
+
+export const SafeImplRelativePathSchema = z
+  .string()
+  .min(1)
+  .max(240)
+  .refine(
+    (p) => {
+      if (p.includes('\0') || p.startsWith('/') || p.includes('\\') || p.includes(':')) {
+        return false;
+      }
+      if (/^[a-zA-Z]:/.test(p) || p.startsWith('//')) return false;
+      const segs = p.split('/');
+      return segs.every(
+        (seg) =>
+          seg.length > 0 &&
+          seg !== '.' &&
+          seg !== '..' &&
+          !seg.endsWith('.') &&
+          !seg.endsWith(' ') &&
+          !WINDOWS_RESERVED_SEGMENT_RE.test(seg) &&
+          /^[a-zA-Z0-9._@+[\]-]+$/.test(seg),
+      );
+    },
+    {
+      message:
+        'Path must be a safe workspace-relative POSIX path without traversal, drive/UNC prefixes, ADS colons, NUL bytes, trailing dots/spaces, or Windows reserved names.',
+    },
+  );
+export type SafeImplRelativePath = z.infer<typeof SafeImplRelativePathSchema>;
+
+export const FileOperationTypeSchema = z.enum([
+  'CREATE',
+  'MODIFY',
+  'RENAME',
+  'DELETE',
+  'NO_CHANGE',
+]);
+export type FileOperationType = z.infer<typeof FileOperationTypeSchema>;
+
+export const RiskClassificationSchema = z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
+export type RiskClassification = z.infer<typeof RiskClassificationSchema>;
+
+export const FileChangeOperationSchema = z
+  .object({
+    operationId: ImplIdPrefixSchema('FOP'),
+    relativePath: SafeImplRelativePathSchema,
+    targetPath: SafeImplRelativePathSchema.optional(),
+    operation: FileOperationTypeSchema,
+    existingFileIdentity: z.string().max(180).optional(),
+    expectedBaseHash: Sha256HexSchema.optional(),
+    proposedNewHash: Sha256HexSchema.optional(),
+    changePurpose: z.string().min(5).max(320),
+    relatedRequirementIds: z.array(z.string().min(1).max(80)).max(24),
+    relatedComponentIds: z.array(z.string().min(1).max(80)).max(24),
+    relatedRouteIds: z.array(z.string().min(1).max(80)).max(24),
+    expectedSideEffects: z.array(z.string().min(1).max(200)).max(12),
+    risk: RiskClassificationSchema,
+    dependsOnOperationIds: z.array(ImplIdPrefixSchema('FOP')).max(24),
+    validationMethod: z.string().min(5).max(200),
+    rollbackImplication: z.string().min(5).max(240),
+    protectedFile: z.boolean().default(false),
+    requiresExplicitApproval: z.boolean().default(false),
+  })
+  .strict()
+  .superRefine((op, ctx) => {
+    if (op.operation === 'RENAME' && !op.targetPath) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['targetPath'],
+        message: 'RENAME operation requires targetPath.',
+      });
+    }
+    if (op.operation === 'RENAME' && op.targetPath === op.relativePath) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['targetPath'],
+        message: 'RENAME targetPath must differ from relativePath.',
+      });
+    }
+    if (
+      (op.operation === 'MODIFY' || op.operation === 'DELETE' || op.operation === 'RENAME') &&
+      !op.expectedBaseHash
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['expectedBaseHash'],
+        message: `${op.operation} operation requires expectedBaseHash precondition.`,
+      });
+    }
+    if (op.operation === 'CREATE' && op.expectedBaseHash) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['expectedBaseHash'],
+        message: 'CREATE operation must not specify expectedBaseHash.',
+      });
+    }
+    if (op.operation === 'DELETE' && !op.requiresExplicitApproval) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['requiresExplicitApproval'],
+        message: 'DELETE operation requires explicit approval.',
+      });
+    }
+  });
+export type FileChangeOperation = z.infer<typeof FileChangeOperationSchema>;
+
+export const FileChangePlanSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/implementation-file-change-plan.json')
+      .default('https://schemas.uiforge.dev/v1/implementation-file-change-plan.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    planId: ImplIdPrefixSchema('FCP'),
+    expectedBaseRevision: z.string().min(1).max(80),
+    authorizedWriteScope: z.array(SafeImplRelativePathSchema).max(200),
+    operations: z.array(FileChangeOperationSchema).max(200),
+    summary: z
+      .object({
+        createCount: z.number().int().nonnegative(),
+        modifyCount: z.number().int().nonnegative(),
+        renameCount: z.number().int().nonnegative(),
+        deleteCount: z.number().int().nonnegative(),
+        noChangeCount: z.number().int().nonnegative(),
+        protectedTouches: z.number().int().nonnegative(),
+      })
+      .strict(),
+    integrityHash: Sha256HexSchema,
+  })
+  .strict()
+  .superRefine((plan, ctx) => {
+    const seenPaths = new Set<string>();
+    const seenIds = new Set<string>();
+    let c = 0;
+    let m = 0;
+    let r = 0;
+    let d = 0;
+    let n = 0;
+    let prot = 0;
+    for (let i = 0; i < plan.operations.length; i++) {
+      const op = plan.operations[i]!;
+      if (seenIds.has(op.operationId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['operations', i, 'operationId'],
+          message: `Duplicate operationId '${op.operationId}'.`,
+        });
+      }
+      seenIds.add(op.operationId);
+      const normPath = op.relativePath.toLowerCase();
+      if (seenPaths.has(normPath)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['operations', i, 'relativePath'],
+          message: `Duplicate conflicting operation on path '${op.relativePath}'.`,
+        });
+      }
+      seenPaths.add(normPath);
+      if (op.operation === 'CREATE') c++;
+      else if (op.operation === 'MODIFY') m++;
+      else if (op.operation === 'RENAME') r++;
+      else if (op.operation === 'DELETE') d++;
+      else n++;
+      if (op.protectedFile) prot++;
+    }
+    if (
+      plan.summary.createCount !== c ||
+      plan.summary.modifyCount !== m ||
+      plan.summary.renameCount !== r ||
+      plan.summary.deleteCount !== d ||
+      plan.summary.noChangeCount !== n ||
+      plan.summary.protectedTouches !== prot
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['summary'],
+        message: 'FileChangePlan summary counts do not match operations.',
+      });
+    }
+  });
+export type FileChangePlan = z.infer<typeof FileChangePlanSchema>;
+
+// ============================================================================
+// 65. COMPONENT IMPLEMENTATION BINDING SCHEMA
+//     (uiforge.contract.component-implementation-binding.v1)
+// ============================================================================
+
+export const ComponentBindingActionSchema = z.enum([
+  'CREATE',
+  'REUSE_UNCHANGED',
+  'REUSE_WITH_VARIANTS',
+  'REUSE_WITH_WRAPPER',
+  'MODIFY',
+  'REJECT_REUSE',
+]);
+export type ComponentBindingAction = z.infer<typeof ComponentBindingActionSchema>;
+
+export const ComponentImplementationBindingSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/component-implementation-binding.json')
+      .default('https://schemas.uiforge.dev/v1/component-implementation-binding.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    bindingId: ImplIdPrefixSchema('CIB'),
+    componentId: z.string().min(1).max(120),
+    role: z.string().min(2).max(100),
+    action: ComponentBindingActionSchema,
+    sourceKind: z.enum([
+      'PROJECT_EXISTING',
+      'REGISTRY_VERIFIED',
+      'REGISTRY_CONCEPTUAL',
+      'NEW_GENERATED',
+    ]),
+    sourcePath: SafeImplRelativePathSchema.optional(),
+    licenseSpdx: z.string().min(1).max(60),
+    attributionRequired: z.boolean(),
+    trustStatus: z.enum(['VERIFIED', 'CONCEPTUAL_ONLY', 'QUARANTINED', 'UNLICENSED', 'UNKNOWN']),
+    apiCompatible: z.boolean(),
+    requiredProps: z.array(z.string().min(1).max(60)).max(32),
+    variants: z.array(z.string().min(1).max(60)).max(24),
+    interactionStates: z.array(z.string().min(1).max(40)).max(16),
+    tokenDependencies: z.array(z.string().min(1).max(100)).max(40),
+    targetRouteIds: z.array(z.string().min(1).max(80)).max(24),
+    existingCallers: z.array(SafeImplRelativePathSchema).max(50),
+    breakingApiChange: z.boolean(),
+    rationale: z.string().min(8).max(360),
+    alternativesConsidered: z.array(z.string().min(3).max(200)).max(10),
+    accessibilityNotes: z.array(z.string().min(3).max(240)).max(12),
+    responsiveNotes: z.array(z.string().min(3).max(240)).max(12),
+    testRequirements: z.array(z.string().min(3).max(240)).max(12),
+    regressionRisk: RiskClassificationSchema,
+    requiresApproval: z.boolean(),
+  })
+  .strict();
+export type ComponentImplementationBinding = z.infer<typeof ComponentImplementationBindingSchema>;
+
+// ============================================================================
+// 66. AUTHORITATIVE 12-SECTION IMPLEMENTATION PLAN SCHEMA
+//     (uiforge.contract.implementation-plan.v1)
+// ============================================================================
+
+export const PlanDecisionNoteSchema = z
+  .object({
+    decisionId: z.string().min(2).max(60),
+    area: z.string().min(2).max(80),
+    context: z.string().min(5).max(300),
+    rationale: z.string().min(5).max(400),
+    evidence: z.array(z.string().min(2).max(200)).max(12),
+    affectedRequirementIds: z.array(z.string().min(1).max(80)).max(20),
+    constraints: z.array(z.string().min(2).max(200)).max(12),
+    alternativesConsidered: z.array(z.string().min(2).max(200)).max(8),
+    uncertainty: z.enum(['NONE', 'LOW', 'MEDIUM', 'HIGH']),
+    approvalRequired: z.boolean(),
+    expectedValidation: z.string().min(5).max(240),
+  })
+  .strict();
+export type PlanDecisionNote = z.infer<typeof PlanDecisionNoteSchema>;
+
+export const EpistemicFactSchema = z
+  .object({
+    fact: z.string().min(3).max(260),
+    classification: z.enum(['CONFIRMED', 'INFERRED', 'UNKNOWN', 'CONFLICTING']),
+    evidenceRef: z.string().min(1).max(180).optional(),
+  })
+  .strict();
+export type EpistemicFact = z.infer<typeof EpistemicFactSchema>;
+
+export const ImplementationRoutePlanSchema = z
+  .object({
+    routeId: ImplIdPrefixSchema('RTE'),
+    path: z
+      .string()
+      .min(1)
+      .max(160)
+      .regex(/^\/[a-zA-Z0-9/_:-]*$/),
+    routeKind: z.enum(['STATIC', 'PARAMETERIZED', 'NESTED', 'SHARED_LAYOUT', 'NOT_FOUND']),
+    parentRouteId: ImplIdPrefixSchema('RTE').optional(),
+    purpose: z.string().min(5).max(260),
+    userTask: z.string().min(5).max(260),
+    requiredContent: z.array(z.string().min(2).max(180)).max(20),
+    requiredComponentIds: z.array(z.string().min(1).max(100)).max(24),
+    layoutRole: z.string().min(2).max(80),
+    entryPoints: z.array(z.string().min(1).max(120)).max(16),
+    routeParams: z.array(z.string().min(1).max(60)).max(8),
+    searchParams: z.array(z.string().min(1).max(60)).max(12),
+    dataOrigin: z.enum(['STATIC_LOCAL', 'SYNTHETIC_DEMO', 'EXISTING_API', 'UNAVAILABLE_BACKEND']),
+    loadingBehavior: z.string().min(3).max(200),
+    errorBehavior: z.string().min(3).max(200),
+    emptyBehavior: z.string().min(3).max(200),
+    authStateUi: z.string().min(3).max(180),
+    responsiveBehavior: z.string().min(3).max(220),
+    accessibilityNotes: z.string().min(3).max(220),
+    verificationMethod: z.string().min(3).max(200),
+    preservedExistingRoute: z.boolean().default(false),
+  })
+  .strict();
+export type ImplementationRoutePlan = z.infer<typeof ImplementationRoutePlanSchema>;
+
+export const DependencyDecisionSchema = z
+  .object({
+    name: z.string().min(1).max(120),
+    versionConstraint: z.string().min(1).max(60),
+    classification: z.enum([
+      'EXISTING_REUSED',
+      'EXISTING_INCOMPATIBLE',
+      'NEW_REQUIRED',
+      'OPTIONAL_ENHANCEMENT',
+      'REJECTED',
+      'REQUIRES_AUTHORIZATION',
+    ]),
+    necessity: z.string().min(5).max(260),
+    frameworkCompatible: z.boolean(),
+    licenseSpdx: z.string().min(1).max(60),
+    nativeAlternative: z.string().max(200).optional(),
+    risk: RiskClassificationSchema,
+    approved: z.boolean(),
+  })
+  .strict();
+export type DependencyDecision = z.infer<typeof DependencyDecisionSchema>;
+
+export const DesignSystemMappingEntrySchema = z
+  .object({
+    semanticRole: z.string().min(2).max(100),
+    category: z.enum([
+      'color',
+      'surface',
+      'text',
+      'border',
+      'focus',
+      'typography',
+      'spacing',
+      'layout',
+      'radius',
+      'elevation',
+      'motion',
+      'responsive',
+      'theme',
+      'component',
+    ]),
+    tokenPath: z.string().min(2).max(120),
+    cssVarName: z.string().regex(/^--[a-z][a-z0-9-]*$/),
+    resolvedValuePreview: z.string().min(1).max(120),
+    mappingStatus: z.enum([
+      'EXISTING_COMPATIBLE',
+      'EXISTING_ALIAS_MAPPED',
+      'NEW_FROM_PHASE09',
+      'MISSING_ROLE',
+      'PROPOSED_NEW_REQUIRES_APPROVAL',
+      'CONFLICTING_EXISTING',
+    ]),
+    sourcePhase: z.enum(['PHASE_06_EXISTING', 'PHASE_09_CANONICAL', 'PLAN_FALLBACK']),
+    rationale: z.string().min(3).max(240),
+  })
+  .strict();
+export type DesignSystemMappingEntry = z.infer<typeof DesignSystemMappingEntrySchema>;
+
+export const InteractionRequirementItemSchema = z
+  .object({
+    interactionId: ImplIdPrefixSchema('IXR'),
+    routeId: ImplIdPrefixSchema('RTE'),
+    targetControl: z.string().min(2).max(120),
+    userGoal: z.string().min(4).max(240),
+    trigger: z.string().min(2).max(100),
+    keyboardBehavior: z.string().min(4).max(220),
+    pendingState: z.string().min(3).max(180),
+    successState: z.string().min(3).max(180),
+    failureState: z.string().min(3).max(180),
+    recoveryBehavior: z.string().min(3).max(180),
+    cancellationBehavior: z.string().min(3).max(180),
+    focusManagement: z.string().min(3).max(200),
+    affectedState: z.string().min(3).max(180),
+    functionalityOrigin: z.enum([
+      'ACTUAL_LOCAL',
+      'CONTROLLED_DEMO',
+      'CONFIRMED_BACKEND',
+      'UNAVAILABLE_BACKEND',
+    ]),
+    testAssertions: z.array(z.string().min(4).max(220)).min(1).max(12),
+  })
+  .strict();
+export type InteractionRequirementItem = z.infer<typeof InteractionRequirementItemSchema>;
+
+export const ResponsiveRequirementItemSchema = z
+  .object({
+    requirementId: ImplIdPrefixSchema('RSP'),
+    viewportFamily: z.enum(['MOBILE_NARROW', 'TABLET', 'DESKTOP', 'LARGE_DISPLAY', 'CONTAINER']),
+    widthRangePx: z.string().min(3).max(40),
+    navigationAdaptation: z.string().min(3).max(200),
+    gridAdaptation: z.string().min(3).max(200),
+    typographyAdjustment: z.string().min(3).max(200),
+    contentPriority: z.string().min(3).max(200),
+    tableChartAdaptation: z.string().min(3).max(200),
+    overflowStrategy: z.string().min(3).max(200),
+    touchTargetPolicy: z.string().min(3).max(180),
+    rtlSupport: z.enum(['LTR_ONLY', 'RTL_SUPPORTED', 'BIDI_SUPPORTED']),
+    zoomReflowPolicy: z.string().min(3).max(180),
+  })
+  .strict();
+export type ResponsiveRequirementItem = z.infer<typeof ResponsiveRequirementItemSchema>;
+
+export const TestingRequirementItemSchema = z
+  .object({
+    testReqId: ImplIdPrefixSchema('TST'),
+    layer: z.enum([
+      'BUILD',
+      'TYPECHECK',
+      'EXISTING_REGRESSION',
+      'ROUTE',
+      'COMPONENT',
+      'USER_JOURNEY',
+      'INTERACTION_STATE',
+      'FAILURE_RECOVERY',
+      'ACCESSIBILITY',
+      'RESPONSIVE',
+      'VISUAL_REVIEW',
+      'DESIGN_SYSTEM_CONSISTENCY',
+      'DEPENDENCY_VALIDATION',
+      'PROTECTED_BEHAVIOR',
+    ]),
+    relatedRequirementIds: z.array(z.string().min(1).max(80)).min(1).max(16),
+    verificationMethod: z.string().min(4).max(240),
+    expectedOutcome: z.string().min(4).max(240),
+    automated: z.boolean(),
+    manualReviewRequired: z.boolean(),
+    status: z.enum(['PLANNED', 'UNRESOLVED_EVIDENCE']),
+  })
+  .strict();
+export type TestingRequirementItem = z.infer<typeof TestingRequirementItemSchema>;
+
+export const ImplementationPlanSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/implementation-plan.json')
+      .default('https://schemas.uiforge.dev/v1/implementation-plan.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    planId: ImplIdPrefixSchema('IPL'),
+    planRevision: z.number().int().positive(),
+    planHash: Sha256HexSchema,
+    engineVersion: z.string().min(1).max(40),
+    projectIdentity: z.string().min(1).max(160),
+    projectMode: z.enum(['GREENFIELD', 'BROWNFIELD']),
+    status: z.enum(['PLAN_READY', 'PLAN_BLOCKED', 'PREVIEW_ONLY', 'AWAITING_APPROVAL']),
+    expectedBaseRevision: z.string().min(1).max(80),
+    upstreamProvenance: z
+      .object({
+        productSpecificationHash: Sha256HexSchema,
+        productSpecificationRevision: z.number().int().positive(),
+        projectAnalysisHash: Sha256HexSchema.optional(),
+        projectAnalysisStatus: z.enum(['SUCCESS', 'PARTIAL', 'FAILED', 'NONE']),
+        designDecisionId: z.string().min(1).max(40).optional(),
+        designDecisionHash: Sha256HexSchema.optional(),
+        designDecisionOutcome: z.string().min(1).max(60).optional(),
+        designSystemHash: Sha256HexSchema.optional(),
+        componentCompositionHash: Sha256HexSchema.optional(),
+        uxArchitectureHash: Sha256HexSchema.optional(),
+        phase05EvidenceRefs: z.array(z.string().min(1).max(80)).max(32),
+        agentNeutral: z.literal(true),
+      })
+      .strict(),
+    existingArchitecture: z
+      .object({
+        baselineKind: z.enum(['VERIFIED_NEW_PROJECT', 'EXISTING_PROJECT', 'UNKNOWN_UNVERIFIED']),
+        framework: z.string().min(1).max(80),
+        frameworkVersion: z.string().max(40).optional(),
+        language: z.string().min(1).max(40),
+        routingMechanism: z.string().min(1).max(100),
+        packageManager: z.string().min(1).max(40),
+        stylingArchitecture: z.string().min(1).max(100),
+        designSystemArtifacts: z.array(z.string().min(1).max(160)).max(30),
+        componentOrganization: z.string().min(1).max(140),
+        existingUiLibraries: z.array(z.string().min(1).max(80)).max(24),
+        stateManagement: z.string().min(1).max(100),
+        dataFetching: z.string().min(1).max(100),
+        businessLogicBoundaries: z.array(z.string().min(1).max(160)).max(30),
+        authDependencies: z.array(z.string().min(1).max(120)).max(20),
+        testingInfrastructure: z.array(z.string().min(1).max(100)).max(16),
+        buildProcess: z.string().min(1).max(120),
+        environmentConstraints: z.array(z.string().min(1).max(180)).max(16),
+        projectInstructions: z.array(z.string().min(1).max(160)).max(12),
+        accessibilityConventions: z.array(z.string().min(1).max(160)).max(16),
+        existingRoutes: z.array(z.string().min(1).max(160)).max(80),
+        existingComponents: z.array(z.string().min(1).max(160)).max(120),
+        facts: z.array(EpistemicFactSchema).max(60),
+      })
+      .strict(),
+    targetArchitecture: z
+      .object({
+        frameworkId: ImplementationFrameworkIdSchema,
+        capabilities: FrameworkImplementationCapabilitiesSchema,
+        archetype: z.enum([
+          'EDITORIAL_WEBSITE',
+          'OPERATIONAL_DASHBOARD',
+          'TRANSACTIONAL_WORKFLOW',
+          'DOCUMENTATION_SITE',
+          'BROWNFIELD_PRESERVED',
+          'UNSUPPORTED_STACK',
+        ]),
+        visualDirectionId: z.string().min(1).max(60),
+        densityMode: z.enum(['COMPACT', 'BALANCED', 'SPACIOUS']),
+        textDirection: z.enum(['ltr', 'rtl']),
+        themeMode: z.enum(['light', 'dark', 'dual']),
+        motionMode: z.enum(['STANDARD', 'REDUCED', 'ZERO_MOTION']),
+        contentVolume: z.enum(['SMALL', 'MODERATE', 'RICH']),
+        routingStrategy: z.string().min(3).max(160),
+        stylingStrategy: z.string().min(3).max(160),
+        stateStrategy: z.string().min(3).max(160),
+        preservationRequired: z.boolean(),
+        migrationProposed: z.boolean(),
+        migrationProposal: z.string().max(400).optional(),
+        rationale: z.string().min(8).max(400),
+      })
+      .strict(),
+    requiredRoutes: z.array(ImplementationRoutePlanSchema).max(60),
+    componentsToCreate: z.array(ComponentImplementationBindingSchema).max(60),
+    componentsToReuse: z.array(ComponentImplementationBindingSchema).max(80),
+    componentsToModify: z.array(ComponentImplementationBindingSchema).max(60),
+    dependencies: z.array(DependencyDecisionSchema).max(60),
+    designSystemMapping: z.array(DesignSystemMappingEntrySchema).max(160),
+    interactionRequirements: z.array(InteractionRequirementItemSchema).max(80),
+    responsiveRequirements: z.array(ResponsiveRequirementItemSchema).max(20),
+    testingRequirements: z.array(TestingRequirementItemSchema).max(80),
+    fileChangePlan: FileChangePlanSchema,
+    decisionNotes: z.array(PlanDecisionNoteSchema).max(40),
+    blockingIssues: z.array(z.string().min(3).max(320)).max(60),
+    warnings: z.array(z.string().min(3).max(320)).max(60),
+    pendingApprovals: z.array(z.string().min(3).max(260)).max(30),
+    integrityNote: z.string().min(10).max(320),
+  })
+  .strict();
+export type ImplementationPlan = z.infer<typeof ImplementationPlanSchema>;
+
+// ============================================================================
+// 67. IMPLEMENTATION PATCH SET SCHEMA
+//     (uiforge.contract.implementation-patch-set.v1)
+// ============================================================================
+
+export const ImplementationPatchEntrySchema = z
+  .object({
+    operationId: ImplIdPrefixSchema('FOP'),
+    relativePath: SafeImplRelativePathSchema,
+    targetPath: SafeImplRelativePathSchema.optional(),
+    operation: FileOperationTypeSchema,
+    beforeHash: Sha256HexSchema.optional(),
+    afterHash: Sha256HexSchema.optional(),
+    unifiedDiff: z.string().max(200000),
+    linesAdded: z.number().int().nonnegative(),
+    linesRemoved: z.number().int().nonnegative(),
+    rationale: z.string().min(5).max(320),
+    risk: RiskClassificationSchema,
+    verificationRequirement: z.string().min(4).max(220),
+    rollbackNote: z.string().min(4).max(240),
+    protectedFile: z.boolean(),
+    binaryArtifact: z.boolean().default(false),
+  })
+  .strict();
+export type ImplementationPatchEntry = z.infer<typeof ImplementationPatchEntrySchema>;
+
+export const ImplementationPatchSetSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/implementation-patch-set.json')
+      .default('https://schemas.uiforge.dev/v1/implementation-patch-set.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    patchSetId: ImplIdPrefixSchema('PST'),
+    planId: ImplIdPrefixSchema('IPL'),
+    planHash: Sha256HexSchema,
+    baseRevision: z.string().min(1).max(80),
+    patchHash: Sha256HexSchema,
+    previewOnly: z.boolean(),
+    applied: z.boolean(),
+    entries: z.array(ImplementationPatchEntrySchema).max(200),
+    totalLinesAdded: z.number().int().nonnegative(),
+    totalLinesRemoved: z.number().int().nonnegative(),
+    integrityNote: z.string().min(10).max(300),
+  })
+  .strict()
+  .superRefine((ps, ctx) => {
+    if (ps.previewOnly && ps.applied) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['applied'],
+        message: 'A previewOnly patch set cannot be marked applied=true.',
+      });
+    }
+  });
+export type ImplementationPatchSet = z.infer<typeof ImplementationPatchSetSchema>;
+
+// ============================================================================
+// 68. IMPLEMENTATION CHANGE MANIFEST SCHEMA
+//     (uiforge.contract.implementation-change-manifest.v1)
+// ============================================================================
+
+export const ObservedFileChangeSchema = z
+  .object({
+    relativePath: SafeImplRelativePathSchema,
+    operation: FileOperationTypeSchema,
+    beforeHash: Sha256HexSchema.optional(),
+    afterHash: Sha256HexSchema.optional(),
+    planOperationId: ImplIdPrefixSchema('FOP').optional(),
+    requirementIds: z.array(z.string().min(1).max(80)).max(20),
+    componentOrRouteId: z.string().max(120).optional(),
+    reason: z.string().min(3).max(280),
+    executionMechanism: z.enum([
+      'DETERMINISTIC_SCAFFOLD',
+      'STRUCTURED_PATCH',
+      'HOST_AGENT',
+      'OBSERVED_EXTERNAL',
+    ]),
+    verificationRefs: z.array(z.string().min(1).max(120)).max(16),
+    walBackupPath: z.string().max(260).optional(),
+    authorizationScope: z.string().min(2).max(120),
+    protectedFile: z.boolean(),
+  })
+  .strict();
+export type ObservedFileChange = z.infer<typeof ObservedFileChangeSchema>;
+
+export const ImplementationChangeManifestSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/implementation-change-manifest.json')
+      .default('https://schemas.uiforge.dev/v1/implementation-change-manifest.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    manifestId: ImplIdPrefixSchema('CMN'),
+    planId: ImplIdPrefixSchema('IPL'),
+    planHash: Sha256HexSchema,
+    baseRevision: z.string().min(1).max(80),
+    appliedRevisionHash: Sha256HexSchema,
+    observedAtIso: z.string().datetime(),
+    plannedCount: z.number().int().nonnegative(),
+    appliedCount: z.number().int().nonnegative(),
+    actualObservedCount: z.number().int().nonnegative(),
+    changes: z.array(ObservedFileChangeSchema).max(400),
+    reconciliation: z
+      .object({
+        matchedPlannedPaths: z.array(SafeImplRelativePathSchema).max(200),
+        unplannedNewFiles: z.array(SafeImplRelativePathSchema).max(100),
+        unexpectedModifications: z.array(SafeImplRelativePathSchema).max(100),
+        missingPlannedChanges: z.array(SafeImplRelativePathSchema).max(100),
+        unexpectedDeletions: z.array(SafeImplRelativePathSchema).max(100),
+        protectedFileChanges: z.array(SafeImplRelativePathSchema).max(100),
+        cleanReconciliation: z.boolean(),
+      })
+      .strict(),
+    manifestHash: Sha256HexSchema,
+  })
+  .strict();
+export type ImplementationChangeManifest = z.infer<typeof ImplementationChangeManifestSchema>;
+
+// ============================================================================
+// 69. IMPLEMENTATION EXECUTION RESULT SCHEMA
+//     (uiforge.contract.implementation-execution-result.v1)
+// ============================================================================
+
+export const ImplementationLifecycleStatusSchema = z.enum([
+  'PLAN_READY',
+  'PLAN_BLOCKED',
+  'PREVIEW_ONLY',
+  'AWAITING_APPROVAL',
+  'EXECUTION_IN_PROGRESS',
+  'IMPLEMENTED_UNVERIFIED',
+  'VERIFIED_WITH_LIMITATIONS',
+  'VERIFICATION_FAILED',
+  'ROLLBACK_REQUIRED',
+  'BLOCKED',
+  'ACCEPTED_WITHIN_SCOPE',
+]);
+export type ImplementationLifecycleStatus = z.infer<typeof ImplementationLifecycleStatusSchema>;
+
+export const ImplementationExecutionResultSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/implementation-execution-result.json')
+      .default('https://schemas.uiforge.dev/v1/implementation-execution-result.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    executionId: ImplIdPrefixSchema('IEX'),
+    planId: ImplIdPrefixSchema('IPL'),
+    planHash: Sha256HexSchema,
+    mode: z.enum(['GREENFIELD', 'BROWNFIELD']),
+    executionMechanism: z.enum([
+      'DETERMINISTIC_SCAFFOLD',
+      'STRUCTURED_PATCH',
+      'HOST_AGENT',
+      'PREVIEW_ENGINE',
+    ]),
+    lifecycleStatus: ImplementationLifecycleStatusSchema,
+    previewOnly: z.boolean(),
+    filesWritten: z.number().int().nonnegative(),
+    walJournalId: z.string().max(80).optional(),
+    rolledBack: z.boolean(),
+    rollbackErrors: z.array(z.string().min(1).max(260)).max(40),
+    patchSet: ImplementationPatchSetSchema,
+    manifest: ImplementationChangeManifestSchema.optional(),
+    generatedArtifactHashes: z.record(SafeImplRelativePathSchema, Sha256HexSchema),
+    blockingErrors: z.array(z.string().min(1).max(320)).max(60),
+    warnings: z.array(z.string().min(1).max(320)).max(60),
+    limitations: z.array(z.string().min(1).max(320)).max(30),
+    pendingApprovals: z.array(z.string().min(1).max(260)).max(30),
+    executionNote: z.string().min(8).max(320),
+  })
+  .strict();
+export type ImplementationExecutionResult = z.infer<typeof ImplementationExecutionResultSchema>;
+
+// ============================================================================
+// 70. IMPLEMENTATION VERIFICATION REPORT SCHEMA
+//     (uiforge.contract.implementation-verification-report.v1)
+// ============================================================================
+
+export const ScreenshotEvidenceSchema = z
+  .object({
+    routePath: z.string().min(1).max(160),
+    viewport: z.string().regex(/^\d{3,4}x\d{3,4}$/),
+    theme: z.enum(['light', 'dark']),
+    stateLabel: z.string().min(1).max(60),
+    filePath: z.string().min(1).max(260),
+    imageSha256: Sha256HexSchema,
+    sourceRevisionHash: Sha256HexSchema,
+    capturedAtIso: z.string().datetime(),
+  })
+  .strict();
+export type ScreenshotEvidence = z.infer<typeof ScreenshotEvidenceSchema>;
+
+export const BrowserRouteVerificationSchema = z
+  .object({
+    routePath: z.string().min(1).max(160),
+    loaded: z.boolean(),
+    httpStatus: z.number().int().min(100).max(599),
+    headingPresent: z.boolean(),
+    consoleErrors: z.array(z.string().max(300)).max(30),
+    pageErrors: z.array(z.string().max(300)).max(30),
+    overflowDesktop: z.boolean(),
+    overflowMobile: z.boolean(),
+    tokenVarsResolved: z.boolean(),
+    axeViolationCount: z.number().int().nonnegative(),
+    axeIncompleteCount: z.number().int().nonnegative(),
+    axeCriticalCount: z.number().int().nonnegative(),
+    interactionsPassed: z.array(z.string().min(1).max(140)).max(30),
+    interactionsFailed: z.array(z.string().min(1).max(140)).max(30),
+  })
+  .strict();
+export type BrowserRouteVerification = z.infer<typeof BrowserRouteVerificationSchema>;
+
+export const ImplementationVerificationReportSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/implementation-verification-report.json')
+      .default('https://schemas.uiforge.dev/v1/implementation-verification-report.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    reportId: ImplIdPrefixSchema('IVR'),
+    planId: ImplIdPrefixSchema('IPL'),
+    planHash: Sha256HexSchema,
+    sourceRevisionHash: Sha256HexSchema,
+    sourceManifestHashes: z.record(SafeImplRelativePathSchema, Sha256HexSchema),
+    targetFramework: ImplementationFrameworkIdSchema,
+    designSystemHash: Sha256HexSchema.optional(),
+    buildConfigHash: Sha256HexSchema,
+    lockfileStatus: z.enum([
+      'UNCHANGED_VERIFIED',
+      'MODIFIED_AUTHORIZED',
+      'MODIFIED_UNAUTHORIZED',
+      'MISSING',
+    ]),
+    buildStatus: z.enum(['PASS', 'FAIL', 'NOT_RUN', 'UNSUPPORTED']),
+    typecheckStatus: z.enum(['PASS', 'FAIL', 'NOT_RUN', 'UNSUPPORTED']),
+    browserStatus: z.enum(['PASS', 'FAIL', 'NOT_RUN', 'UNSUPPORTED']),
+    browserVersion: z.string().max(80).optional(),
+    backendMode: z.enum(['SYNTHETIC_DEMO', 'STATIC_LOCAL', 'EXISTING_MOCKED', 'LIVE_CONFIRMED']),
+    routeChecks: z.array(BrowserRouteVerificationSchema).max(60),
+    screenshots: z.array(ScreenshotEvidenceSchema).max(60),
+    designSystemConsistency: z
+      .object({
+        checked: z.boolean(),
+        errorCount: z.number().int().nonnegative(),
+        warningCount: z.number().int().nonnegative(),
+        hardcodedTokenOverrides: z.number().int().nonnegative(),
+        reportHash: Sha256HexSchema.optional(),
+      })
+      .strict(),
+    businessLogicPreserved: z.enum(['PASS', 'FAIL', 'NOT_APPLICABLE', 'UNVERIFIED']),
+    manualReviewStatus: z.literal('MANUAL_REVIEW_PENDING'),
+    phase12NativeStatus: z.literal('RUNTIME_VERIFICATION_PENDING'),
+    wcagConformanceClaimed: z.literal(false),
+    blockers: z.array(z.string().min(1).max(320)).max(60),
+    limitations: z.array(z.string().min(1).max(320)).max(40),
+    reportHash: Sha256HexSchema,
+  })
+  .strict();
+export type ImplementationVerificationReport = z.infer<
+  typeof ImplementationVerificationReportSchema
+>;
+
+// ============================================================================
+// 71. IMPLEMENTATION READINESS REPORT SCHEMA
+//     (uiforge.contract.implementation-readiness-report.v1)
+// ============================================================================
+
+export const ReadinessDimensionKeySchema = z.enum([
+  'planningCompleteness',
+  'sourceArtifactCompleteness',
+  'applicationBuildCorrectness',
+  'runtimeInteractionCorrectness',
+  'designSystemConsistency',
+  'automatedAccessibilityResults',
+  'manualVerification',
+  'brownfieldPreservation',
+  'changeManifestIntegrity',
+  'releaseReadiness',
+]);
+export type ReadinessDimensionKey = z.infer<typeof ReadinessDimensionKeySchema>;
+
+export const ReadinessDimensionStatusSchema = z.enum([
+  'PASS',
+  'PARTIAL',
+  'FAIL',
+  'BLOCKED',
+  'UNVERIFIED',
+  'PREVIEW_ONLY',
+  'MANUAL_REVIEW_PENDING',
+  'NOT_APPLICABLE_WITH_JUSTIFICATION',
+]);
+export type ReadinessDimensionStatus = z.infer<typeof ReadinessDimensionStatusSchema>;
+
+export const ReadinessDimensionReportSchema = z
+  .object({
+    dimension: ReadinessDimensionKeySchema,
+    status: ReadinessDimensionStatusSchema,
+    evidenceRefs: z.array(z.string().min(1).max(160)).max(20),
+    summary: z.string().min(5).max(320),
+    nonCompensable: z.boolean(),
+  })
+  .strict();
+export type ReadinessDimensionReport = z.infer<typeof ReadinessDimensionReportSchema>;
+
+export const ImplementationReadinessReportSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/implementation-readiness-report.json')
+      .default('https://schemas.uiforge.dev/v1/implementation-readiness-report.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    readinessId: ImplIdPrefixSchema('IRD'),
+    planId: ImplIdPrefixSchema('IPL'),
+    planHash: Sha256HexSchema,
+    sourceRevisionHash: Sha256HexSchema.optional(),
+    infrastructureVerdict: z.enum(['ACCEPTED_WITHIN_SCOPE', 'PARTIAL', 'BLOCKED']),
+    applicationVerdict: z.enum([
+      'VERIFIED_WITH_LIMITATIONS',
+      'IMPLEMENTED_UNVERIFIED',
+      'VERIFICATION_FAILED',
+      'PREVIEW_ONLY',
+      'BLOCKED',
+    ]),
+    productionReleaseVerdict: z.enum(['NOT_READY', 'PENDING_MANUAL_AND_BACKEND', 'BLOCKED']),
+    dimensions: z.array(ReadinessDimensionReportSchema).length(10),
+    nonCompensableBlockers: z.array(z.string().min(3).max(320)).max(60),
+    carriedForwardPending: z
+      .object({
+        phase11ManualAccessibilityReview: z.literal('MANUAL_REVIEW_PENDING'),
+        phase12NativeAgentWorkflows: z.literal('RUNTIME_VERIFICATION_PENDING'),
+        liveLlmProviderVerification: z.literal('PENDING_AUTHORIZED_CREDENTIALS'),
+      })
+      .strict(),
+    limitations: z.array(z.string().min(5).max(320)).max(40),
+    reportHash: Sha256HexSchema,
+  })
+  .strict()
+  .superRefine((rep, ctx) => {
+    const keys = new Set(rep.dimensions.map((d) => d.dimension));
+    if (keys.size !== 10) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['dimensions'],
+        message: 'Readiness report must include all 10 distinct readiness dimensions.',
+      });
+    }
+    const manualDim = rep.dimensions.find((d) => d.dimension === 'manualVerification');
+    if (manualDim && manualDim.status === 'PASS') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['dimensions'],
+        message:
+          'manualVerification cannot be promoted to PASS while Phase 11 manual review remains pending.',
+      });
+    }
+    if (
+      rep.nonCompensableBlockers.length > 0 &&
+      rep.applicationVerdict === 'VERIFIED_WITH_LIMITATIONS'
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['applicationVerdict'],
+        message: 'Non-compensable blockers prevent VERIFIED_WITH_LIMITATIONS applicationVerdict.',
+      });
+    }
+  });
+export type ImplementationReadinessReport = z.infer<typeof ImplementationReadinessReportSchema>;
