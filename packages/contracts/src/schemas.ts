@@ -9460,3 +9460,132 @@ export const UxConfirmationPolicySchema = z
   .strict();
 export type UxConfirmationPolicy = z.infer<typeof UxConfirmationPolicySchema>;
 
+export const UxSearchArchitectureSchema = z
+  .object({
+    applicable: z.boolean(),
+    inapplicabilityJustification: z.string().max(260).optional(),
+    scopes: z.array(z.enum(['GLOBAL', 'LOCAL', 'ENTITY', 'CATALOGUE', 'CONTENT'])),
+    supportedCapabilities: z.array(
+      z.enum([
+        'EXACT_MATCH',
+        'SUGGESTIONS',
+        'RESULT_GROUPING',
+        'RECENT_SEARCHES',
+        'QUERY_CORRECTION',
+        'FUZZY_MATCHING',
+        'SEMANTIC_SEARCH',
+      ]),
+    ),
+    proposedCapabilitiesNotConfirmed: z.array(z.string().min(1)),
+    submissionMode: z.enum(['EXPLICIT_SUBMIT', 'DEBOUNCED_LIVE', 'HYBRID']),
+    debounceMs: z.number().int().nonnegative().optional(),
+    staleResultGuard: z.literal('ABORT_OR_REQUEST_TOKEN'),
+    sensitiveQueryRetentionBlocked: z.boolean(),
+    keyboardShortcutHint: z.string().max(80).optional(),
+    resetsPaginationOnChange: z.literal(true),
+    clearAndResetPolicy: z.string().min(5).max(240),
+    noResultRecovery: z.string().min(5).max(240),
+    backendStatus: UxFactStatusSchema,
+    evidence: z.array(UxEvidenceRefSchema),
+  })
+  .strict();
+export type UxSearchArchitecture = z.infer<typeof UxSearchArchitectureSchema>;
+
+export const UxFilterArchitectureSchema = z
+  .object({
+    applicable: z.boolean(),
+    inapplicabilityJustification: z.string().max(260).optional(),
+    filterTypes: z.array(
+      z.enum([
+        'SINGLE_SELECT',
+        'MULTI_SELECT',
+        'CATEGORY',
+        'NUMERIC_RANGE',
+        'DATE_RANGE',
+        'STATUS',
+        'SEARCH_WITHIN_RESULTS',
+        'FACETED',
+        'DEPENDENT',
+        'PRESETS',
+      ]),
+    ),
+    combinationSemantics: z.object({
+      betweenGroups: z.enum(['AND', 'OR', 'EXPLICIT_CUSTOM']),
+      withinCompatibleGroups: z.enum(['OR', 'AND', 'SINGLE']),
+      note: z.string().min(5).max(260),
+    }),
+    applyMode: z.enum(['LIVE', 'EXPLICIT_APPLY']),
+    applyModeRationale: z.string().min(5).max(260),
+    showsActiveFilterChips: z.literal(true),
+    supportsClearAll: z.literal(true),
+    urlOrSessionPersistence: z.enum(['URL_QUERY', 'SESSION_ONLY', 'NONE']),
+    mobileRepresentation: z.enum(['BOTTOM_SHEET_DRAWER', 'COLLAPSIBLE_PANEL', 'INLINE_SCROLL']),
+    validatesContradictoryRanges: z.literal(true),
+    resetsPaginationOnChange: z.literal(true),
+    preciseCountsAvailable: z.boolean(),
+    backendStatus: UxFactStatusSchema.optional(),
+    evidence: z.array(UxEvidenceRefSchema),
+  })
+  .strict();
+export type UxFilterArchitecture = z.infer<typeof UxFilterArchitectureSchema>;
+
+export const UxSortArchitectureSchema = z
+  .object({
+    applicable: z.boolean(),
+    inapplicabilityJustification: z.string().max(260).optional(),
+    supportedModes: z.array(
+      z.enum([
+        'RELEVANCE',
+        'DATE',
+        'ALPHABETICAL',
+        'NUMERICAL',
+        'PRIORITY',
+        'STATUS',
+        'CUSTOM_ORDER',
+        'MULTI_COLUMN',
+      ]),
+    ),
+    defaultSort: z.string().max(120).optional(),
+    scope: z.enum(['GLOBAL_SERVER', 'FULL_CLIENT_DATASET', 'PAGE_LOCAL_ONLY', 'UNVERIFIED']),
+    honestyDisclosure: z.string().min(5).max(300),
+    numericNotLexicographic: z.literal(true),
+    localeAwareCollator: z.literal(true),
+    tieBreakerPolicy: z.string().min(5).max(240),
+    missingValuesPlacement: z.enum(['ALWAYS_LAST', 'ALWAYS_FIRST', 'EXPLICIT_CONFIG']),
+    preservesOrderDuringRefresh: z.boolean(),
+    ariaSortAnnouncement: z.literal(true),
+    backendStatus: UxFactStatusSchema.optional(),
+    evidence: z.array(UxEvidenceRefSchema),
+  })
+  .strict();
+export type UxSortArchitecture = z.infer<typeof UxSortArchitectureSchema>;
+
+export const UxPaginationArchitectureSchema = z
+  .object({
+    applicable: z.boolean(),
+    inapplicabilityJustification: z.string().max(260).optional(),
+    strategy: z.enum([
+      'NUMBERED',
+      'PREV_NEXT',
+      'LOAD_MORE',
+      'CURSOR',
+      'INFINITE_SCROLL',
+      'VIRTUALIZED_LIST',
+      'COMPACT',
+      'NONE',
+    ]),
+    distinguishesVirtualizationNote: z.string().min(5).max(300),
+    totalCountKnown: z.boolean(),
+    neverFabricatesTotal: z.literal(true),
+    supportsDirectDeepLink: z.boolean(),
+    pageSizePolicy: z.string().min(5).max(200),
+    boundaryAndEmptyBehavior: z.string().min(5).max(260),
+    staleCursorRecovery: z.string().min(5).max(260),
+    focusPolicy: z.string().min(5).max(240),
+    infiniteScrollGuard: z.string().max(260).optional(),
+    backendStatus: UxFactStatusSchema.optional(),
+    evidence: z.array(UxEvidenceRefSchema),
+  })
+  .strict();
+export type UxPaginationArchitecture = z.infer<typeof UxPaginationArchitectureSchema>;
+
