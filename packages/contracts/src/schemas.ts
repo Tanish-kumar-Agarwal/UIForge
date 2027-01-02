@@ -10367,3 +10367,39 @@ export const AccessibilityEngineeringReportSchema = z
   })
   .strict();
 export type AccessibilityEngineeringReport = z.infer<typeof AccessibilityEngineeringReportSchema>;
+
+// ============================================================================
+// 54. AUTOMATED & MANUAL UX VERIFICATION SCHEMA
+//     (uiforge.contract.ux-verification.v1)
+// ============================================================================
+
+export const UxVerificationLayerSchema = z.enum([
+  'LAYER_A_STATIC',
+  'LAYER_B_BROWSER_STRUCTURAL',
+  'LAYER_C_RUNTIME_BEHAVIOR',
+  'LAYER_D_AUTOMATED_A11Y',
+  'LAYER_E_HUMAN_MANUAL',
+]);
+export type UxVerificationLayer = z.infer<typeof UxVerificationLayerSchema>;
+
+export const UxVerificationTargetIdSchema = z.enum([
+  'PH11.4-01',
+  'PH11.4-02',
+  'PH11.4-03',
+  'PH11.4-04',
+  'PH11.4-05',
+  'PH11.4-06',
+  'PH11.4-07',
+  'PH11.4-08',
+]);
+export type UxVerificationTargetId = z.infer<typeof UxVerificationTargetIdSchema>;
+
+export const UxManualReviewStatusSchema = z.enum([
+  'NOT_REQUIRED_WITH_JUSTIFICATION',
+  'PENDING',
+  'PASSED',
+  'FAILED',
+  'BLOCKED',
+  'NEEDS_RETEST',
+]);
+export type UxManualReviewStatus = z.infer<typeof UxManualReviewStatusSchema>;
