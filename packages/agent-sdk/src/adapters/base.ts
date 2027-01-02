@@ -45,7 +45,12 @@ export interface FullAgentSdkAdapter extends AgentAdapter {
     detection: AgentDetectionResult;
     validation: IntegrationValidationReport;
     mcpProbe?: Awaited<ReturnType<MCPConfigurator['testConnectivity']>>;
+    /** @deprecated Cannot establish Level 5 by itself; pass nativeEvidence. */
     nativeDiscoveryVerified?: boolean;
+    nativeEvidence?: Parameters<
+      IntegrationValidator['buildCompatibilityReport']
+    >[0]['nativeEvidence'];
+    expectedRevision?: string;
     platform?: 'win32' | 'linux' | 'darwin' | 'cross-platform';
   }): AgentCompatibilityReport;
   planWithBundle(
@@ -312,6 +317,8 @@ export function createAgentAdapter(agentId: AgentId, ports: AgentSdkPorts): Full
         manifest: args.manifest,
         mcpProbe,
         nativeDiscoveryVerified: args.nativeDiscoveryVerified,
+        nativeEvidence: args.nativeEvidence,
+        expectedRevision: args.expectedRevision,
       });
     },
 
@@ -322,6 +329,8 @@ export function createAgentAdapter(agentId: AgentId, ports: AgentSdkPorts): Full
         validation: args.validation,
         mcpProbe: args.mcpProbe,
         nativeDiscoveryVerified: args.nativeDiscoveryVerified,
+        nativeEvidence: args.nativeEvidence,
+        expectedRevision: args.expectedRevision,
         platform: args.platform,
       });
     },
