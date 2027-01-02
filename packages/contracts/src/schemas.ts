@@ -10467,3 +10467,16 @@ export const UxAxeStateScanSchema = z
   })
   .strict();
 export type UxAxeStateScan = z.infer<typeof UxAxeStateScanSchema>;
+
+export const UxLatencySampleSchema = z
+  .object({
+    label: z.string().min(1).max(100),
+    sampleCount: z.number().int().positive(),
+    timeToAckMs: z.number().finite().nonnegative(),
+    timeToStateChangeMs: z.number().finite().nonnegative(),
+    taskCompletionMs: z.number().finite().nonnegative(),
+    environmentNote: z.string().min(3).max(200),
+    measurementKind: z.literal('LAB_SYNTHETIC'),
+  })
+  .strict();
+export type UxLatencySample = z.infer<typeof UxLatencySampleSchema>;
