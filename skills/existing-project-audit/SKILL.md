@@ -43,6 +43,7 @@ Activate whenever working on a brownfield codebase, adding a page/feature to an 
 - Working tree remains completely unmodified after `scan_project`.
 - Output matches canonical project-analysis contract with provenance metadata.
 - Out-of-root path traversal and symlinks are blocked fail-closed.
+- Feed verified Phase 06 analysis into Phase 13 `ImplementationPlan` (`existingArchitecture`); never classify an existing project as greenfield merely because a preferred framework is absent.
 
 ## 9. Expected Outputs
 - Read-only project intelligence snapshot, brownfield preservation inventory, identified conflicts, and scoped remediation options.
