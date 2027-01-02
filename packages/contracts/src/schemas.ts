@@ -10240,3 +10240,130 @@ export const AccessibilityEngineFindingSchema = z
   })
   .strict();
 export type AccessibilityEngineFinding = z.infer<typeof AccessibilityEngineFindingSchema>;
+
+export const AccessibilityEngineeringReportSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/accessibility-engineering.json')
+      .default('https://schemas.uiforge.dev/v1/accessibility-engineering.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    reportId: z.string().regex(/^A11YR-[A-F0-9]{12}$/),
+    reportHash: z.string().regex(/^[a-f0-9]{64}$/),
+    engineVersion: z.string().min(1),
+    uxArchitectureId: z.string().regex(/^UXA-[A-F0-9]{12}$/),
+    uxArchitectureHash: z.string().regex(/^[a-f0-9]{64}$/),
+    interactionReportId: z
+      .string()
+      .regex(/^IXR-[A-F0-9]{12}$/)
+      .optional(),
+    targetStandard: z.literal('WCAG_2_2_AA'),
+    overallStatus: AccessibilityCheckStatusSchema,
+    wcagConformanceClaimed: z.literal(false),
+    conformanceDisclaimer: z.string().min(10).max(360),
+    targetCoverage: z.record(
+      AccessibilityTargetIdSchema,
+      z
+        .object({
+          status: AccessibilityCheckStatusSchema,
+          normativeReferences: z.array(z.string().min(1)),
+          summary: z.string().min(5).max(320),
+          manualReviewRequired: z.boolean(),
+        })
+        .strict(),
+    ),
+    wcagApplicability: z.array(WcagApplicabilityEntrySchema).min(15),
+    semanticHtml: z
+      .object({
+        preferredLandmarks: z.array(z.string().min(1)),
+        detectedIssues: z.array(AccessibilityEngineFindingSchema),
+        status: AccessibilityCheckStatusSchema,
+      })
+      .strict(),
+    keyboardNavigation: z
+      .object({
+        positiveTabindexBanned: z.literal(true),
+        skipLinkRequired: z.boolean(),
+        tabOrderRule: z.string().min(5).max(260),
+        status: AccessibilityCheckStatusSchema,
+      })
+      .strict(),
+    focusVisibility: z
+      .object({
+        focusNotObscuredMinRequired: z.literal(true),
+        focusAppearanceAaaNote: z.string().min(5).max(240),
+        stickyOverlayClearanceRequired: z.boolean(),
+        themesChecked: z.array(z.enum(['light', 'dark'])),
+        status: AccessibilityCheckStatusSchema,
+      })
+      .strict(),
+    accessibleNames: z
+      .object({
+        labelInNameRequired: z.literal(true),
+        iconOnlyControlsRequireName: z.literal(true),
+        detectedIssues: z.array(AccessibilityEngineFindingSchema),
+        status: AccessibilityCheckStatusSchema,
+      })
+      .strict(),
+    contrast: z
+      .object({
+        exactUnroundedComparison: z.literal(true),
+        pairs: z.array(ContrastPairAuditSchema),
+        unresolvedBackgroundCount: z.number().int().nonnegative(),
+        failingPairCount: z.number().int().nonnegative(),
+        status: AccessibilityCheckStatusSchema,
+      })
+      .strict(),
+    screenReaderCompatibility: z
+      .object({
+        accessibilityTreeNotScreenReaderNote: z.string().min(10).max(280),
+        liveRegionPolicy: z.string().min(5).max(260),
+        manualScreenReaderStatus: z.enum(['MANUAL_REVIEW_PENDING', 'PASSED', 'FAILED', 'BLOCKED']),
+        status: AccessibilityCheckStatusSchema,
+      })
+      .strict(),
+    formAccessibility: z
+      .object({
+        redundantEntryChecked: z.boolean(),
+        accessibleAuthChecked: z.boolean(),
+        detectedIssues: z.array(AccessibilityEngineFindingSchema),
+        status: AccessibilityCheckStatusSchema,
+      })
+      .strict(),
+    errorIdentification: z
+      .object({
+        textIdentifiedNotColorOnly: z.literal(true),
+        errorSummaryMode: z.enum(['REQUIRED_MULTI_FIELD', 'CONTEXTUAL', 'NOT_APPLICABLE']),
+        status: AccessibilityCheckStatusSchema,
+      })
+      .strict(),
+    modalFocusManagement: z
+      .object({
+        applicable: z.boolean(),
+        lifecycleChecklist: z.array(z.string().min(5).max(220)),
+        ariaModalAloneInsufficient: z.literal(true),
+        status: AccessibilityCheckStatusSchema,
+      })
+      .strict(),
+    reducedMotion: z
+      .object({
+        mode: z.enum(['STANDARD', 'REDUCED', 'ZERO_MOTION']),
+        sc233IsAaaNote: z.string().min(10).max(260),
+        preservesFunctionalStateFeedback: z.literal(true),
+        status: AccessibilityCheckStatusSchema,
+      })
+      .strict(),
+    touchTargets: z
+      .object({
+        aaMinimumCssPx: z.literal(24),
+        aaaOrTouchRecommendedCssPx: z.literal(44),
+        aaPolicyNote: z.string().min(10).max(260),
+        measuredFailures: z.number().int().nonnegative(),
+        status: AccessibilityCheckStatusSchema,
+      })
+      .strict(),
+    findings: z.array(AccessibilityEngineFindingSchema),
+    limitations: z.array(z.string().min(10).max(360)).min(1),
+    integrityNote: z.string().min(10).max(320),
+  })
+  .strict();
+export type AccessibilityEngineeringReport = z.infer<typeof AccessibilityEngineeringReportSchema>;
