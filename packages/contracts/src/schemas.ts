@@ -11117,3 +11117,69 @@ export const AgentProjectContextSchema = z
   .strict();
 export type AgentProjectContext = z.infer<typeof AgentProjectContextSchema>;
 
+// ============================================================================
+// 59. PORTABLE CANONICAL SKILL SCHEMA
+//     (uiforge.contract.portable-skill.v1)
+// ============================================================================
+
+export const CanonicalSkillIdSchema = z.enum([
+  'design-intelligence',
+  'anti-generic-ui',
+  'visual-hierarchy',
+  'typography-engineering',
+  'layout-engineering',
+  'component-selection',
+  'responsive-engineering',
+  'accessibility-engineering',
+  'existing-project-audit',
+  'safe-refactoring',
+  'frontend-implementation',
+  'visual-quality-audit',
+]);
+export type CanonicalSkillId = z.infer<typeof CanonicalSkillIdSchema>;
+
+export const PortableSkillMetadataSchema = z
+  .object({
+    skillId: CanonicalSkillIdSchema,
+    version: z.string().regex(/^\d+\.\d+\.\d+$/),
+    description: z.string().min(10).max(320),
+    canonicalPath: z.string().min(5).max(240),
+    contentHash: z.string().regex(/^[a-f0-9]{64}$/),
+    mandatorySectionsFound: z.array(z.string().min(2).max(80)).max(15),
+    referencedTools: z.array(z.string().min(2).max(80)).max(20),
+    relatedSkills: z.array(CanonicalSkillIdSchema).max(12),
+    stages: z.array(z.string().min(2).max(60)).max(12),
+    estimatedBytes: z.number().int().positive(),
+  })
+  .strict();
+export type PortableSkillMetadata = z.infer<typeof PortableSkillMetadataSchema>;
+
+export const SkillRoutingDecisionSchema = z
+  .object({
+    taskIntent: z.string().min(2).max(400),
+    selectedSkillIds: z.array(CanonicalSkillIdSchema).max(12),
+    omittedSkillIds: z.array(CanonicalSkillIdSchema).max(12),
+    rationales: z.record(CanonicalSkillIdSchema, z.string().min(5).max(240)),
+    warnings: z.array(z.string().min(3).max(260)).max(30),
+  })
+  .strict();
+export type SkillRoutingDecision = z.infer<typeof SkillRoutingDecisionSchema>;
+
+export const RenderedSkillArtifactSchema = z
+  .object({
+    skillId: CanonicalSkillIdSchema,
+    agentId: AgentIdSchema,
+    targetRelativePath: z.string().min(5).max(300),
+    canonicalHash: z.string().regex(/^[a-f0-9]{64}$/),
+    renderedHash: z.string().regex(/^[a-f0-9]{64}$/),
+    nativeFrontmatterFormat: z.enum([
+      'OPENCODE_YAML',
+      'CLAUDE_YAML',
+      'CODEX_YAML',
+      'PORTABLE_ONLY',
+    ]),
+    content: z.string().min(100).max(65_536),
+  })
+  .strict();
+export type RenderedSkillArtifact = z.infer<typeof RenderedSkillArtifactSchema>;
+
