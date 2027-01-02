@@ -10187,3 +10187,20 @@ export const AccessibilityCheckStatusSchema = z.enum([
   'NOT_APPLICABLE_WITH_JUSTIFICATION',
 ]);
 export type AccessibilityCheckStatus = z.infer<typeof AccessibilityCheckStatusSchema>;
+
+export const WcagApplicabilityEntrySchema = z
+  .object({
+    criterionId: z.string().regex(/^\d+\.\d+\.\d+$/),
+    title: z.string().min(3).max(160),
+    level: z.enum(['A', 'AA', 'AAA']),
+    epistemicClass: WcagEpistemicClassSchema,
+    applicable: z.boolean(),
+    applicabilityRationale: z.string().min(5).max(280),
+    targetId: AccessibilityTargetIdSchema.optional(),
+    automatedCoverage: z.enum(['FULL', 'PARTIAL', 'NONE']),
+    manualReviewRequired: z.boolean(),
+    status: AccessibilityCheckStatusSchema,
+    evidenceIds: z.array(z.string().min(1).max(80)),
+  })
+  .strict();
+export type WcagApplicabilityEntry = z.infer<typeof WcagApplicabilityEntrySchema>;
