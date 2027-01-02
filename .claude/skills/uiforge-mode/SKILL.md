@@ -12,7 +12,7 @@ UIForge tells coding agents the truth about a frontend codebase. It reads, measu
 - First message → restate the goal and the smallest change that meets it, then proceed.
 - A task prompt authorizes code and local checks. It never authorizes a commit or a push. See **uiforge-ship**.
 - Run `git status` before the first edit. Uncommitted work you did not write belongs to the user. Never reset, stash, or overwrite it.
-- Read the code before you trust a doc. Eight packages exist today (`config`, `contracts`, `project-analyzer`, `tokens`, `component-registry`, `design-engine`, `core`, `mcp-server`); most remaining ADR packages do not. `ls packages` is the truth.
+- Read the code before you trust a doc. Ten packages exist today (`config`, `contracts`, `project-analyzer`, `llm-sdk`, `tokens`, `component-registry`, `design-engine`, `core`, `agent-sdk`, `mcp-server`); most remaining ADR packages do not. `ls packages` is the truth.
 - Never report a check you did not run. Paste the failing output when one fails.
 - Build a package only when the task is that package. No stubs, empty directories, or `tsconfig` references for later.
 
@@ -45,6 +45,8 @@ Open the skill at `../<name>/SKILL.md` before you write the code it covers. Open
 | Enforce WCAG 2.2 AA targets, exact contrast, focus/modal/motion/touch rules, and applicability (Contract 53, Phase 11.3)              | **uiforge-accessibility**          |
 | Run real Chromium + axe-core UX scenarios, sandbox/staleness guards, or manual review packets (Contract 54, Phase 11.4)               | **uiforge-ux-verification**        |
 | Compute 9-dimension functional UX scores, anti-inflation rules, blockers, or release gates (Contract 55, Phase 11.5)                  | **uiforge-functional-ux**          |
+| Detect agent capabilities, manage safe installers/configs, route canonical `skills/`, or build compatibility reports (Phase 12)       | **uiforge-agent-sdk**              |
+| Manage independent LLM adapters, capabilities, structured output, streaming, retries, fallbacks, or micro-USD cost tracking (Phase 12)| **uiforge-llm-sdk**                |
 | Throw, catch, or return an error                                                                                                      | **uiforge-errors**               |
 | Add or change an MCP tool, or its transport                                                                                           | **uiforge-mcp-tools**            |
 | Read, scan, or write files in a user's project                                                                                        | **uiforge-project-safety**       |
