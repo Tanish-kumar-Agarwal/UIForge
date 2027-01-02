@@ -45,10 +45,24 @@ export interface ProcessPort {
   ): Promise<ProcessRunResult>;
 }
 
+export interface McpToolInvocationEvidence {
+  toolName: string;
+  invoked: boolean;
+  succeeded: boolean;
+  contractId: string;
+  contractValidated: boolean;
+  isMocked?: boolean;
+  agentVersion?: string;
+  scope?: InstallScope | 'PROTOCOL';
+  revision?: string;
+  error?: string;
+}
+
 export interface McpProbeResult {
   connected: boolean;
   protocolRevision?: string;
   tools: ReadonlyArray<string>;
+  toolInvocations?: ReadonlyArray<McpToolInvocationEvidence>;
   error?: string;
   isMocked?: boolean;
 }
