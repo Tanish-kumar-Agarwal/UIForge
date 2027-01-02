@@ -79,7 +79,14 @@ const ALLOWED_INTERNAL_IMPORTS = {
   tokens: ['contracts', 'config'], // Level 2: pure token architecture & DTCG validation engine
   'component-registry': ['contracts', 'config'], // Level 2: component taxonomy & metadata registry
   'design-engine': ['contracts', 'config'], // Level 3: must not import project-analyzer directly
-  core: ['contracts', 'config', 'project-analyzer', 'design-engine'],
+  core: [
+    'contracts',
+    'config',
+    'project-analyzer',
+    'tokens',
+    'component-registry',
+    'design-engine',
+  ],
   'agent-sdk': ['contracts', 'config', 'project-analyzer', 'core'], // Level 5: multi-agent SDK (zero llm-sdk deps)
   'mcp-server': ['contracts', 'config', 'core', 'project-analyzer'],
 };
