@@ -93,6 +93,25 @@ import {
   AttributionLedgerEntrySchema,
   ScreenshotArtifactRecordSchema,
   UpdateDetectionResultSchema,
+  AgentCapabilitiesSchema,
+  AgentDetectionResultSchema,
+  OwnershipManifestSchema,
+  InstallPlanSchema,
+  InstallTransactionResultSchema,
+  IntegrationValidationReportSchema,
+  AgentProjectContextSchema,
+  PortableSkillMetadataSchema,
+  SkillRoutingDecisionSchema,
+  RenderedSkillArtifactSchema,
+  AgentCompatibilityReportSchema,
+  ModelCapabilitiesSchema,
+  LlmPricingSchema,
+  LlmTokenUsageSchema,
+  LlmCostEstimateSchema,
+  LlmToolCallSchema,
+  LlmStreamEventSchema,
+  LlmResponseSchema,
+  McpToolEnvelopeSchema,
   UIForgeError,
   ErrorCode,
   ErrorCategory,
@@ -2864,6 +2883,255 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
     expect(() =>
       FunctionalUxScoreReportSchema.parse({
         runtimeFunctionalQualityScore: 105,
+      }),
+    ).toThrow();
+  });
+
+  it('validates Phase 12 Contracts 56–62 positive and negative cases', () => {
+    const hash = 'a'.repeat(64);
+    const now = '2027-01-02T12:00:00.000Z';
+
+    const det = AgentDetectionResultSchema.parse({
+      agentId: 'opencode',
+      installed: true,
+      executablePath: '/usr/bin/opencode',
+      version: '1.19.6',
+      platform: 'linux',
+      multipleInstallations: [],
+      projectConfigPaths: ['opencode.json'],
+      userConfigPaths: [],
+      detectionState: 'DETECTED',
+      diagnostics: [],
+      probedAt: now,
+    });
+    expect(det.agentId).toBe('opencode');
+    expect(() => AgentDetectionResultSchema.parse({ ...det, agentId: 'unknown-agent' })).toThrow();
+    expect(() => AgentCapabilitiesSchema.parse({ agentId: 'opencode', entries: {} })).toThrow();
+
+    const manifest = OwnershipManifestSchema.parse({
+      agentId: 'opencode',
+      scope: 'PROJECT',
+      authorizedRoot: '/tmp/proj',
+      entries: [
+        {
+          artifactId: 'skill:design-intelligence',
+          kind: 'SKILL',
+          agentId: 'opencode',
+          scope: 'PROJECT',
+          relativePath: '.opencode/skills/design-intelligence/SKILL.md',
+          installedVersion: '1.0.0',
+          installedContentHash: hash,
+          owner: 'uiforge',
+          agentVersionAtInstall: '1.19.6',
+          provenanceNote: 'Installed in test.',
+        },
+      ],
+      updatedAt: now,
+    });
+    expect(manifest.entries).toHaveLength(1);
+    expect(() => OwnershipManifestSchema.parse({ ...manifest, extra: true })).toThrow();
+
+    const plan = InstallPlanSchema.parse({
+      planId: 'IPL-ABCDEF123456',
+      planHash: hash,
+      agentId: 'codex',
+      scope: 'PROJECT',
+      authorizedRoot: '/tmp/proj',
+      mode: 'INSTALL',
+      dryRun: true,
+      operations: [],
+      conflicts: [],
+      requiredPermissions: [],
+      configMergeLimitations: [],
+      valid: true,
+    });
+    expect(plan.valid).toBe(true);
+    expect(() => InstallPlanSchema.parse({ ...plan, planId: 'BAD' })).toThrow();
+
+    expect(
+      InstallTransactionResultSchema.parse({
+        planId: 'IPL-ABCDEF123456',
+        agentId: 'codex',
+        scope: 'PROJECT',
+        status: 'DRY_RUN_ONLY',
+        appliedOpIds: [],
+        skippedOpIds: [],
+        failedOpIds: [],
+        rolledBackOpIds: [],
+        backupsCreated: [],
+        diagnostics: [],
+        recoveryInstructions: [],
+      }).status,
+    ).toBe('DRY_RUN_ONLY');
+    expect(() =>
+      IntegrationValidationReportSchema.parse({
+        agentId: 'codex',
+        scope: 'PROJECT',
+        valid: true,
+        integrityStatus: 'CLEAN',
+        evidenceLevelAchieved: 'LEVEL_9',
+        nativeRuntimeVerified: false,
+        checks: [],
+        diagnostics: [],
+      }),
+    ).toThrow();
+
+    const ctx = AgentProjectContextSchema.parse({
+      contextHash: hash,
+      projectRoot: '/tmp/proj',
+      framework: 'next',
+      packageManager: 'pnpm',
+      stylingSystems: ['tailwind'],
+      importantSourceDirs: ['src'],
+      componentSystems: [],
+      repositoryInstructionFiles: ['AGENTS.md'],
+      brownfieldConstraints: [],
+      designSystemArtifacts: [],
+      uiforgeConfigPresent: true,
+      excludedPatterns: ['.env*'],
+      truncated: false,
+      secretsRedacted: true,
+      collectedAt: now,
+    });
+    expect(ctx.secretsRedacted).toBe(true);
+    expect(() => AgentProjectContextSchema.parse({ ...ctx, secretsRedacted: false })).toThrow();
+
+    const meta = PortableSkillMetadataSchema.parse({
+      skillId: 'design-intelligence',
+      version: '1.0.0',
+      description: 'Valid portable design intelligence skill.',
+      canonicalPath: 'skills/design-intelligence/SKILL.md',
+      contentHash: hash,
+      mandatorySectionsFound: ['Purpose'],
+      referencedTools: ['scan_project'],
+      relatedSkills: ['anti-generic-ui'],
+      stages: ['discovery'],
+      estimatedBytes: 2048,
+    });
+    expect(meta.version).toBe('1.0.0');
+    expect(() => PortableSkillMetadataSchema.parse({ ...meta, version: 'v1' })).toThrow();
+    expect(() =>
+      SkillRoutingDecisionSchema.parse({
+        taskIntent: 'hi',
+        selectedSkillIds: ['non-existent-skill'],
+        omittedSkillIds: [],
+        rationales: {},
+        warnings: [],
+      }),
+    ).toThrow();
+    expect(() =>
+      RenderedSkillArtifactSchema.parse({
+        skillId: 'design-intelligence',
+        agentId: 'opencode',
+        targetRelativePath: '.opencode/skills/design-intelligence/SKILL.md',
+        canonicalHash: hash,
+        renderedHash: hash,
+        nativeFrontmatterFormat: 'OPENCODE_YAML',
+        content: 'too short',
+      }),
+    ).toThrow();
+
+    const compat = AgentCompatibilityReportSchema.parse({
+      reportId: 'ACR-123456ABCDEF',
+      reportHash: hash,
+      agentId: 'generic-mcp',
+      agentVersion: '@modelcontextprotocol/sdk@1.5.0',
+      checks: [],
+      highestEvidenceLevel: 'LEVEL_4_MCP_PROTOCOL',
+      nativeRuntimeComplete: false,
+      overallStatus: 'RUNTIME_VERIFICATION_PENDING',
+      generatedAt: now,
+    });
+    expect(compat.highestEvidenceLevel).toBe('LEVEL_4_MCP_PROTOCOL');
+    expect(() => AgentCompatibilityReportSchema.parse({ ...compat, reportId: 'BAD-ID' })).toThrow();
+
+    const caps = ModelCapabilitiesSchema.parse({
+      providerId: 'mock',
+      modelId: 'mock-1',
+      textInput: 'VERIFIED',
+      textOutput: 'VERIFIED',
+      imageInput: 'UNSUPPORTED',
+      toolCalling: 'VERIFIED',
+      parallelToolCalling: 'UNSUPPORTED',
+      structuredOutputMode: 'NATIVE_STRICT_SCHEMA',
+      streaming: 'VERIFIED',
+      reasoningConfig: 'UNSUPPORTED',
+      supportsTemperature: 'VERIFIED',
+      isLocal: true,
+      evidenceSource: 'unit-test',
+    });
+    expect(caps.isLocal).toBe(true);
+    expect(() =>
+      LlmPricingSchema.parse({
+        providerId: 'x',
+        modelId: 'y',
+        currency: 'EUR',
+        pricingVersion: 'v1',
+        source: 'test',
+        effectiveDate: '2027-01-02',
+        inputMicroUsdPer1M: 100,
+        outputMicroUsdPer1M: 200,
+      }),
+    ).toThrow();
+    expect(LlmTokenUsageSchema.parse({ status: 'UNAVAILABLE' }).status).toBe('UNAVAILABLE');
+    expect(
+      LlmCostEstimateSchema.parse({
+        status: 'UNKNOWN_COST',
+        currency: 'USD',
+        note: 'No pricing configured.',
+      }).status,
+    ).toBe('UNKNOWN_COST');
+    expect(() =>
+      LlmToolCallSchema.parse({
+        callId: 'c1',
+        toolName: 'scan_project',
+        argumentsJson: '{}',
+        providerId: 'mock',
+        requestId: 'r1',
+        executionStatus: 'AUTO_EXECUTED',
+      }),
+    ).toThrow();
+    expect(
+      LlmStreamEventSchema.parse({
+        type: 'text_delta',
+        requestId: 'r1',
+        index: 0,
+        delta: 'hello',
+      }).type,
+    ).toBe('text_delta');
+    expect(
+      LlmResponseSchema.parse({
+        requestId: 'r1',
+        providerId: 'mock',
+        modelId: 'm1',
+        text: 'ok',
+        toolCalls: [],
+        finishReason: 'stop',
+        usage: { status: 'UNAVAILABLE' },
+        cost: { status: 'UNKNOWN_COST', currency: 'USD', note: 'Unknown pricing.' },
+        attempts: 1,
+        fallbackDecisions: [],
+        liveVerified: false,
+      }).liveVerified,
+    ).toBe(false);
+
+    const env = McpToolEnvelopeSchema.parse({
+      toolName: 'analyze_requirements',
+      outputContract: 'uiforge.contract.requirement-intelligence.v1',
+      ok: true,
+      readOnly: true,
+      data: { ok: true },
+      provenance: {
+        engineVersion: '0.1.0',
+        protocolRevision: '2024-11-05',
+        agentNeutral: true,
+      },
+    });
+    expect(env.provenance.agentNeutral).toBe(true);
+    expect(() =>
+      McpToolEnvelopeSchema.parse({
+        ...env,
+        provenance: { ...env.provenance, agentNeutral: false },
       }),
     ).toThrow();
   });
