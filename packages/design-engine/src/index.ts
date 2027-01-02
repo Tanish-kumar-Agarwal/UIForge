@@ -22,3 +22,4 @@ export * from './reference-intelligence/index.js';
 export * from './direction-selection/index.js';
 export * from './decision-record/index.js';
 export * from './ux-architecture/index.js';
+export * from './ux-intelligence/index.js';
