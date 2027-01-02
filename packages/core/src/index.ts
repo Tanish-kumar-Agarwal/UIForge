@@ -5,3 +5,4 @@
 
 export * from './state-machine.js';
 export * from './coordinator.js';
+export * from './implementation/index.js';
