@@ -11489,3 +11489,37 @@ export const LlmResponseSchema = z
   .strict();
 export type LlmResponse = z.infer<typeof LlmResponseSchema>;
 
+// ============================================================================
+// 62. VERSIONED MCP TOOL OUTPUT ENVELOPE SCHEMA
+//     (uiforge.contract.mcp-tool-envelope.v1)
+// ============================================================================
+
+export const McpToolEnvelopeSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/mcp-tool-envelope.json')
+      .default('https://schemas.uiforge.dev/v1/mcp-tool-envelope.json'),
+    envelopeVersion: z.literal('1.0.0').default('1.0.0'),
+    toolName: z.string().min(1).max(80),
+    outputContract: z.string().min(1).max(100),
+    ok: z.boolean(),
+    readOnly: z.boolean(),
+    data: z.unknown().optional(),
+    error: z
+      .object({
+        code: z.string().min(1).max(80),
+        message: z.string().min(1).max(400),
+        remediationHint: z.string().max(260).optional(),
+      })
+      .strict()
+      .optional(),
+    provenance: z
+      .object({
+        engineVersion: z.string().min(1).max(40),
+        protocolRevision: z.string().min(1).max(40),
+        agentNeutral: z.literal(true),
+      })
+      .strict(),
+  })
+  .strict();
+export type McpToolEnvelope = z.infer<typeof McpToolEnvelopeSchema>;
