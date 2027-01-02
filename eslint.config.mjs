@@ -19,17 +19,19 @@ export default tseslint.config(
       parserOptions: {
         projectService: {
           allowDefaultProject: [
+            'packages/agent-sdk/tests/*.ts',
             'packages/component-registry/tests/*.ts',
             'packages/component-registry/tests/fixtures/*.ts',
             'packages/contracts/tests/*.ts',
             'packages/core/tests/*.ts',
             'packages/design-engine/tests/*.ts',
             'packages/design-engine/tests/fixtures/*.ts',
+            'packages/llm-sdk/tests/*.ts',
             'packages/mcp-server/tests/*.ts',
             'packages/project-analyzer/tests/*.ts',
             'packages/tokens/tests/*.ts',
           ],
-          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 48,
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 64,
         },
         tsconfigRootDir: import.meta.dirname,
       },
