@@ -10539,3 +10539,24 @@ export const UxPlaywrightScenarioRunSchema = z
   })
   .strict();
 export type UxPlaywrightScenarioRun = z.infer<typeof UxPlaywrightScenarioRunSchema>;
+
+export const UxVerificationFindingSchema = z
+  .object({
+    findingId: z.string().regex(/^UXVF-[A-F0-9]{10}$/),
+    layer: UxVerificationLayerSchema,
+    checkId: z.string().min(2).max(80),
+    standardOrPolicy: z.string().min(2).max(100),
+    sourceRevisionHash: z.string().regex(/^[a-f0-9]{64}$/),
+    subject: z.string().min(2).max(120),
+    environment: z.string().min(2).max(120),
+    expected: z.string().min(3).max(260),
+    observed: z.string().min(3).max(260),
+    result: z.enum(['PASS', 'FAIL', 'BLOCKED', 'INCOMPLETE', 'MANUAL_REVIEW_PENDING']),
+    severity: z.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO']),
+    reproductionSteps: z.array(z.string().min(3).max(220)),
+    evidenceRef: z.string().max(120).optional(),
+    limitation: z.string().max(260).optional(),
+    remediation: z.string().min(3).max(260),
+  })
+  .strict();
+export type UxVerificationFinding = z.infer<typeof UxVerificationFindingSchema>;
