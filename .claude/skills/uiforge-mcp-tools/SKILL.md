@@ -25,8 +25,8 @@ A tool handler does three things: parse the arguments, call `UIForgeCoordinator`
 
 ## Known conflicts
 
-- The ADRs specify `@modelcontextprotocol/server` 2.x with `versionNegotiation` and Streamable HTTP. The code uses `@modelcontextprotocol/sdk` 1.x over stdio only, and `mcp-protocol.test.ts` currently exercises `InMemoryTransport` (not a live stdio subprocess). Check the installed SDK before you write to an API an ADR names.
-- ADR-003 calls the scan tool `analyze_project`. It shipped as `scan_project`. Do not rename it, because clients call it.
+- The ADRs specify `@modelcontextprotocol/server` 2.x with `versionNegotiation` and Streamable HTTP. The code uses `@modelcontextprotocol/sdk` 1.x over stdio only, and `mcp-protocol.test.ts` covers both `InMemoryTransport` and a live `StdioClientTransport` subprocess spawning `dist/cli.js`. Check the installed SDK before you write to an API an ADR names.
+- ADR-003 calls the scan tool `analyze_project`. It shipped as `scan_project`. Do not rename it, because clients call it. Keep its legacy `{ task, analysis }` payload shape; the four Phase 12 tools (`analyze_requirements`, `build_product_specification`, `build_ux_architecture`, `evaluate_ux_intelligence`) return Contract 62 `McpToolEnvelope`.
 
 **Added here, not in the docs:** `verb_noun` names, stderr logging, and the bad-input test.
 
