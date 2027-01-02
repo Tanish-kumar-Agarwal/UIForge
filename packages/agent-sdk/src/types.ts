@@ -67,6 +67,35 @@ export interface McpProbeResult {
   isMocked?: boolean;
 }
 
+export interface NativeEvidenceItem {
+  verified: boolean;
+  isMocked?: boolean;
+  agentVersion: string;
+  scope: InstallScope | 'PROTOCOL';
+  revision: string;
+  evidenceRef: string;
+  observed: string;
+}
+
+/**
+ * Structured caller-supplied native runtime evidence (attestation record, NOT independently
+ * authenticated cryptographic proof of host-agent execution).
+ */
+export interface NativeRuntimeEvidence {
+  agentId: AgentId;
+  agentVersion: string;
+  scope: InstallScope | 'PROTOCOL';
+  revision: string;
+  skillDiscovery?: NativeEvidenceItem;
+  ruleLoading?: NativeEvidenceItem;
+  mcpInvocation?: NativeEvidenceItem & {
+    toolInvocations?: ReadonlyArray<McpToolInvocationEvidence>;
+  };
+  sharedWorkflow?: NativeEvidenceItem & {
+    workflowContractHashes?: ReadonlyArray<string>;
+  };
+}
+
 export interface McpProbePort {
   probe(args: {
     agentId: AgentId;
@@ -193,14 +222,26 @@ export interface IntegrationValidator {
     capabilities: AgentCapabilities;
     manifest?: OwnershipManifest;
     mcpProbe?: McpProbeResult;
+    /**
+     * @deprecated Bare booleans cannot establish Level 5 native verification.
+     * Pass bound {@link NativeRuntimeEvidence} instead.
+     */
     nativeDiscoveryVerified?: boolean;
+    nativeEvidence?: NativeRuntimeEvidence;
+    expectedRevision?: string;
   }): IntegrationValidationReport;
   buildCompatibilityReport(args: {
     agentId: AgentId;
     detection: AgentDetectionResult;
     validation: IntegrationValidationReport;
     mcpProbe?: McpProbeResult;
+    /**
+     * @deprecated Bare booleans cannot establish Level 5 native verification.
+     * Pass bound {@link NativeRuntimeEvidence} instead.
+     */
     nativeDiscoveryVerified?: boolean;
+    nativeEvidence?: NativeRuntimeEvidence;
+    expectedRevision?: string;
     platform?: 'win32' | 'linux' | 'darwin' | 'cross-platform';
   }): AgentCompatibilityReport;
 }
@@ -227,7 +268,10 @@ export interface AgentAdapter {
     manifest?: OwnershipManifest;
     mcpCommand?: ReadonlyArray<string>;
     probeMcp?: boolean;
+    /** @deprecated Cannot establish Level 5 by itself; pass nativeEvidence. */
     nativeDiscoveryVerified?: boolean;
+    nativeEvidence?: NativeRuntimeEvidence;
+    expectedRevision?: string;
   }): Promise<IntegrationValidationReport>;
   routeSkills(taskIntent: string, stage?: string): SkillRoutingDecision;
 }
