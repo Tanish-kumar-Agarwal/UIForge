@@ -30,6 +30,8 @@ Activate when cleaning up existing UI code, migrating inconsistent tokens/styles
 - Never silently overwrite user-modified artifacts or delete existing config sections.
 - Never disable tests, weaken assertions, or suppress lint rules to force green checks.
 - Preserve existing public APIs and additive v1 contract compatibility.
+- Use `PREVIEW_ONLY` diffs, `expectedBaseHash` preconditions, protected-file policies (`.env*`, lockfiles, instruction files, user edits), `.uiforge/wal/` pre-image backups, and observed-disk `ImplementationChangeManifest` reconciliation when applying patches via `@uiforge/core`.
+- Refuse rollback overwrites on files modified by the user after application; report `ROLLBACK_PARTIAL` explicitly.
 
 ## 6. Good Examples
 - Extracting a duplicate button style into a semantic token alias while leaving unrelated typography files byte-for-byte untouched and backing up the original config.
