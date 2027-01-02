@@ -10086,3 +10086,62 @@ export const InteractionFindingSchema = z
   })
   .strict();
 export type InteractionFinding = z.infer<typeof InteractionFindingSchema>;
+
+export const InteractionIntelligenceReportSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/interaction-intelligence.json')
+      .default('https://schemas.uiforge.dev/v1/interaction-intelligence.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    reportId: z.string().regex(/^IXR-[A-F0-9]{12}$/),
+    reportHash: z.string().regex(/^[a-f0-9]{64}$/),
+    engineVersion: z.string().min(1),
+    uxArchitectureId: z.string().regex(/^UXA-[A-F0-9]{12}$/),
+    uxArchitectureHash: z.string().regex(/^[a-f0-9]{64}$/),
+    specificationRevision: z.number().int().positive(),
+    status: z.enum([
+      'PASS',
+      'PASS_WITH_CONDITIONS',
+      'FAIL',
+      'BLOCKED',
+      'CONCEPTUAL_ONLY',
+      'UNVERIFIED',
+    ]),
+    targetCoverage: z.record(
+      InteractionTargetIdSchema,
+      z
+        .object({
+          status: z.enum([
+            'PASS',
+            'PARTIAL',
+            'FAIL',
+            'BLOCKED',
+            'NOT_APPLICABLE_WITH_JUSTIFICATION',
+            'UNVERIFIED',
+          ]),
+          summary: z.string().min(5).max(320),
+        })
+        .strict(),
+    ),
+    interactions: z.array(InteractionInventoryItemSchema).max(500),
+    observationsEvaluated: z.number().int().nonnegative(),
+    runtimeVerifiedCount: z.number().int().nonnegative(),
+    conceptualOnlyCount: z.number().int().nonnegative(),
+    failedCount: z.number().int().nonnegative(),
+    findings: z.array(InteractionFindingSchema).max(500),
+    stateMachineChecks: z
+      .object({
+        scenariosEvaluated: z.number().int().nonnegative(),
+        illegalTransitionsRejected: z.number().int().nonnegative(),
+        staleTokensRejected: z.number().int().nonnegative(),
+        futureTokensRejected: z.number().int().nonnegative(),
+        postCancelRejected: z.number().int().nonnegative(),
+        concurrentOpsVerified: z.boolean(),
+        allInvariantsPassed: z.boolean(),
+      })
+      .strict(),
+    limitations: z.array(z.string().min(10).max(360)).min(1),
+    integrityNote: z.string().min(10).max(320),
+  })
+  .strict();
+export type InteractionIntelligenceReport = z.infer<typeof InteractionIntelligenceReportSchema>;
