@@ -9937,3 +9937,100 @@ export const InteractionRecoveryOptionSchema = z.enum([
   'CONTACT_SUPPORT',
 ]);
 export type InteractionRecoveryOption = z.infer<typeof InteractionRecoveryOptionSchema>;
+
+export const InteractionInventoryItemSchema = z
+  .object({
+    interactionId: z.string().regex(/^IX-[A-Z0-9-]{3,60}$/),
+    pageId: z.string().min(1).max(80),
+    journeyId: z.string().min(1).max(80).optional(),
+    rowIdentityTemplate: z.string().max(80).optional(),
+    componentId: z.string().max(80).optional(),
+    implementationRevision: z.string().max(80).optional(),
+    componentProvenance: z.enum([
+      'CONCEPTUAL_DESCRIPTOR',
+      'FIXTURE_VERIFIED',
+      'PRODUCTION_VERIFIED',
+      'UNINSPECTED_RUNTIME',
+    ]),
+    category: InteractionCategorySchema,
+    semanticRole: z.string().min(1).max(60),
+    accessibleNameRequirement: z.string().min(2).max(200),
+    userGoal: z.string().min(3).max(240),
+    actionIntent: z.string().min(3).max(240),
+    criticality: InteractionCriticalitySchema,
+    preconditions: z.array(z.string().min(1).max(200)),
+    supportedModalities: z.array(InteractionModalitySchema).min(1),
+    pointerBehavior: z
+      .object({
+        applicable: z.boolean(),
+        activationTrigger: z.string().min(1).max(160),
+        requiresEnabledTarget: z.boolean(),
+        expectedEffect: z.string().min(3).max(240),
+        preservesUnrelatedState: z.boolean(),
+        duplicateSubmitGuard: z.boolean(),
+        targetRecordScoped: z.boolean(),
+      })
+      .strict(),
+    keyboardBehavior: z
+      .object({
+        applicable: z.boolean(),
+        activationKeys: z.array(z.string().min(1).max(40)),
+        navigationKeys: z.array(z.string().min(1).max(40)),
+        dismissKeys: z.array(z.string().min(1).max(40)),
+        focusManagementRule: z.string().min(3).max(240),
+        pointerOnlyAlternativeRequired: z.boolean(),
+      })
+      .strict(),
+    loadingBehavior: z
+      .object({
+        applicable: z.boolean(),
+        proportionalPattern: z.enum([
+          'NONE_IMMEDIATE',
+          'INLINE_PENDING',
+          'PRESERVE_EXISTING_CONTENT',
+          'SKELETON',
+          'SPINNER',
+          'DETERMINATE_PROGRESS',
+          'BACKGROUND_STATUS',
+          'STATIC_REDUCED_MOTION',
+        ]),
+        fabricatesProgress: z.literal(false),
+        operationIdRequired: z.boolean(),
+        exactTokenMatchRequired: z.literal(true),
+        cancellationSupported: z.boolean(),
+        reducedMotionSafe: z.literal(true),
+        liveAnnouncementMode: z.enum(['NONE', 'POLITE_DEBOUNCED', 'BUSY_REGION']),
+      })
+      .strict(),
+    failureModes: z.array(
+      z
+        .object({
+          kind: InteractionFailureKindSchema,
+          preservesUserInput: z.boolean(),
+          autoRetryAllowed: z.boolean(),
+          idempotencyStatus: z.enum(['CONFIRMED_IDEMPOTENT', 'NON_IDEMPOTENT', 'UNKNOWN']),
+          userMessagePolicy: z.string().min(5).max(240),
+          rollsBackOptimisticState: z.boolean(),
+          recoveryOptions: z.array(InteractionRecoveryOptionSchema).min(1),
+        })
+        .strict(),
+    ),
+    stateVisibility: z
+      .object({
+        visualCue: z.string().min(3).max(200),
+        semanticStateAttribute: z.string().min(2).max(120),
+        nonColorOnly: z.literal(true),
+        distinguishesAcceptedPendingCompleted: z.boolean(),
+        focusRemainsLogical: z.boolean(),
+      })
+      .strict(),
+    stateTransitions: z.array(UxInteractionStateSchema).min(2),
+    successCriteria: z.array(z.string().min(3).max(240)).min(1),
+    failureCriteria: z.array(z.string().min(3).max(240)).min(1),
+    designSystemRefs: z.array(z.string().min(1).max(100)),
+    verificationScenarioIds: z.array(z.string().min(1).max(80)),
+    evidenceStatus: InteractionEvidenceStatusSchema,
+    dynamicOrThirdPartyCaveat: z.string().max(240).optional(),
+  })
+  .strict();
+export type InteractionInventoryItem = z.infer<typeof InteractionInventoryItemSchema>;
