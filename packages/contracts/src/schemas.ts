@@ -11256,3 +11256,236 @@ export const AgentCompatibilityReportSchema = z
   .strict();
 export type AgentCompatibilityReport = z.infer<typeof AgentCompatibilityReportSchema>;
 
+// ============================================================================
+// 61. INDEPENDENT LLM SDK SCHEMA
+//     (uiforge.contract.llm-provider.v1)
+// ============================================================================
+
+export const ModelCapabilityStatusSchema = z.enum([
+  'VERIFIED',
+  'DECLARED',
+  'UNSUPPORTED',
+  'UNKNOWN',
+]);
+export type ModelCapabilityStatus = z.infer<typeof ModelCapabilityStatusSchema>;
+
+export const ModelCapabilitiesSchema = z
+  .object({
+    providerId: z.string().min(1).max(60),
+    modelId: z.string().min(1).max(120),
+    textInput: ModelCapabilityStatusSchema,
+    textOutput: ModelCapabilityStatusSchema,
+    imageInput: ModelCapabilityStatusSchema,
+    toolCalling: ModelCapabilityStatusSchema,
+    parallelToolCalling: ModelCapabilityStatusSchema,
+    structuredOutputMode: z.enum([
+      'NATIVE_STRICT_SCHEMA',
+      'NATIVE_JSON_ONLY',
+      'TOOL_MEDIATED',
+      'PROMPT_REQUESTED',
+      'UNSUPPORTED',
+      'UNKNOWN',
+    ]),
+    streaming: ModelCapabilityStatusSchema,
+    reasoningConfig: ModelCapabilityStatusSchema,
+    supportsTemperature: ModelCapabilityStatusSchema,
+    contextWindowTokens: z.number().int().positive().optional(),
+    maxOutputTokens: z.number().int().positive().optional(),
+    isLocal: z.boolean(),
+    evidenceSource: z.string().min(3).max(240),
+  })
+  .strict();
+export type ModelCapabilities = z.infer<typeof ModelCapabilitiesSchema>;
+
+export const LlmPricingSchema = z
+  .object({
+    providerId: z.string().min(1).max(60),
+    modelId: z.string().min(1).max(120),
+    currency: z.literal('USD'),
+    pricingVersion: z.string().min(1).max(60),
+    source: z.string().min(3).max(200),
+    effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    inputMicroUsdPer1M: z.number().int().nonnegative(),
+    outputMicroUsdPer1M: z.number().int().nonnegative(),
+    cachedInputMicroUsdPer1M: z.number().int().nonnegative().optional(),
+    reasoningMicroUsdPer1M: z.number().int().nonnegative().optional(),
+  })
+  .strict();
+export type LlmPricing = z.infer<typeof LlmPricingSchema>;
+
+export const LlmTokenUsageSchema = z
+  .object({
+    status: z.enum(['PROVIDER_REPORTED', 'LOCAL_ESTIMATE', 'PARTIAL', 'UNAVAILABLE']),
+    inputTokens: z.number().int().nonnegative().optional(),
+    outputTokens: z.number().int().nonnegative().optional(),
+    cachedInputTokens: z.number().int().nonnegative().optional(),
+    reasoningTokens: z.number().int().nonnegative().optional(),
+    totalTokens: z.number().int().nonnegative().optional(),
+  })
+  .strict();
+export type LlmTokenUsage = z.infer<typeof LlmTokenUsageSchema>;
+
+export const LlmCostEstimateSchema = z
+  .object({
+    status: z.enum([
+      'ESTIMATED',
+      'PROVIDER_REPORTED',
+      'LOCAL_NO_PROVIDER_FEE',
+      'UNKNOWN_COST',
+      'PARTIAL_COST',
+    ]),
+    currency: z.literal('USD'),
+    pricingVersion: z.string().max(60).optional(),
+    estimatedMicroUsd: z.number().int().nonnegative().optional(),
+    reportedMicroUsd: z.number().int().nonnegative().optional(),
+    note: z.string().min(3).max(240),
+  })
+  .strict();
+export type LlmCostEstimate = z.infer<typeof LlmCostEstimateSchema>;
+
+export const LlmToolCallSchema = z
+  .object({
+    callId: z.string().min(1).max(120),
+    toolName: z.string().min(1).max(100),
+    argumentsJson: z.string().max(65_536),
+    parsedArguments: z.unknown().optional(),
+    providerId: z.string().min(1).max(60),
+    requestId: z.string().min(1).max(120),
+    executionStatus: z.enum([
+      'NORMALIZED_PENDING_AUTH',
+      'REJECTED_UNKNOWN_TOOL',
+      'REJECTED_INVALID_ARGS',
+      'REJECTED_DUPLICATE',
+      'EXECUTED',
+      'FAILED',
+    ]),
+    error: z.string().max(320).optional(),
+  })
+  .strict();
+export type LlmToolCall = z.infer<typeof LlmToolCallSchema>;
+
+export const LlmFallbackDecisionSchema = z
+  .object({
+    fromProviderId: z.string().min(1).max(60),
+    fromModelId: z.string().min(1).max(120),
+    toProviderId: z.string().min(1).max(60).optional(),
+    toModelId: z.string().min(1).max(120).optional(),
+    reason: z.string().min(3).max(280),
+    allowed: z.boolean(),
+    capabilityCompatible: z.boolean(),
+  })
+  .strict();
+export type LlmFallbackDecision = z.infer<typeof LlmFallbackDecisionSchema>;
+
+export const LlmStreamEventSchema = z.discriminatedUnion('type', [
+  z
+    .object({
+      type: z.literal('stream_started'),
+      requestId: z.string(),
+      providerId: z.string(),
+      modelId: z.string(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('text_delta'),
+      requestId: z.string(),
+      index: z.number().int().nonnegative(),
+      delta: z.string(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('structured_delta'),
+      requestId: z.string(),
+      index: z.number().int().nonnegative(),
+      delta: z.string(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('tool_call_delta'),
+      requestId: z.string(),
+      callIndex: z.number().int().nonnegative(),
+      callId: z.string().optional(),
+      toolName: z.string().optional(),
+      argsDelta: z.string(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('usage_update'),
+      requestId: z.string(),
+      usage: LlmTokenUsageSchema,
+      cumulative: z.boolean(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('finish'),
+      requestId: z.string(),
+      finishReason: z.enum([
+        'stop',
+        'length',
+        'tool_calls',
+        'refusal',
+        'safety',
+        'error',
+        'cancelled',
+        'incomplete',
+      ]),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('error'),
+      requestId: z.string(),
+      errorClass: z.string(),
+      message: z.string(),
+      retryable: z.boolean(),
+    })
+    .strict(),
+  z.object({ type: z.literal('cancelled'), requestId: z.string(), reason: z.string() }).strict(),
+  z
+    .object({ type: z.literal('stream_completed'), requestId: z.string(), complete: z.boolean() })
+    .strict(),
+]);
+export type LlmStreamEvent = z.infer<typeof LlmStreamEventSchema>;
+
+export const LlmResponseSchema = z
+  .object({
+    requestId: z.string().min(1).max(120),
+    providerId: z.string().min(1).max(60),
+    modelId: z.string().min(1).max(120),
+    text: z.string(),
+    structuredOutput: z.unknown().optional(),
+    structuredOutputModeUsed: z
+      .enum([
+        'NATIVE_STRICT_SCHEMA',
+        'NATIVE_JSON_ONLY',
+        'TOOL_MEDIATED',
+        'PROMPT_REQUESTED',
+        'UNSUPPORTED',
+        'UNKNOWN',
+      ])
+      .optional(),
+    toolCalls: z.array(LlmToolCallSchema).max(50),
+    finishReason: z.enum([
+      'stop',
+      'length',
+      'tool_calls',
+      'refusal',
+      'safety',
+      'error',
+      'cancelled',
+      'incomplete',
+    ]),
+    usage: LlmTokenUsageSchema,
+    cost: LlmCostEstimateSchema,
+    attempts: z.number().int().positive(),
+    fallbackDecisions: z.array(LlmFallbackDecisionSchema).max(20),
+    liveVerified: z.boolean(),
+  })
+  .strict();
+export type LlmResponse = z.infer<typeof LlmResponseSchema>;
+
