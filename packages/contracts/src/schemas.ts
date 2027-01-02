@@ -10403,3 +10403,39 @@ export const UxManualReviewStatusSchema = z.enum([
   'NEEDS_RETEST',
 ]);
 export type UxManualReviewStatus = z.infer<typeof UxManualReviewStatusSchema>;
+
+export const UxManualReviewItemSchema = z
+  .object({
+    reviewId: z.string().regex(/^MREV-[A-Z0-9-]{3,60}$/),
+    targetId: UxVerificationTargetIdSchema,
+    category: z.enum([
+      'KEYBOARD_JOURNEY',
+      'SCREEN_READER',
+      'FOCUS_ORDER',
+      'FORM_USABILITY',
+      'DYNAMIC_ANNOUNCEMENTS',
+      'ZOOM_REFLOW_SPACING',
+    ]),
+    pageId: z.string().min(1).max(80),
+    journeyId: z.string().max(80).optional(),
+    requiredEnvironment: z.string().min(3).max(200),
+    assistiveTech: z.string().max(120).optional(),
+    startingState: z.string().min(3).max(200),
+    steps: z.array(z.string().min(5).max(260)).min(1),
+    expectedOutcome: z.string().min(5).max(260),
+    observationsToRecord: z.array(z.string().min(3).max(200)).min(1),
+    passCondition: z.string().min(5).max(240),
+    failCondition: z.string().min(5).max(240),
+    standardRefs: z.array(z.string().min(1).max(80)).min(1),
+    requiredEvidence: z.array(z.string().min(3).max(160)).min(1),
+    sourceRevisionHash: z.string().regex(/^[a-f0-9]{64}$/),
+    reviewerAuthority: z.string().max(160).optional(),
+    reviewerKind: z.enum(['HUMAN_REVIEWER', 'ASSISTED_AGENT_NOT_INDEPENDENT']).optional(),
+    reviewDate: z.string().max(40).optional(),
+    observedOutput: z.string().max(600).optional(),
+    evidenceRef: z.string().max(160).optional(),
+    status: UxManualReviewStatusSchema,
+    notRequiredJustification: z.string().max(260).optional(),
+  })
+  .strict();
+export type UxManualReviewItem = z.infer<typeof UxManualReviewItemSchema>;
