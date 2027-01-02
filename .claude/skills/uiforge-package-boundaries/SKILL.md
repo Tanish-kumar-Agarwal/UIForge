@@ -13,11 +13,11 @@ A package imports only from levels below its own. Same level counts as a violati
 | 5 Agent SDK | `agent-sdk` |
 | 4 Orchestration | `core` |
 | 3 Design | `design-engine` |
-| 2 Engines | `project-analyzer`, `tokens`, `component-registry`, `safe-modifier`, `browser-eval`, `eval`, `reporting` |
+| 2 Engines | `project-analyzer`, `llm-sdk`, `tokens`, `component-registry`, `safe-modifier`, `browser-eval`, `eval`, `reporting` |
 | 1 Infrastructure | `storage`, `security` |
 | 0 Ground | `contracts` |
 
-`contracts` imports `zod` and nothing else. `config` is tooling and sits outside the levels. Currently implemented packages registered in `scripts/check-boundaries.mjs`: `config`, `contracts`, `project-analyzer`, `tokens`, `component-registry`, `design-engine`, `core`, `mcp-server`.
+`contracts` imports `zod` and nothing else. `config` is tooling and sits outside the levels. Currently implemented packages registered in `scripts/check-boundaries.mjs`: `config`, `contracts`, `project-analyzer`, `llm-sdk`, `tokens`, `component-registry`, `design-engine`, `core`, `agent-sdk`, `mcp-server`.
 
 ## Place the code
 
