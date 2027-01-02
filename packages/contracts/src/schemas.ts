@@ -8791,3 +8791,75 @@ export const ComponentVerificationReportSchema = z
   })
   .strict();
 export type ComponentVerificationReport = z.infer<typeof ComponentVerificationReportSchema>;
+
+// ============================================================================
+// 51. INTELLIGENT UX ARCHITECTURE SCHEMA
+//     (uiforge.contract.ux-architecture.v1)
+// ============================================================================
+
+export const UxGuidanceClassSchema = z.enum([
+  'WCAG_NORMATIVE',
+  'APG_PATTERN',
+  'EVIDENCE_BASED_USABILITY',
+  'CONTEXTUAL_RECOMMENDATION',
+  'PRODUCT_CONVENTION',
+  'INTERNAL_POLICY',
+  'HEURISTIC',
+  'SUBJECTIVE_PREFERENCE',
+]);
+export type UxGuidanceClass = z.infer<typeof UxGuidanceClassSchema>;
+
+export const UxFactStatusSchema = z.enum([
+  'CONFIRMED',
+  'INFERRED',
+  'PROPOSED',
+  'UNVERIFIED',
+  'UNKNOWN',
+]);
+export type UxFactStatus = z.infer<typeof UxFactStatusSchema>;
+
+export const UxOutcomeStatusSchema = z.enum([
+  'PASS',
+  'PASS_WITH_CONDITIONS',
+  'CLARIFICATION_REQUIRED',
+  'BLOCKED',
+  'INSUFFICIENT_EVIDENCE',
+]);
+export type UxOutcomeStatus = z.infer<typeof UxOutcomeStatusSchema>;
+
+export const UxPolicyApplicabilitySchema = z.enum([
+  'APPLICABLE',
+  'POTENTIALLY_APPLICABLE',
+  'NOT_APPLICABLE',
+  'UNVERIFIED',
+]);
+export type UxPolicyApplicability = z.infer<typeof UxPolicyApplicabilitySchema>;
+
+export const UxArchitectureTargetIdSchema = z.enum([
+  'PH11.1-01',
+  'PH11.1-02',
+  'PH11.1-03',
+  'PH11.1-04',
+  'PH11.1-05',
+  'PH11.1-06',
+  'PH11.1-07',
+  'PH11.1-08',
+  'PH11.1-09',
+  'PH11.1-10',
+  'PH11.1-11',
+  'PH11.1-12',
+  'PH11.1-13',
+  'PH11.1-14',
+]);
+export type UxArchitectureTargetId = z.infer<typeof UxArchitectureTargetIdSchema>;
+
+export const UxEvidenceRefSchema = z
+  .object({
+    id: z.string().min(1).max(80),
+    guidanceClass: UxGuidanceClassSchema,
+    rationale: z.string().min(5).max(400),
+    limitations: z.string().max(320).optional(),
+  })
+  .strict();
+export type UxEvidenceRef = z.infer<typeof UxEvidenceRefSchema>;
+
