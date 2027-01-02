@@ -29,7 +29,8 @@ Activate when implementing approved UI pages, forms, workflows, dialogs, tables,
 ## 5. Constraints
 - Never ship dead buttons, `href="#"` fake links, console-only handlers, fake HTTP 500 success states, or permanent loading spinners.
 - Never claim `READY` while non-compensable blockers or mandatory manual accessibility reviews remain pending.
-- Never invent future Phase 13+ autonomous modification MCP tools; rely on host-agent approved file editing.
+- Never invent future Phase 13.4–13.6 or Phase 14 autonomous execution MCP tools; Phases 13.1–13.3 execute via `@uiforge/core` (`ImplementationOrchestrator` / `UIForgeCoordinator.executeImplementationWorkflow`) with explicit approval scopes for disk writes.
+- Keep `SYNTHETIC_DEMO` data fixtures visibly labeled and separate from confirmed backend persistence.
 
 ## 6. Good Examples
 - Implementing a wire-transfer form with explicit beneficiary/amount labels, `inFlightRef` duplicate-submit mutex (while noting server idempotency is still required), error input preservation, and `role="alertdialog"` confirmation.
