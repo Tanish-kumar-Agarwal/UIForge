@@ -10068,3 +10068,21 @@ export const InteractionActionObservationSchema = z
   })
   .strict();
 export type InteractionActionObservation = z.infer<typeof InteractionActionObservationSchema>;
+
+export const InteractionFindingSchema = z
+  .object({
+    findingId: z.string().regex(/^IXF-[A-F0-9]{10}$/),
+    interactionId: z.string().regex(/^IX-[A-Z0-9-]{3,60}$/),
+    targetId: InteractionTargetIdSchema,
+    defectKind: InteractionDefectKindSchema,
+    severity: z.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']),
+    message: z.string().min(5).max(360),
+    remediation: z.string().min(5).max(320),
+    evidenceLayer: z.enum([
+      'LAYER_A_STATIC',
+      'LAYER_B_BROWSER_STRUCTURAL',
+      'LAYER_C_RUNTIME_BEHAVIOR',
+    ]),
+  })
+  .strict();
+export type InteractionFinding = z.infer<typeof InteractionFindingSchema>;
