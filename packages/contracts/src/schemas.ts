@@ -11082,3 +11082,38 @@ export const IntegrationValidationReportSchema = z
   .strict();
 export type IntegrationValidationReport = z.infer<typeof IntegrationValidationReportSchema>;
 
+// ============================================================================
+// 58. AGENT PROJECT CONTEXT SCHEMA
+//     (uiforge.contract.agent-context.v1)
+// ============================================================================
+
+export const AgentProjectContextSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/agent-context.json')
+      .default('https://schemas.uiforge.dev/v1/agent-context.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    contextHash: z.string().regex(/^[a-f0-9]{64}$/),
+    projectRoot: z.string().min(1).max(400),
+    framework: z.string().min(1).max(80),
+    packageManager: z.string().min(1).max(40),
+    stylingSystems: z.array(z.string().min(1).max(60)).max(20),
+    importantSourceDirs: z.array(z.string().min(1).max(200)).max(50),
+    componentSystems: z.array(z.string().min(1).max(80)).max(30),
+    repositoryInstructionFiles: z.array(z.string().min(1).max(200)).max(30),
+    brownfieldConstraints: z.array(z.string().min(3).max(240)).max(40),
+    designSystemArtifacts: z.array(z.string().min(1).max(200)).max(40),
+    uiforgeConfigPresent: z.boolean(),
+    excludedPatterns: z.array(z.string().min(1).max(120)).max(40),
+    truncated: z.boolean(),
+    truncationNote: z.string().max(240).optional(),
+    secretsRedacted: z.literal(true),
+    analysisSourceHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    collectedAt: z.string().min(1).max(40),
+  })
+  .strict();
+export type AgentProjectContext = z.infer<typeof AgentProjectContextSchema>;
+
