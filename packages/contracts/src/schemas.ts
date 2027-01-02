@@ -10654,3 +10654,42 @@ export const FunctionalUxDimensionScoreSchema = z
   })
   .strict();
 export type FunctionalUxDimensionScore = z.infer<typeof FunctionalUxDimensionScoreSchema>;
+
+export const FunctionalUxBlockerSchema = z
+  .object({
+    blockerId: z.string().min(2).max(80),
+    rootCauseKey: z.string().min(2).max(100),
+    affectedInstanceCount: z.number().int().positive(),
+    affectedJourneyIds: z.array(z.string().min(1).max(80)),
+    severity: z.enum(['CRITICAL', 'HIGH']),
+    standardOrPolicy: z.string().min(2).max(100),
+    reason: z.string().min(5).max(360),
+    remediation: z.string().min(5).max(320),
+    autoRepairSafe: z.boolean(),
+    requiresHumanReview: z.boolean(),
+    retestScope: z.string().min(3).max(200),
+  })
+  .strict();
+export type FunctionalUxBlocker = z.infer<typeof FunctionalUxBlockerSchema>;
+
+export const FunctionalUxCoverageSchema = z
+  .object({
+    discoveredInteractiveElements: z.number().int().nonnegative(),
+    applicableInteractions: z.number().int().nonnegative(),
+    verifiedInteractions: z.number().int().nonnegative(),
+    failedInteractions: z.number().int().nonnegative(),
+    blockedInteractions: z.number().int().nonnegative(),
+    unverifiedInteractions: z.number().int().nonnegative(),
+    notApplicableWithJustification: z.number().int().nonnegative(),
+    criticalJourneysTotal: z.number().int().nonnegative(),
+    criticalJourneysPassed: z.number().int().nonnegative(),
+    stateTransitionsCovered: z.number().int().nonnegative(),
+    failureBranchesCovered: z.number().int().nonnegative(),
+    recoveryPathsCovered: z.number().int().nonnegative(),
+    automatedA11yScansExecuted: z.number().int().nonnegative(),
+    manualReviewsRequired: z.number().int().nonnegative(),
+    manualReviewsCompleted: z.number().int().nonnegative(),
+    browserEnvironments: z.array(z.string().min(1)),
+  })
+  .strict();
+export type FunctionalUxCoverage = z.infer<typeof FunctionalUxCoverageSchema>;
