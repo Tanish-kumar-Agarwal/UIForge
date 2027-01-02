@@ -1,6 +1,10 @@
 import {
   type AnalysisRun,
   type DesignBrief,
+  type ImplementationExecutionResult,
+  type ImplementationPlan,
+  type ImplementationReadinessReport,
+  type ImplementationVerificationReport,
   type ProductSpecification,
   type ProductSpecificationSnapshot,
   type RequirementIntelligenceResult,
@@ -27,6 +31,12 @@ import {
 } from '@uiforge/design-engine';
 import { ProjectAnalyzer } from '@uiforge/project-analyzer';
 import { TaskStateMachine } from './state-machine.js';
+import { ImplementationOrchestrator } from './implementation/orchestrator.js';
+import type {
+  ExecuteImplementationOptions,
+  PlanImplementationInput,
+  VerifyImplementationInput,
+} from './implementation/types.js';
 
 export interface RunAnalysisOptions {
   rootPath: string;
@@ -106,6 +116,22 @@ export interface FullUxPipelineWorkflowOptions extends UxArchitectureWorkflowOpt
 
 export interface FullUxPipelineWorkflowResult extends UxArchitectureWorkflowResult {
   intelligence: Phase11IntelligenceBundle;
+}
+
+export interface ImplementationWorkflowOptions {
+  planInput: PlanImplementationInput;
+  executeOptions?: Omit<ExecuteImplementationOptions, 'plan'>;
+  evidence?: VerifyImplementationInput['evidence'];
+  sourceFiles?: VerifyImplementationInput['sourceFiles'];
+  sessionId?: string;
+}
+
+export interface ImplementationWorkflowResult {
+  task: Task;
+  plan: ImplementationPlan;
+  execution: ImplementationExecutionResult;
+  verification?: ImplementationVerificationReport;
+  readiness: ImplementationReadinessReport;
 }
 
 export class UIForgeCoordinator {
@@ -402,5 +428,45 @@ export class UIForgeCoordinator {
       dynamicOrThirdPartyControls: options.dynamicOrThirdPartyControls,
     });
     return { ...uxRes, intelligence };
+  }
+
+  /**
+   * Coordinates Phase 13.1–13.3 Implementation Planning, safe Preview/Apply Execution,
+   * Observed Disk Manifest reconciliation, and Source-to-Render Verification.
+   */
+  public executeImplementationWorkflow(
+    options: ImplementationWorkflowOptions,
+  ): ImplementationWorkflowResult {
+    const sm = new TaskStateMachine(
+      options.planInput.projectMode === 'BROWNFIELD' ? 'IMPROVE' : 'GENERATE',
+      options.sessionId,
+    );
+    try {
+      sm.transitionTo('INITIALIZING', 10);
+      const orchestrator = new ImplementationOrchestrator();
+      sm.transitionTo('EXECUTING', 50);
+      const bundle = orchestrator.run({
+        planInput: options.planInput,
+        executeOptions: options.executeOptions,
+        evidence: options.evidence,
+        sourceFiles: options.sourceFiles,
+      });
+      sm.transitionTo('COMPLETED', 100);
+      return {
+        task: sm.getSnapshot(),
+        ...bundle,
+      };
+    } catch (error) {
+      sm.transitionTo('FAILED');
+      if (error instanceof UIForgeError) {
+        throw error;
+      }
+      throw new UIForgeError({
+        code: ErrorCode.ERR_ORCHESTRATION_TASK_FAILED,
+        category: ErrorCategory.ORCHESTRATION,
+        message: `Implementation workflow failed: ${(error as Error).message}`,
+        cause: error,
+      });
+    }
   }
 }
