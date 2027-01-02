@@ -47,6 +47,7 @@ Open the skill at `../<name>/SKILL.md` before you write the code it covers. Open
 | Compute 9-dimension functional UX scores, anti-inflation rules, blockers, or release gates (Contract 55, Phase 11.5)                  | **uiforge-functional-ux**          |
 | Detect agent capabilities, manage safe installers/configs, route canonical `skills/`, or build compatibility reports (Phase 12)       | **uiforge-agent-sdk**              |
 | Manage independent LLM adapters, capabilities, structured output, streaming, retries, fallbacks, or micro-USD cost tracking (Phase 12)| **uiforge-llm-sdk**                |
+| Plan, scaffold greenfield apps, patch brownfield projects, reconcile WAL/manifests, or verify Phase 13.1–13.3 implementations           | **uiforge-implementation**         |
 | Throw, catch, or return an error                                                                                                      | **uiforge-errors**               |
 | Add or change an MCP tool, or its transport                                                                                           | **uiforge-mcp-tools**            |
 | Read, scan, or write files in a user's project                                                                                        | **uiforge-project-safety**       |
