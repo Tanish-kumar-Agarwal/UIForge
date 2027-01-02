@@ -10221,3 +10221,22 @@ export const ContrastPairAuditSchema = z
   })
   .strict();
 export type ContrastPairAudit = z.infer<typeof ContrastPairAuditSchema>;
+
+export const AccessibilityEngineFindingSchema = z
+  .object({
+    findingId: z.string().regex(/^A11YF-[A-F0-9]{10}$/),
+    targetId: AccessibilityTargetIdSchema.optional(),
+    criterionId: z
+      .string()
+      .regex(/^\d+\.\d+\.\d+$/)
+      .optional(),
+    epistemicClass: WcagEpistemicClassSchema,
+    severity: z.enum(['CRITICAL', 'SERIOUS', 'MODERATE', 'MINOR', 'INFO']),
+    ruleCode: z.string().min(2).max(80),
+    subjectId: z.string().min(1).max(100),
+    message: z.string().min(5).max(360),
+    remediation: z.string().min(5).max(320),
+    requiresHumanReview: z.boolean(),
+  })
+  .strict();
+export type AccessibilityEngineFinding = z.infer<typeof AccessibilityEngineFindingSchema>;
