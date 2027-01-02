@@ -9293,3 +9293,170 @@ export const UxFormArchitectureSchema = z
   .strict();
 export type UxFormArchitecture = z.infer<typeof UxFormArchitectureSchema>;
 
+export const UxEmptyStateReasonSchema = z.enum([
+  'FIRST_USE',
+  'NO_CONTENT',
+  'NO_SEARCH_RESULTS',
+  'NO_FILTER_MATCHES',
+  'NO_ASSIGNED_TASKS',
+  'NO_ACCESSIBLE_RECORDS',
+  'COMPLETED_WORKFLOW',
+  'ARCHIVED_OR_DELETED',
+  'DISABLED_FEATURE',
+  'UNAVAILABLE_DATA',
+]);
+export type UxEmptyStateReason = z.infer<typeof UxEmptyStateReasonSchema>;
+
+export const UxEmptyStatePolicySchema = z
+  .object({
+    policyId: z.string().min(1).max(80),
+    reason: UxEmptyStateReasonSchema,
+    scope: z.string().min(1).max(120),
+    applicability: UxPolicyApplicabilitySchema.optional(),
+    appliesTo: z.string().max(160).optional(),
+    title: z.string().min(3).max(160),
+    explanation: z.string().min(5).max(320),
+    primaryAction: z.string().max(160).optional(),
+    secondaryAction: z.string().max(160).optional(),
+    recoveryOrResetControl: z.string().max(160).optional(),
+    distinguishedFromError: z.literal(true),
+    noFabricatedRecords: z.literal(true),
+    evidence: z.array(UxEvidenceRefSchema),
+  })
+  .strict();
+export type UxEmptyStatePolicy = z.infer<typeof UxEmptyStatePolicySchema>;
+
+export const UxErrorKindSchema = z.enum([
+  'FIELD_VALIDATION',
+  'NETWORK',
+  'TIMEOUT',
+  'SERVER',
+  'AUTH_EXPIRED',
+  'PERMISSION_DENIED',
+  'NOT_FOUND',
+  'DEPENDENCY_FAILURE',
+  'PARTIAL_DATA',
+  'STALE_CONFLICT',
+  'SUBMISSION_FAILURE',
+  'BACKGROUND_JOB',
+  'INTERRUPTED_PROCESS',
+  'UNKNOWN',
+]);
+export type UxErrorKind = z.infer<typeof UxErrorKindSchema>;
+
+export const UxErrorScopeSchema = z.enum([
+  'FIELD',
+  'COMPONENT',
+  'SECTION',
+  'PAGE',
+  'WORKFLOW',
+  'APPLICATION',
+]);
+export type UxErrorScope = z.infer<typeof UxErrorScopeSchema>;
+
+export const UxErrorStatePolicySchema = z
+  .object({
+    policyId: z.string().min(1).max(80),
+    kind: UxErrorKindSchema,
+    scope: UxErrorScopeSchema,
+    applicability: UxPolicyApplicabilitySchema.optional(),
+    appliesTo: z.string().max(160).optional(),
+    recoverable: z.boolean(),
+    autoRetryAllowed: z.boolean(),
+    preservesUserInput: z.boolean(),
+    userTitle: z.string().min(3).max(160),
+    explanation: z.string().min(5).max(320),
+    recoveryAction: z.string().min(3).max(200),
+    escalationGuidance: z.string().max(240).optional(),
+    ariaLiveRole: z.enum(['alert', 'status']),
+    safeDiagnosticRefHint: z.string().min(3).max(160),
+    redactsInternalDetails: z.literal(true),
+    evidence: z.array(UxEvidenceRefSchema),
+  })
+  .strict();
+export type UxErrorStatePolicy = z.infer<typeof UxErrorStatePolicySchema>;
+
+export const UxLoadingScenarioSchema = z.enum([
+  'INITIAL_LOAD',
+  'BACKGROUND_REFRESH',
+  'INLINE_ACTION',
+  'PROGRESSIVE_CONTENT',
+  'KNOWN_PROGRESS',
+  'UNKNOWN_DURATION',
+  'PAGINATION',
+  'SEARCH',
+  'UPLOAD_OR_PROCESSING',
+  'STALE_CACHE',
+  'PARTIAL_LOAD',
+  'LONG_RUNNING_TASK',
+]);
+export type UxLoadingScenario = z.infer<typeof UxLoadingScenarioSchema>;
+
+export const UxLoadingPatternSchema = z.enum([
+  'SKELETON',
+  'SPINNER',
+  'DETERMINATE_PROGRESS',
+  'INLINE_PENDING',
+  'PRESERVE_EXISTING_CONTENT',
+  'PROGRESSIVE_REVEAL',
+  'BACKGROUND_STATUS',
+  'STATIC_REDUCED_MOTION',
+]);
+export type UxLoadingPattern = z.infer<typeof UxLoadingPatternSchema>;
+
+export const UxLoadingStatePolicySchema = z
+  .object({
+    policyId: z.string().min(1).max(80),
+    scenario: UxLoadingScenarioSchema,
+    pattern: UxLoadingPatternSchema,
+    applicability: UxPolicyApplicabilitySchema.optional(),
+    appliesTo: z.string().max(160).optional(),
+    reducedMotionFallback: UxLoadingPatternSchema,
+    preservesExistingContent: z.boolean(),
+    fabricatesProgress: z.literal(false),
+    preventsLayoutShift: z.boolean(),
+    preventsDuplicateSubmit: z.boolean(),
+    staleResponseGuard: z.boolean(),
+    timeoutRecoveryHint: z.string().min(5).max(260),
+    proposedDelayThresholdMs: z.number().int().nonnegative().optional(),
+    timingRationale: z.string().max(240).optional(),
+    evidence: z.array(UxEvidenceRefSchema),
+  })
+  .strict();
+export type UxLoadingStatePolicy = z.infer<typeof UxLoadingStatePolicySchema>;
+
+export const UxConfirmationKindSchema = z.enum([
+  'ACKNOWLEDGEMENT',
+  'COMPLETION',
+  'INFORMATIONAL',
+  'REVIEW_BEFORE_COMMIT',
+  'DESTRUCTIVE_CONFIRM',
+  'IRREVERSIBLE_CONFIRM',
+  'DELAYED_PENDING',
+  'PARTIAL_COMPLETION',
+  'REVERSIBLE_UNDO',
+]);
+export type UxConfirmationKind = z.infer<typeof UxConfirmationKindSchema>;
+
+export const UxConfirmationPolicySchema = z
+  .object({
+    policyId: z.string().min(1).max(80),
+    actionLabel: z.string().min(1).max(160),
+    kind: UxConfirmationKindSchema,
+    applicability: UxPolicyApplicabilitySchema.optional(),
+    appliesTo: z.string().max(160).optional(),
+    riskLevel: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']),
+    reversible: z.boolean(),
+    requiresModal: z.boolean(),
+    requiresTypeToConfirm: z.boolean(),
+    consequenceExplanation: z.string().min(5).max(320),
+    affectedObjectScope: z.string().min(2).max(200),
+    safeCancelLabel: z.string().min(1).max(80),
+    distinguishesAcceptedFromCompleted: z.boolean(),
+    neverShowsPrematureSuccess: z.literal(true),
+    avoidsUnsafeAutoResubmit: z.literal(true),
+    evidence: z.array(UxEvidenceRefSchema),
+  })
+  .strict();
+export type UxConfirmationPolicy = z.infer<typeof UxConfirmationPolicySchema>;
+
