@@ -9810,3 +9810,130 @@ export const UxArchitectureSchema = z
   })
   .strict();
 export type UxArchitecture = z.infer<typeof UxArchitectureSchema>;
+
+// ============================================================================
+// 52. INTERACTION INTELLIGENCE SCHEMA
+//     (uiforge.contract.interaction-intelligence.v1)
+// ============================================================================
+
+export const InteractionCategorySchema = z.enum([
+  'NAVIGATION',
+  'DISCLOSURE',
+  'SELECTION',
+  'TOGGLE_PREFERENCE',
+  'FORM_INPUT',
+  'FORM_SUBMIT',
+  'SEARCH',
+  'FILTERING',
+  'SORTING',
+  'PAGINATION',
+  'DIALOG_OVERLAY',
+  'DATA_EDIT',
+  'CREATE',
+  'DELETE',
+  'CONFIRMATION',
+  'FILE_UPLOAD',
+  'AUTH_SESSION',
+  'MULTI_STEP_WORKFLOW',
+  'ASYNC_REQUEST',
+  'COMPOSITE_WIDGET',
+  'DATA_EXPLORATION',
+]);
+export type InteractionCategory = z.infer<typeof InteractionCategorySchema>;
+
+export const InteractionCriticalitySchema = z.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']);
+export type InteractionCriticality = z.infer<typeof InteractionCriticalitySchema>;
+
+export const InteractionModalitySchema = z.enum([
+  'POINTER',
+  'KEYBOARD',
+  'TOUCH',
+  'ASSISTIVE_TECH',
+  'VOICE_LABEL',
+]);
+export type InteractionModality = z.infer<typeof InteractionModalitySchema>;
+
+export const InteractionEvidenceStatusSchema = z.enum([
+  'CONCEPTUAL_SPEC_ONLY',
+  'STATIC_INSPECTED',
+  'RUNTIME_VERIFIED',
+  'RUNTIME_FAILED',
+  'BLOCKED',
+  'UNVERIFIED',
+  'NOT_APPLICABLE_WITH_JUSTIFICATION',
+]);
+export type InteractionEvidenceStatus = z.infer<typeof InteractionEvidenceStatusSchema>;
+
+export const InteractionTargetIdSchema = z.enum([
+  'PH11.2-01',
+  'PH11.2-02',
+  'PH11.2-03',
+  'PH11.2-04',
+  'PH11.2-05',
+  'PH11.2-06',
+]);
+export type InteractionTargetId = z.infer<typeof InteractionTargetIdSchema>;
+
+export const InteractionDefectKindSchema = z.enum([
+  'EMPTY_HANDLER',
+  'FAKE_HASH_NAV',
+  'CONSOLE_ONLY_HANDLER',
+  'FAKE_SUCCESS_ON_FAILURE',
+  'FABRICATED_PROGRESS',
+  'WRONG_TARGET_RECORD',
+  'DUPLICATE_SUBMISSION',
+  'OVERLAY_OBSTRUCTED',
+  'MISSING_KEYBOARD_ACTIVATION',
+  'FOCUS_TRAP_UNEXPECTED',
+  'MISSING_ESCAPE_DISMISS',
+  'PERMANENT_LOADING',
+  'STALE_RESPONSE_OVERWRITE',
+  'FUTURE_TOKEN_ACCEPTED',
+  'POST_CANCEL_MUTATION',
+  'UNSAFE_AUTO_RETRY',
+  'DESTRUCTIVE_BYPASS',
+  'MISSING_STATE_VISIBILITY',
+  'MISSING_RECOVERY_ACTION',
+  'INVALID_SELECTED_STATE',
+  'INACCESSIBLE_EXPANDED_STATE',
+  'UNRELATED_STATE_MUTATED',
+  'DISABLED_CONTROL_ACTIVATED',
+  'UNMAPPED_OBSERVATION_ID',
+  'CONTRADICTORY_OBSERVATION',
+  'NO_OP_RECOVERY',
+]);
+export type InteractionDefectKind = z.infer<typeof InteractionDefectKindSchema>;
+
+export const InteractionFailureKindSchema = z.enum([
+  'VALIDATION_REJECTION',
+  'NETWORK_FAILURE',
+  'TIMEOUT',
+  'UNAUTHORIZED',
+  'PERMISSION_DENIED',
+  'SESSION_EXPIRED',
+  'NOT_FOUND',
+  'CONFLICT',
+  'RATE_LIMITED',
+  'SERVER_FAILURE',
+  'PARTIAL_FAILURE',
+  'CANCELLED',
+  'UNSUPPORTED_OPERATION',
+  'UNKNOWN',
+]);
+export type InteractionFailureKind = z.infer<typeof InteractionFailureKindSchema>;
+
+export const InteractionRecoveryOptionSchema = z.enum([
+  'CORRECT_AND_RESUBMIT',
+  'SAFE_RETRY',
+  'CANCEL',
+  'UNDO',
+  'RETURN_PREVIOUS_STEP',
+  'RESTORE_SELECTION',
+  'REQUEST_PERMISSION',
+  'REAUTHENTICATE',
+  'CONTINUE_AFTER_RECOVERY',
+  'RECOVER_DRAFT_INPUT',
+  'ALTERNATIVE_WORKFLOW',
+  'CONTACT_SUPPORT',
+]);
+export type InteractionRecoveryOption = z.infer<typeof InteractionRecoveryOptionSchema>;
