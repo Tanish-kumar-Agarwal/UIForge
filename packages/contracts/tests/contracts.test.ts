@@ -78,6 +78,16 @@ import {
   UxFormFieldStateSchema,
   UxInteractionStateSchema,
   UxPolicyApplicabilitySchema,
+  InteractionCategorySchema,
+  InteractionTargetIdSchema,
+  InteractionIntelligenceReportSchema,
+  AccessibilityTargetIdSchema,
+  AccessibilityEngineeringReportSchema,
+  WcagEpistemicClassSchema,
+  UxVerificationTargetIdSchema,
+  UxVerificationReportSchema,
+  FunctionalUxDimensionKeySchema,
+  FunctionalUxScoreReportSchema,
   VerificationGateIdSchema,
   VerificationGateStatusSchema,
   AttributionLedgerEntrySchema,
@@ -2828,6 +2838,34 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
         screenshotAvailableOnly: true,
       }).verifiedOnly,
     ).toBe(true);
+  });
+
+  it('52-55: validates Interaction, Accessibility, UX Verification, and Functional UX Score contracts', () => {
+    expect(InteractionCategorySchema.options).toHaveLength(21);
+    expect(InteractionTargetIdSchema.options).toHaveLength(6);
+    expect(AccessibilityTargetIdSchema.options).toHaveLength(11);
+    expect(UxVerificationTargetIdSchema.options).toHaveLength(8);
+    expect(FunctionalUxDimensionKeySchema.options).toHaveLength(9);
+    expect(WcagEpistemicClassSchema.options).toContain('WCAG_AAA_ENHANCEMENT');
+
+    // Negative: reject malformed IDs, fabricated WCAG conformance claims, and non-finite scores
+    expect(() => InteractionIntelligenceReportSchema.parse({ reportId: 'BAD' })).toThrow();
+    expect(() =>
+      AccessibilityEngineeringReportSchema.parse({
+        wcagConformanceClaimed: true,
+      }),
+    ).toThrow();
+    expect(() => UxVerificationReportSchema.parse({ reportId: 'BAD-ID' })).toThrow();
+    expect(() =>
+      FunctionalUxScoreReportSchema.parse({
+        architecturalCompletenessScore: Number.NaN,
+      }),
+    ).toThrow();
+    expect(() =>
+      FunctionalUxScoreReportSchema.parse({
+        runtimeFunctionalQualityScore: 105,
+      }),
+    ).toThrow();
   });
 
   it('instantiates and serializes UIForgeError with correct taxonomy', () => {
