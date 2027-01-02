@@ -9067,3 +9067,97 @@ export const UxPageHierarchySchema = z
   .strict();
 export type UxPageHierarchy = z.infer<typeof UxPageHierarchySchema>;
 
+export const UxJourneyStepKindSchema = z.enum([
+  'ENTRY',
+  'INPUT',
+  'DECISION',
+  'REVIEW',
+  'CONFIRMATION',
+  'ASYNC_PROCESSING',
+  'SYSTEM_EFFECT',
+  'COMPLETION',
+  'CANCELLED',
+  'RECOVERY',
+  'UNVERIFIED_EXTERNAL',
+]);
+export type UxJourneyStepKind = z.infer<typeof UxJourneyStepKindSchema>;
+
+export const UxJourneyNodeSchema = z
+  .object({
+    stepId: z.string().min(1).max(80),
+    label: z.string().min(1).max(160),
+    kind: UxJourneyStepKindSchema,
+    pageId: z.string().max(80).optional(),
+    requiredInformation: z.array(z.string().min(1)),
+    actor: z.enum(['USER', 'SYSTEM', 'EXTERNAL_DEPENDENCY']),
+    reversible: z.boolean(),
+    riskLevel: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']),
+    factStatus: UxFactStatusSchema,
+    requirementIds: z.array(z.string().min(1)),
+  })
+  .strict();
+export type UxJourneyNode = z.infer<typeof UxJourneyNodeSchema>;
+
+export const UxJourneyEdgeSchema = z
+  .object({
+    fromStepId: z.string().min(1).max(80),
+    toStepId: z.string().min(1).max(80),
+    trigger: z.string().min(1).max(160),
+    condition: z.string().max(240).optional(),
+    kind: z.enum([
+      'PRIMARY',
+      'ALTERNATIVE',
+      'BACKTRACK',
+      'RETRY',
+      'CANCEL',
+      'RECOVERY',
+      'ITERATIVE_CYCLE',
+    ]),
+    isIntentionalCycle: z.boolean().default(false),
+  })
+  .strict();
+export type UxJourneyEdge = z.infer<typeof UxJourneyEdgeSchema>;
+
+export const UxUserJourneySchema = z
+  .object({
+    journeyId: z.string().min(1).max(80),
+    title: z.string().min(1).max(160),
+    userGoal: z.string().min(5).max(320),
+    workflowKind: z.enum([
+      'LINEAR',
+      'BRANCHING',
+      'REPEATED_OPERATIONAL',
+      'MULTI_STEP_FORM',
+      'REVIEW_AND_CONFIRM',
+      'ASYNC_PROCESS',
+      'RETURNING_USER',
+      'INTERRUPTED_RESUME',
+      'PERMISSION_CONSTRAINED',
+    ]),
+    entryPoints: z.array(z.string().min(1)).min(1),
+    preconditions: z.array(z.string().min(1)),
+    successCriteria: z.array(z.string().min(1)).min(1),
+    completionReachable: z.boolean(),
+    supportsCancellation: z.boolean(),
+    supportsBacktracking: z.boolean(),
+    supportsResume: z.boolean(),
+    supportsRecovery: z.boolean(),
+    requiresDestructiveConfirmation: z.boolean(),
+    externalDependencies: z.array(z.string().min(1)),
+    unresolvedRequirements: z.array(z.string().min(1)),
+    nodes: z.array(UxJourneyNodeSchema).min(1),
+    edges: z.array(UxJourneyEdgeSchema),
+    requirementTraceability: z.array(
+      z
+        .object({
+          requirementId: z.string().min(1),
+          stepIds: z.array(z.string().min(1)).min(1),
+        })
+        .strict(),
+    ),
+    issues: z.array(UxIaIssueSchema),
+    evidence: z.array(UxEvidenceRefSchema),
+  })
+  .strict();
+export type UxUserJourney = z.infer<typeof UxUserJourneySchema>;
+
