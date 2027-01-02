@@ -10145,3 +10145,45 @@ export const InteractionIntelligenceReportSchema = z
   })
   .strict();
 export type InteractionIntelligenceReport = z.infer<typeof InteractionIntelligenceReportSchema>;
+
+// ============================================================================
+// 53. ACCESSIBILITY ENGINEERING SCHEMA
+//     (uiforge.contract.accessibility-engineering.v1)
+// ============================================================================
+
+export const WcagEpistemicClassSchema = z.enum([
+  'WCAG_A_NORMATIVE',
+  'WCAG_AA_NORMATIVE',
+  'WCAG_AAA_ENHANCEMENT',
+  'ARIA_APG_PATTERN',
+  'ADVISORY_TECHNIQUE',
+  'INTERNAL_POLICY',
+  'CONTEXTUAL_RECOMMENDATION',
+]);
+export type WcagEpistemicClass = z.infer<typeof WcagEpistemicClassSchema>;
+
+export const AccessibilityTargetIdSchema = z.enum([
+  'PH11.3-01',
+  'PH11.3-02',
+  'PH11.3-03',
+  'PH11.3-04',
+  'PH11.3-05',
+  'PH11.3-06',
+  'PH11.3-07',
+  'PH11.3-08',
+  'PH11.3-09',
+  'PH11.3-10',
+  'PH11.3-11',
+]);
+export type AccessibilityTargetId = z.infer<typeof AccessibilityTargetIdSchema>;
+
+export const AccessibilityCheckStatusSchema = z.enum([
+  'PASS',
+  'PARTIAL',
+  'FAIL',
+  'BLOCKED',
+  'UNVERIFIED',
+  'MANUAL_REVIEW_PENDING',
+  'NOT_APPLICABLE_WITH_JUSTIFICATION',
+]);
+export type AccessibilityCheckStatus = z.infer<typeof AccessibilityCheckStatusSchema>;
