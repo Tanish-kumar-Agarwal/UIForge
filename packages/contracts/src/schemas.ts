@@ -11183,3 +11183,76 @@ export const RenderedSkillArtifactSchema = z
   .strict();
 export type RenderedSkillArtifact = z.infer<typeof RenderedSkillArtifactSchema>;
 
+// ============================================================================
+// 60. AGENT COMPATIBILITY MATRIX SCHEMA
+//     (uiforge.contract.agent-compatibility.v1)
+// ============================================================================
+
+export const CompatibilityDimensionSchema = z.enum([
+  'INSTALLATION',
+  'SKILL_DISCOVERY',
+  'RULE_LOADING',
+  'MCP_CONNECTIVITY',
+  'TOOL_EXECUTION',
+  'CONTEXT_HANDLING',
+  'ERROR_HANDLING',
+  'UPDATE_AND_UNINSTALL',
+  'CONFLICT_DETECTION',
+  'VERSION_COMPATIBILITY',
+]);
+export type CompatibilityDimension = z.infer<typeof CompatibilityDimensionSchema>;
+
+export const EvidenceLevelSchema = z.enum([
+  'LEVEL_1_OFFICIAL_DOCS',
+  'LEVEL_2_STATIC_SCHEMA',
+  'LEVEL_3_INSTALLER_LIFECYCLE',
+  'LEVEL_4_MCP_PROTOCOL',
+  'LEVEL_5_NATIVE_HOST_RUNTIME',
+]);
+export type EvidenceLevel = z.infer<typeof EvidenceLevelSchema>;
+
+export const CompatibilityCheckRecordSchema = z
+  .object({
+    agentId: AgentIdSchema,
+    dimension: CompatibilityDimensionSchema,
+    agentVersion: z.string().min(1).max(80),
+    platform: z.enum(['win32', 'linux', 'darwin', 'cross-platform']),
+    scope: z.enum(['PROJECT', 'USER', 'PROTOCOL', 'NONE']),
+    testMethod: z.string().min(3).max(200),
+    evidenceLevel: EvidenceLevelSchema,
+    status: z.enum([
+      'PASS',
+      'PARTIAL',
+      'FAIL',
+      'BLOCKED',
+      'UNVERIFIED',
+      'RUNTIME_VERIFICATION_PENDING',
+      'NOT_APPLICABLE_WITH_JUSTIFICATION',
+    ]),
+    expected: z.string().min(3).max(240),
+    observed: z.string().min(3).max(320),
+    evidenceRef: z.string().min(2).max(240),
+    limitations: z.array(z.string().min(3).max(240)).max(10),
+  })
+  .strict();
+export type CompatibilityCheckRecord = z.infer<typeof CompatibilityCheckRecordSchema>;
+
+export const AgentCompatibilityReportSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/agent-compatibility.json')
+      .default('https://schemas.uiforge.dev/v1/agent-compatibility.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    reportId: z.string().regex(/^ACR-[A-F0-9]{12}$/),
+    reportHash: z.string().regex(/^[a-f0-9]{64}$/),
+    agentId: AgentIdSchema,
+    agentVersion: z.string().min(1).max(80),
+    checks: z.array(CompatibilityCheckRecordSchema).max(40),
+    highestEvidenceLevel: EvidenceLevelSchema,
+    nativeRuntimeComplete: z.boolean(),
+    overallStatus: z.enum(['PASS', 'PARTIAL', 'FAIL', 'BLOCKED', 'RUNTIME_VERIFICATION_PENDING']),
+    generatedAt: z.string().min(1).max(40),
+  })
+  .strict();
+export type AgentCompatibilityReport = z.infer<typeof AgentCompatibilityReportSchema>;
+
