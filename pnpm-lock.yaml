@@ -122,6 +122,9 @@ importers:
 
   packages/core:
     dependencies:
+      '@uiforge/component-registry':
+        specifier: workspace:*
+        version: link:../component-registry
       '@uiforge/config':
         specifier: workspace:*
         version: link:../config
@@ -134,6 +137,9 @@ importers:
       '@uiforge/project-analyzer':
         specifier: workspace:*
         version: link:../project-analyzer
+      '@uiforge/tokens':
+        specifier: workspace:*
+        version: link:../tokens
     devDependencies:
       typescript:
         specifier: ^5.7.3

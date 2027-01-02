@@ -8,6 +8,8 @@
     { "path": "../config" },
     { "path": "../contracts" },
     { "path": "../project-analyzer" },
+    { "path": "../tokens" },
+    { "path": "../component-registry" },
     { "path": "../design-engine" }
   ],
   "include": ["src/**/*"]
