@@ -9024,3 +9024,46 @@ export const UxNavigationArchitectureSchema = z
   .strict();
 export type UxNavigationArchitecture = z.infer<typeof UxNavigationArchitectureSchema>;
 
+export const UxPageHierarchyBlockSchema = z
+  .object({
+    blockId: z.string().min(1).max(80),
+    order: z.number().int().min(1),
+    role: z.enum([
+      'PRIMARY_PURPOSE',
+      'CRITICAL_INFO',
+      'PRIMARY_ACTION',
+      'SECONDARY_ACTION',
+      'CONTEXTUAL_ACTION',
+      'STATUS_INFO',
+      'SUPPORTING_INFO',
+      'PROGRESSIVE_DISCLOSURE',
+      'RELATED_CONTENT',
+      'DESTRUCTIVE_ACTION',
+      'DEFERRED_OPTIONAL',
+    ]),
+    label: z.string().min(1).max(160),
+    semanticHeadingLevel: z.number().int().min(1).max(6).optional(),
+    visualSizeRole: z.string().max(80).optional(),
+    readingPriority: z.enum(['IMMEDIATE', 'SECONDARY', 'ON_DEMAND']),
+    componentHintIds: z.array(z.string().min(1)),
+    disclosedByDefault: z.boolean(),
+    rationale: z.string().min(5).max(300),
+  })
+  .strict();
+export type UxPageHierarchyBlock = z.infer<typeof UxPageHierarchyBlockSchema>;
+
+export const UxPageHierarchySchema = z
+  .object({
+    pageId: z.string().min(1).max(80),
+    route: z.string().min(1).max(200),
+    title: z.string().min(1).max(160),
+    primaryPurpose: z.string().min(5).max(300),
+    allowsMultiplePeerPrimaryActions: z.boolean(),
+    semanticVsVisualNote: z.string().min(5).max(260),
+    blocks: z.array(UxPageHierarchyBlockSchema).min(1),
+    issues: z.array(UxIaIssueSchema),
+    evidence: z.array(UxEvidenceRefSchema),
+  })
+  .strict();
+export type UxPageHierarchy = z.infer<typeof UxPageHierarchySchema>;
+
