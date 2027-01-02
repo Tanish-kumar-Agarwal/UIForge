@@ -9656,3 +9656,157 @@ export const UxHardConstraintCheckSchema = z
   .strict();
 export type UxHardConstraintCheck = z.infer<typeof UxHardConstraintCheckSchema>;
 
+export const UxEvaluationDimensionKeySchema = z.enum([
+  'TASK_COMPLETION_COVERAGE',
+  'IA_CLARITY',
+  'NAVIGATION_WAYFINDING',
+  'PAGE_HIERARCHY',
+  'JOURNEY_EFFICIENCY',
+  'INTERACTION_CONSISTENCY',
+  'ERROR_PREVENTION_RECOVERY',
+  'ACCESSIBILITY_READINESS',
+  'FEEDBACK_COMPLETENESS',
+  'TECHNICAL_FEASIBILITY',
+  'DATA_ASYNC_COHERENCE',
+  'BROWNFIELD_DS_COMPATIBILITY',
+]);
+export type UxEvaluationDimensionKey = z.infer<typeof UxEvaluationDimensionKeySchema>;
+
+export const UxDimensionEvaluationSchema = z
+  .object({
+    dimension: UxEvaluationDimensionKeySchema,
+    score: z.number().finite().min(0).max(10),
+    weight: z.number().finite().min(0).max(1),
+    confidence: z.enum(['HIGH', 'MEDIUM', 'LOW']),
+    rationale: z.string().min(5).max(360),
+    supportingEvidence: z.array(z.string().min(1)),
+    counterevidence: z.array(z.string().min(1)),
+    missingEvidence: z.array(z.string().min(1)),
+    recommendations: z.array(z.string().min(1)),
+    requirementRefs: z.array(z.string().min(1)),
+  })
+  .strict();
+export type UxDimensionEvaluation = z.infer<typeof UxDimensionEvaluationSchema>;
+
+export const UxArchitectureEvaluationSchema = z
+  .object({
+    weightedScore: z.number().finite().min(0).max(10),
+    dimensions: z.array(UxDimensionEvaluationSchema).length(12),
+    hardConstraints: z.array(UxHardConstraintCheckSchema),
+    heuristicDisclaimer: z.string().min(10).max(320),
+  })
+  .strict();
+export type UxArchitectureEvaluation = z.infer<typeof UxArchitectureEvaluationSchema>;
+
+export const UxArchitectureSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/ux-architecture.json')
+      .default('https://schemas.uiforge.dev/v1/ux-architecture.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    architectureId: z.string().regex(/^UXA-[A-F0-9]{12}$/),
+    architectureHash: z.string().regex(/^[a-f0-9]{64}$/),
+    engineVersion: z.string().min(1),
+    productName: z.string().min(1).max(160),
+    engagementMode: z.enum(['GREENFIELD', 'BROWNFIELD']),
+    outcome: UxOutcomeStatusSchema,
+    contextSummary: z
+      .object({
+        domainLabel: z.string().min(1).max(120),
+        posture: z.enum([
+          'MARKETING_CONVERSION',
+          'OPERATIONAL_CONSOLE',
+          'TRANSACTIONAL_WORKFLOW',
+          'EDITORIAL_READING',
+          'DOCUMENTATION_REFERENCE',
+          'ADMIN_GOVERNANCE',
+          'LEARNING_FLOW',
+          'CONSUMER_EXPLORATION',
+          'AUTHENTICATION_SECURITY',
+        ]),
+        riskProfile: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']),
+        taskFrequency: z.enum(['RARE', 'OCCASIONAL', 'FREQUENT', 'CONTINUOUS']),
+        expertiseLevel: z.enum(['NOVICE', 'MIXED', 'EXPERT', 'UNKNOWN']),
+        deviceProfile: z.enum(['MOBILE_FIRST', 'DESKTOP_FIRST', 'RESPONSIVE_BALANCED']),
+        direction: z.enum(['ltr', 'rtl', 'mixed']),
+        locales: z.array(z.string().min(1)),
+        reducedMotionMode: z.enum(['STANDARD', 'REDUCED', 'ZERO_MOTION']),
+        connectivityProfile: z.enum(['RELIABLE', 'INTERMITTENT', 'OFFLINE_FIRST']),
+        idempotencyStatus: z.enum(['CONFIRMED_IDEMPOTENT', 'NON_IDEMPOTENT', 'UNKNOWN']).optional(),
+        explicitExclusions: z.array(z.string().min(1)),
+        preservedBrownfieldRoutes: z.array(z.string().min(1)),
+      })
+      .strict(),
+    upstreamProvenance: z
+      .object({
+        specificationRevision: z.number().int().positive(),
+        specificationHash: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+        projectAnalysisStatus: z.enum(['SUCCESS', 'PARTIAL', 'FAILED', 'NONE']),
+        ddrDecisionId: z.string().optional(),
+        ddrDecisionHash: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+        selectedDirectionIds: z.array(z.string().min(1)),
+        designSystemRefs: z.array(z.string().min(1)),
+        componentCapabilityRefs: z.array(z.string().min(1)),
+        verifiedComponentIds: z.array(z.string().min(1)),
+        conceptualOnlyComponentIds: z.array(z.string().min(1)),
+        unverifiedComponentReports: z.array(z.string().min(1)).optional(),
+        unavailableComponentGaps: z.array(z.string().min(1)),
+        attributionLedgerRefs: z.array(z.string().min(1)),
+      })
+      .strict(),
+    targetCoverage: z.record(
+      UxArchitectureTargetIdSchema,
+      z
+        .object({
+          status: z.enum([
+            'GENERATED',
+            'NOT_APPLICABLE_WITH_JUSTIFICATION',
+            'CLARIFICATION_REQUIRED',
+          ]),
+          summary: z.string().min(5).max(320),
+        })
+        .strict(),
+    ),
+    informationArchitecture: UxInformationArchitectureSchema,
+    navigation: UxNavigationArchitectureSchema,
+    pageHierarchies: z.array(UxPageHierarchySchema).min(1),
+    userJourneys: z.array(UxUserJourneySchema),
+    forms: z.array(UxFormArchitectureSchema),
+    emptyStates: z.array(UxEmptyStatePolicySchema),
+    errorStates: z.array(UxErrorStatePolicySchema),
+    loadingStates: z.array(UxLoadingStatePolicySchema),
+    confirmations: z.array(UxConfirmationPolicySchema),
+    search: UxSearchArchitectureSchema,
+    filtering: UxFilterArchitectureSchema,
+    sorting: UxSortArchitectureSchema,
+    pagination: UxPaginationArchitectureSchema,
+    interactionStateModel: UxStateModelSchema,
+    accessibilityPolicies: z.array(UxEvidenceRefSchema),
+    darkPatternChecks: z.array(UxDarkPatternCheckSchema),
+    designIntegrationNotes: z.array(z.string().min(5).max(320)),
+    localizationRules: z.array(z.string().min(5).max(320)),
+    evaluation: UxArchitectureEvaluationSchema,
+    alternatives: z.array(
+      z
+        .object({
+          area: z.string().min(1).max(80),
+          alternative: z.string().min(5).max(260),
+          reasonNotSelected: z.string().min(5).max(260),
+        })
+        .strict(),
+    ),
+    assumptions: z.array(z.string().min(5).max(300)),
+    unresolvedQuestions: z.array(z.string().min(5).max(320)),
+    requiredApprovals: z.array(z.string().min(5).max(320)),
+    evidence: z.array(UxEvidenceRefSchema),
+    limitations: z.array(z.string().min(10).max(360)).min(1),
+    integrityNote: z.string().min(10).max(320),
+  })
+  .strict();
+export type UxArchitecture = z.infer<typeof UxArchitectureSchema>;
