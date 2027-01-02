@@ -21,3 +21,4 @@ export * from './direction-generation/index.js';
 export * from './reference-intelligence/index.js';
 export * from './direction-selection/index.js';
 export * from './decision-record/index.js';
+export * from './ux-architecture/index.js';
