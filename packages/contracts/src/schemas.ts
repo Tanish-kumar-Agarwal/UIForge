@@ -10907,3 +10907,178 @@ export const AgentDetectionResultSchema = z
   .strict();
 export type AgentDetectionResult = z.infer<typeof AgentDetectionResultSchema>;
 
+// ============================================================================
+// 57. AGENT INSTALLATION, OWNERSHIP & VALIDATION SCHEMA
+//     (uiforge.contract.agent-installation.v1)
+// ============================================================================
+
+export const InstallScopeSchema = z.enum(['PROJECT', 'USER']);
+export type InstallScope = z.infer<typeof InstallScopeSchema>;
+
+export const OwnershipArtifactKindSchema = z.enum([
+  'SKILL',
+  'RULE_BLOCK',
+  'MCP_ENTRY',
+  'COMMAND',
+  'MANIFEST',
+  'CONFIG_FILE',
+  'HOOK',
+]);
+export type OwnershipArtifactKind = z.infer<typeof OwnershipArtifactKindSchema>;
+
+export const OwnershipEntrySchema = z
+  .object({
+    artifactId: z.string().min(2).max(120),
+    kind: OwnershipArtifactKindSchema,
+    agentId: AgentIdSchema,
+    scope: InstallScopeSchema,
+    relativePath: z.string().min(1).max(400),
+    installedVersion: z.string().min(1).max(40),
+    installedContentHash: z.string().regex(/^[a-f0-9]{64}$/),
+    canonicalContentHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    owner: z.literal('uiforge'),
+    agentVersionAtInstall: z.string().min(1).max(80),
+    backupPath: z.string().max(400).optional(),
+    provenanceNote: z.string().min(3).max(240),
+  })
+  .strict();
+export type OwnershipEntry = z.infer<typeof OwnershipEntrySchema>;
+
+export const OwnershipManifestSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/agent-ownership-manifest.json')
+      .default('https://schemas.uiforge.dev/v1/agent-ownership-manifest.json'),
+    manifestVersion: z.literal('1.0.0').default('1.0.0'),
+    agentId: AgentIdSchema,
+    scope: InstallScopeSchema,
+    authorizedRoot: z.string().min(1).max(400),
+    entries: z.array(OwnershipEntrySchema).max(500),
+    updatedAt: z.string().min(1).max(40),
+  })
+  .strict();
+export type OwnershipManifest = z.infer<typeof OwnershipManifestSchema>;
+
+export const InstallConflictSchema = z
+  .object({
+    conflictId: z.string().min(2).max(80),
+    kind: z.enum([
+      'FILE_COLLISION',
+      'USER_MODIFIED_ARTIFACT',
+      'MCP_SERVER_COLLISION',
+      'RULE_CONFLICT',
+      'COMMAND_COLLISION',
+      'SCOPE_CONFLICT',
+      'ALTERNATIVE_INSTALL',
+      'SYMLINK_DETECTED',
+      'STALE_PLAN_HASH',
+      'STALE_MANIFEST',
+      'UNSUPPORTED_MIGRATION',
+      'MALFORMED_CONFIG',
+    ]),
+    targetPath: z.string().min(1).max(400),
+    severity: z.enum(['BLOCKING', 'WARNING']),
+    message: z.string().min(5).max(320),
+    resolutionOptions: z.array(z.string().min(3).max(200)).min(1).max(6),
+  })
+  .strict();
+export type InstallConflict = z.infer<typeof InstallConflictSchema>;
+
+export const InstallOperationSchema = z
+  .object({
+    opId: z.string().min(2).max(80),
+    action: z.enum(['CREATE', 'UPDATE', 'MERGE', 'DELETE', 'SKIP', 'BACKUP']),
+    kind: OwnershipArtifactKindSchema,
+    artifactId: z.string().min(2).max(120),
+    targetPath: z.string().min(1).max(400),
+    expectedPreconditionHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    nextContentHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    requiresAuthorization: z.boolean(),
+    ownershipStatus: z.enum(['NEW_UIFORGE', 'OWNED_CLEAN', 'USER_MODIFIED', 'UNOWNED_EXISTING']),
+    description: z.string().min(3).max(280),
+  })
+  .strict();
+export type InstallOperation = z.infer<typeof InstallOperationSchema>;
+
+export const InstallPlanSchema = z
+  .object({
+    planId: z.string().regex(/^IPL-[A-F0-9]{12}$/),
+    planHash: z.string().regex(/^[a-f0-9]{64}$/),
+    agentId: AgentIdSchema,
+    scope: InstallScopeSchema,
+    authorizedRoot: z.string().min(1).max(400),
+    mode: z.enum(['INSTALL', 'UPDATE', 'REPAIR', 'UNINSTALL']),
+    dryRun: z.boolean(),
+    operations: z.array(InstallOperationSchema).max(500),
+    conflicts: z.array(InstallConflictSchema).max(200),
+    requiredPermissions: z.array(z.string().min(2).max(120)).max(20),
+    configMergeLimitations: z.array(z.string().min(3).max(260)).max(10),
+    valid: z.boolean(),
+  })
+  .strict();
+export type InstallPlan = z.infer<typeof InstallPlanSchema>;
+
+export const InstallTransactionResultSchema = z
+  .object({
+    planId: z.string().regex(/^IPL-[A-F0-9]{12}$/),
+    agentId: AgentIdSchema,
+    scope: InstallScopeSchema,
+    status: z.enum([
+      'DRY_RUN_ONLY',
+      'APPLIED',
+      'NO_OP_IDEMPOTENT',
+      'BLOCKED_CONFLICT',
+      'BLOCKED_UNAUTHORIZED',
+      'PARTIAL_FAILURE_ROLLED_BACK',
+      'PARTIAL_FAILURE_MANUAL_RECOVERY_REQUIRED',
+      'FAILED',
+    ]),
+    appliedOpIds: z.array(z.string()).max(500),
+    skippedOpIds: z.array(z.string()).max(500),
+    failedOpIds: z.array(z.string()).max(500),
+    rolledBackOpIds: z.array(z.string()).max(500),
+    backupsCreated: z.array(z.string().max(400)).max(200),
+    diagnostics: z.array(z.string().min(2).max(320)).max(100),
+    recoveryInstructions: z.array(z.string().min(3).max(280)).max(20),
+    manifestHash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+  })
+  .strict();
+export type InstallTransactionResult = z.infer<typeof InstallTransactionResultSchema>;
+
+export const IntegrationValidationReportSchema = z
+  .object({
+    agentId: AgentIdSchema,
+    scope: InstallScopeSchema,
+    versionDetected: z.string().max(80).optional(),
+    valid: z.boolean(),
+    integrityStatus: z.enum(['CLEAN', 'DRIFT_DETECTED', 'MISSING', 'CONFLICT', 'INVALID']),
+    evidenceLevelAchieved: z.enum(['LEVEL_1', 'LEVEL_2', 'LEVEL_3', 'LEVEL_4', 'LEVEL_5']),
+    nativeRuntimeVerified: z.boolean(),
+    checks: z
+      .array(
+        z
+          .object({
+            checkId: z.string().min(2).max(80),
+            status: z.enum(['PASS', 'FAIL', 'WARN', 'UNVERIFIED', 'NOT_APPLICABLE']),
+            message: z.string().min(3).max(320),
+          })
+          .strict(),
+      )
+      .max(100),
+    diagnostics: z.array(z.string().min(2).max(320)).max(50),
+  })
+  .strict();
+export type IntegrationValidationReport = z.infer<typeof IntegrationValidationReportSchema>;
+
