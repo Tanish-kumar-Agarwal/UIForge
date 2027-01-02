@@ -179,5 +179,29 @@ describe('@uiforge/core', () => {
     expect(uxBrownfield.uxArchitecture.engagementMode).toBe('BROWNFIELD');
     expect(uxBrownfield.uxArchitecture.upstreamProvenance.projectAnalysisStatus).toBe('SUCCESS');
     expect(uxBrownfield.uxArchitecture.contextSummary.preservedBrownfieldRoutes).toContain('/');
+
+    // End-to-end Phase 06 -> 07 -> 08 -> 11.1 -> 11.2–11.5 pipeline orchestration
+    // Tied/ambiguous upstream DDR MUST propagate as non-compensable blocker (never rubber-stamp!).
+    const fullPipe = await coordinator.executeFullUxPipelineWorkflow({
+      input:
+        'Build a fintech treasury console for monitoring liquidity alerts and submitting wire transfer instructions.',
+      declareConceptualOnly: true,
+    });
+    expect(fullPipe.task.status).toBe('COMPLETED');
+    expect(fullPipe.intelligence.interactionReport.status).toBe('CONCEPTUAL_ONLY');
+    expect(fullPipe.intelligence.accessibilityReport.wcagConformanceClaimed).toBe(false);
+    expect(
+      fullPipe.intelligence.verificationReport.manualReviewSummary.pending,
+    ).toBeGreaterThanOrEqual(5);
+    expect(
+      fullPipe.intelligence.functionalUxScoreReport.runtimeFunctionalQualityScore,
+    ).toBeUndefined();
+    expect(
+      fullPipe.intelligence.functionalUxScoreReport.nonCompensableBlockers.some(
+        (b) => b.rootCauseKey === 'UXH:UXH-UPSTREAM-INTEGRITY',
+      ),
+    ).toBe(true);
+    expect(fullPipe.intelligence.functionalUxScoreReport.releaseStatus).toBe('BLOCKED');
+    expect(fullPipe.intelligence.markdownSummary).toContain('Phase 11.2–11.5');
   });
 });
