@@ -150,5 +150,34 @@ describe('@uiforge/core', () => {
     expect(specRev2.snapshot.revision).toBe(2);
     expect(specRev2.snapshot.parentSnapshotHash).toBe(specRev1.snapshot.contentHash);
     expect(specRev2.validation.valid).toBe(true);
+
+    // End-to-end Phase 06 -> 07 -> 08 -> 11.1 UX Architecture workflow through Core coordinator
+    const uxGreenfield = await coordinator.executeUxArchitectureWorkflow({
+      input:
+        'Build a real-time fintech treasury dashboard for monitoring alerts and approving wire transfers.',
+      backendCapabilities: {
+        search: { supported: true, scopes: ['ENTITY'], exactMatch: true },
+        filtering: { supported: true, serverSide: true, expensiveQuery: true },
+        sorting: { supported: true, scope: 'GLOBAL_SERVER' },
+        pagination: { supported: true, totalCountKnown: true },
+        isIdempotentSubmit: false,
+      },
+      explicitFlags: { expertiseLevel: 'EXPERT', taskFrequency: 'CONTINUOUS' },
+    });
+    expect(uxGreenfield.task.status).toBe('COMPLETED');
+    expect(uxGreenfield.uxArchitecture.engagementMode).toBe('GREENFIELD');
+    expect(uxGreenfield.uxArchitecture.upstreamProvenance.ddrDecisionId).toBeTruthy();
+    expect(Object.keys(uxGreenfield.uxArchitecture.targetCoverage)).toHaveLength(14);
+    expect(uxGreenfield.uxArchitectureMarkdown).toContain('# UX Architecture Report');
+
+    const uxBrownfield = await coordinator.executeUxArchitectureWorkflow({
+      rootPath: tmpDir,
+      input: 'Add a reporting table while preserving existing navigation routes.',
+      explicitFlags: { preserveBrownfieldRoutes: ['/'] },
+    });
+    expect(uxBrownfield.task.status).toBe('COMPLETED');
+    expect(uxBrownfield.uxArchitecture.engagementMode).toBe('BROWNFIELD');
+    expect(uxBrownfield.uxArchitecture.upstreamProvenance.projectAnalysisStatus).toBe('SUCCESS');
+    expect(uxBrownfield.uxArchitecture.contextSummary.preservedBrownfieldRoutes).toContain('/');
   });
 });
