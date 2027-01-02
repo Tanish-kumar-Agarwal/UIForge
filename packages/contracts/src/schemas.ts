@@ -8963,3 +8963,64 @@ export const UxInformationArchitectureSchema = z
   .strict();
 export type UxInformationArchitecture = z.infer<typeof UxInformationArchitectureSchema>;
 
+export const UxNavigationPatternSchema = z.enum([
+  'GLOBAL_TOP_BAR',
+  'SIDEBAR_TWO_TIER',
+  'LOCAL_SUBNAV',
+  'CONTEXTUAL_LINKS',
+  'UTILITY_BAR',
+  'BREADCRUMBS',
+  'TABS_LOCAL',
+  'MOBILE_DRAWER',
+  'IN_PAGE_TOC',
+  'COMMAND_PALETTE',
+  'SEQUENTIAL_STEPPER',
+]);
+export type UxNavigationPattern = z.infer<typeof UxNavigationPatternSchema>;
+
+export const UxNavigationItemSchema = z
+  .object({
+    id: z.string().min(1).max(80),
+    label: z.string().min(1).max(120),
+    semanticElement: z.enum(['LINK', 'BUTTON', 'TAB']),
+    route: z.string().max(200).optional(),
+    actionId: z.string().max(120).optional(),
+    group: UxNavigationPatternSchema,
+    parentId: z.string().max(80).optional(),
+    activeRule: z.string().min(3).max(200),
+    accessibleName: z.string().min(1).max(160),
+    iconOnly: z.boolean(),
+    permissionHint: z.string().max(160).optional(),
+    unavailableBehavior: z.enum(['HIDE_CLIENT_ONLY', 'DISABLE_WITH_REASON', 'EXPLAIN_ACCESS']),
+    unsavedChangesGuard: z.boolean(),
+    brownfieldDisposition: z
+      .enum(['PRESERVE', 'IMPROVE', 'REPLACE', 'REQUIRES_APPROVAL', 'UNKNOWN'])
+      .optional(),
+  })
+  .strict();
+export type UxNavigationItem = z.infer<typeof UxNavigationItemSchema>;
+
+export const UxNavigationArchitectureSchema = z
+  .object({
+    selectedPatterns: z.array(UxNavigationPatternSchema).min(1),
+    omittedPatterns: z.array(
+      z
+        .object({
+          pattern: UxNavigationPatternSchema,
+          reason: z.string().min(5).max(220),
+        })
+        .strict(),
+    ),
+    selectionRationale: z.string().min(10).max(500),
+    items: z.array(UxNavigationItemSchema),
+    mobileAdaptation: z.string().min(10).max(360),
+    backAndDeepLinkPolicy: z.string().min(10).max(360),
+    focusAndKeyboardPolicy: z.string().min(10).max(360),
+    localizationPolicy: z.string().min(10).max(320),
+    clientHidingAuthDisclaimer: z.string().min(10).max(300),
+    issues: z.array(UxIaIssueSchema),
+    evidence: z.array(UxEvidenceRefSchema),
+  })
+  .strict();
+export type UxNavigationArchitecture = z.infer<typeof UxNavigationArchitectureSchema>;
+
