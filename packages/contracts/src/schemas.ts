@@ -10622,3 +10622,35 @@ export const UxVerificationReportSchema = z
   })
   .strict();
 export type UxVerificationReport = z.infer<typeof UxVerificationReportSchema>;
+
+// ============================================================================
+// 55. FUNCTIONAL UX SCORE SCHEMA
+//     (uiforge.contract.functional-ux-score.v1)
+// ============================================================================
+
+export const FunctionalUxDimensionKeySchema = z.enum([
+  'CRITICAL_JOURNEY_COMPLETION',
+  'MEANINGFUL_ACTION_CORRECTNESS',
+  'INTERACTION_STATE_CORRECTNESS',
+  'KEYBOARD_AND_MODALITY',
+  'ACCESSIBILITY_BEHAVIOR',
+  'FEEDBACK_CLARITY_VISIBILITY',
+  'FAILURE_RECOVERY_RESILIENCE',
+  'RESPONSIVE_INTERACTION_QUALITY',
+  'RESPONSIVENESS_AND_RELIABILITY',
+]);
+export type FunctionalUxDimensionKey = z.infer<typeof FunctionalUxDimensionKeySchema>;
+
+export const FunctionalUxDimensionScoreSchema = z
+  .object({
+    dimension: FunctionalUxDimensionKeySchema,
+    weight: z.number().finite().min(0).max(1),
+    score: z.number().finite().min(0).max(100).optional(),
+    status: z.enum(['VERIFIED', 'PARTIAL', 'UNVERIFIED', 'NOT_APPLICABLE_WITH_JUSTIFICATION']),
+    numerator: z.number().int().nonnegative(),
+    denominator: z.number().int().nonnegative(),
+    rationale: z.string().min(5).max(360),
+    evidenceRefs: z.array(z.string().min(1).max(100)),
+  })
+  .strict();
+export type FunctionalUxDimensionScore = z.infer<typeof FunctionalUxDimensionScoreSchema>;
