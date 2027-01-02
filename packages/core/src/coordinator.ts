@@ -12,10 +12,13 @@ import {
   ErrorCategory,
 } from '@uiforge/contracts';
 import {
+  Phase11UxIntelligenceEngine,
   RequirementIntelligenceEngine,
   UxArchitectureEngine,
   selectDirectionAndRecordDecision,
   type ClarificationAnswer,
+  type Phase11IntelligenceBundle,
+  type Phase11PipelineInput,
   type RequirementInput,
   type RequirementInterpreterAdapter,
   type UxBackendCapabilities,
@@ -85,6 +88,24 @@ export interface UxArchitectureWorkflowOptions extends SpecificationWorkflowOpti
 export interface UxArchitectureWorkflowResult extends SpecificationWorkflowResult {
   uxArchitecture: UxArchitecture;
   uxArchitectureMarkdown: string;
+}
+
+export interface FullUxPipelineWorkflowOptions extends UxArchitectureWorkflowOptions {
+  sourceRevisionHash?: string;
+  verificationPolicyVersion?: string;
+  actionObservations?: Phase11PipelineInput['actionObservations'];
+  playwrightRuns?: Phase11PipelineInput['playwrightRuns'];
+  contrastPairs?: Phase11PipelineInput['contrastPairs'];
+  staticSignals?: Phase11PipelineInput['staticSignals'];
+  manualReviewEvidence?: Phase11PipelineInput['manualReviewEvidence'];
+  requireManualReview?: boolean;
+  declareConceptualOnly?: boolean;
+  repeatedRowSamples?: Phase11PipelineInput['repeatedRowSamples'];
+  dynamicOrThirdPartyControls?: Phase11PipelineInput['dynamicOrThirdPartyControls'];
+}
+
+export interface FullUxPipelineWorkflowResult extends UxArchitectureWorkflowResult {
+  intelligence: Phase11IntelligenceBundle;
 }
 
 export class UIForgeCoordinator {
@@ -349,5 +370,37 @@ export class UIForgeCoordinator {
         cause: error,
       });
     }
+  }
+
+  /**
+   * Coordinates Phase 06 (optional) -> Phase 07 -> Phase 08 -> Phase 11.1 -> Phase 11.2–11.5
+   * while consuming Phase 09 and Phase 10 artifacts exclusively as Level 0 @uiforge/contracts DTOs.
+   */
+  public async executeFullUxPipelineWorkflow(
+    options: FullUxPipelineWorkflowOptions,
+  ): Promise<FullUxPipelineWorkflowResult> {
+    const uxRes = await this.executeUxArchitectureWorkflow(options);
+    const engine = new Phase11UxIntelligenceEngine();
+    const intelligence = engine.evaluate({
+      uxArchitecture: uxRes.uxArchitecture,
+      sourceRevisionHash: options.sourceRevisionHash,
+      verificationPolicyVersion: options.verificationPolicyVersion,
+      typographySystem: options.typographySystem,
+      colorSystem: options.colorSystem,
+      layoutSystem: options.layoutSystem,
+      motionSystem: options.motionSystem,
+      componentDescriptors: options.componentDescriptors,
+      verificationReports: options.verificationReports,
+      actionObservations: options.actionObservations,
+      playwrightRuns: options.playwrightRuns,
+      contrastPairs: options.contrastPairs,
+      staticSignals: options.staticSignals,
+      manualReviewEvidence: options.manualReviewEvidence,
+      requireManualReview: options.requireManualReview,
+      declareConceptualOnly: options.declareConceptualOnly,
+      repeatedRowSamples: options.repeatedRowSamples,
+      dynamicOrThirdPartyControls: options.dynamicOrThirdPartyControls,
+    });
+    return { ...uxRes, intelligence };
   }
 }
