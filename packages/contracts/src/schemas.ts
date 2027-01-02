@@ -9161,3 +9161,135 @@ export const UxUserJourneySchema = z
   .strict();
 export type UxUserJourney = z.infer<typeof UxUserJourneySchema>;
 
+export const UxFormFieldStateSchema = z.enum([
+  'PRISTINE',
+  'EDITING',
+  'VALIDATING',
+  'VALID',
+  'INVALID',
+  'WARNING',
+  'DISABLED',
+  'READ_ONLY',
+  'SUBMITTING',
+  'SUBMITTED',
+  'SUBMISSION_FAILED',
+]);
+export type UxFormFieldState = z.infer<typeof UxFormFieldStateSchema>;
+
+export const UxFormFieldSchema = z
+  .object({
+    fieldId: z.string().min(1).max(80),
+    purpose: z.string().min(3).max(200),
+    label: z.string().min(1).max(120),
+    labelPlacement: z.literal('ABOVE_INPUT'),
+    helpText: z.string().max(260).optional(),
+    required: z.boolean(),
+    hiddenWhenInactive: z.boolean(),
+    inputType: z.enum([
+      'text',
+      'email',
+      'password',
+      'tel',
+      'url',
+      'number',
+      'date',
+      'search',
+      'select',
+      'checkbox',
+      'radio',
+      'textarea',
+    ]),
+    inputMode: z
+      .enum(['text', 'email', 'tel', 'url', 'numeric', 'decimal', 'search', 'none'])
+      .optional(),
+    autocomplete: z.string().max(80).optional(),
+    nativeControlPreferred: z.boolean(),
+    groupId: z.string().min(1).max(80),
+    order: z.number().int().min(1),
+    privacySensitive: z.boolean(),
+    localeNeutralRule: z.string().max(240).optional(),
+    conditionalDependsOn: z.string().max(80).optional(),
+    statesSupported: z.array(UxFormFieldStateSchema).min(1),
+    justification: z.string().min(5).max(240),
+    factStatus: UxFactStatusSchema,
+  })
+  .strict();
+export type UxFormField = z.infer<typeof UxFormFieldSchema>;
+
+export const UxValidationRuleSchema = z
+  .object({
+    ruleId: z.string().min(1).max(80),
+    formId: z.string().min(1).max(80),
+    fieldId: z.string().max(80).optional(),
+    relatedFieldIds: z.array(z.string().min(1)),
+    kind: z.enum([
+      'REQUIRED',
+      'TYPE',
+      'FORMAT',
+      'NUMERIC_BOUND',
+      'LENGTH_BOUND',
+      'SEMANTIC',
+      'CROSS_FIELD',
+      'CONDITIONAL',
+      'ASYNC',
+      'SERVER_SIDE',
+      'SUBMISSION',
+      'BUSINESS_RULE',
+    ]),
+    timing: z.enum([
+      'ON_INPUT_CORRECTION',
+      'ON_BLUR',
+      'ON_SUBMIT',
+      'ASYNC_DEBOUNCED',
+      'SERVER_RESPONSE',
+    ]),
+    messageTemplate: z.string().min(5).max(320),
+    accessibleAssociation: z.literal('aria-describedby+aria-invalid'),
+    staleResponseGuard: z.boolean(),
+    redactsSensitiveBackendDetails: z.boolean(),
+    clientOnlyCannotEnforceTrust: z.boolean(),
+  })
+  .strict();
+export type UxValidationRule = z.infer<typeof UxValidationRuleSchema>;
+
+export const UxFormArchitectureSchema = z
+  .object({
+    formId: z.string().min(1).max(80),
+    title: z.string().min(1).max(160),
+    pattern: z.enum([
+      'AUTHENTICATION',
+      'REGISTRATION',
+      'CHECKOUT',
+      'TRANSFER_PAYMENT',
+      'APPROVAL_WORKFLOW',
+      'OPERATIONAL_DATA_ENTRY',
+      'ACCOUNT_MANAGEMENT',
+      'TRANSACTIONAL_GENERIC',
+      'SEARCH',
+      'SETTINGS',
+      'DATA_ENTRY',
+      'ADMIN_FORM',
+      'HEALTHCARE_INTAKE',
+      'FILTERING',
+      'MULTI_STEP_APPLICATION',
+      'DESTRUCTIVE_CONFIRMATION',
+    ]),
+    pageId: z.string().max(80).optional(),
+    isMultiStep: z.boolean(),
+    stepCount: z.number().int().min(1).max(12),
+    supportsDraftPreservation: z.boolean(),
+    supportsCancelWithoutLoss: z.boolean(),
+    usesErrorSummary: z.boolean(),
+    singleColumnFlow: z.boolean(),
+    preservesInputOnFailure: z.boolean(),
+    preventsHiddenRequiredSubmission: z.boolean(),
+    preventsDuplicateSubmit: z.boolean(),
+    serverValidationRequiredNote: z.string().min(10).max(260),
+    fields: z.array(UxFormFieldSchema),
+    validationRules: z.array(UxValidationRuleSchema),
+    issues: z.array(UxIaIssueSchema),
+    evidence: z.array(UxEvidenceRefSchema),
+  })
+  .strict();
+export type UxFormArchitecture = z.infer<typeof UxFormArchitectureSchema>;
+
