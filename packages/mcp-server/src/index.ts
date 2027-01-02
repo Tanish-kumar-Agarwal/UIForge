@@ -1,6 +1,6 @@
 /**
  * @uiforge/mcp-server
- * Model Context Protocol 2026-07-28 Ingress Server.
+ * Agent-neutral Model Context Protocol stdio ingress server (@modelcontextprotocol/sdk 1.x).
  */
 
 export * from './server.js';
