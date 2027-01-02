@@ -9589,3 +9589,70 @@ export const UxPaginationArchitectureSchema = z
   .strict();
 export type UxPaginationArchitecture = z.infer<typeof UxPaginationArchitectureSchema>;
 
+export const UxInteractionStateSchema = z.enum([
+  'INITIAL',
+  'READY',
+  'EDITING',
+  'PENDING',
+  'LOADING',
+  'VALIDATING',
+  'INVALID',
+  'EMPTY',
+  'PARTIAL',
+  'ERROR',
+  'STALE',
+  'SUCCESS',
+  'UNAVAILABLE',
+  'CANCELLED',
+]);
+export type UxInteractionState = z.infer<typeof UxInteractionStateSchema>;
+
+export const UxStateModelSchema = z
+  .object({
+    states: z.array(UxInteractionStateSchema).length(14),
+    transitions: z.array(
+      z
+        .object({
+          from: UxInteractionStateSchema,
+          to: UxInteractionStateSchema,
+          event: z.string().min(1).max(120),
+          guard: z.string().max(200).optional(),
+        })
+        .strict(),
+    ),
+    forbiddenCombinations: z.array(
+      z
+        .object({
+          states: z.array(UxInteractionStateSchema).min(2),
+          reason: z.string().min(5).max(240),
+        })
+        .strict(),
+    ),
+    crossCapabilityInvariants: z.array(z.string().min(5).max(300)).min(1),
+  })
+  .strict();
+export type UxStateModel = z.infer<typeof UxStateModelSchema>;
+
+export const UxDarkPatternCheckSchema = z
+  .object({
+    patternId: z.string().min(1).max(60),
+    label: z.string().min(3).max(160),
+    status: z.enum(['PASS', 'FLAGGED', 'NOT_APPLICABLE', 'INSUFFICIENT_EVIDENCE']),
+    detail: z.string().min(5).max(300),
+    guidanceClass: UxGuidanceClassSchema,
+  })
+  .strict();
+export type UxDarkPatternCheck = z.infer<typeof UxDarkPatternCheckSchema>;
+
+export const UxHardConstraintCheckSchema = z
+  .object({
+    constraintId: z.string().min(1).max(80),
+    description: z.string().min(5).max(300),
+    passed: z.boolean(),
+    nonCompensable: z.literal(true),
+    status: z.enum(['VERIFIED', 'VIOLATED', 'UNVERIFIED']),
+    detail: z.string().min(5).max(360),
+  })
+  .strict();
+export type UxHardConstraintCheck = z.infer<typeof UxHardConstraintCheckSchema>;
+
