@@ -8863,3 +8863,103 @@ export const UxEvidenceRefSchema = z
   .strict();
 export type UxEvidenceRef = z.infer<typeof UxEvidenceRefSchema>;
 
+export const UxIaModelSchema = z.enum([
+  'HIERARCHICAL',
+  'TASK_ORIENTED',
+  'TOPIC_ORIENTED',
+  'OBJECT_ORIENTED',
+  'AUDIENCE_ORIENTED',
+  'SEQUENTIAL',
+  'HYBRID',
+]);
+export type UxIaModel = z.infer<typeof UxIaModelSchema>;
+
+export const UxIaDestinationSchema = z
+  .object({
+    id: z.string().min(1).max(80),
+    title: z.string().min(1).max(160),
+    route: z.string().min(1).max(200),
+    groupId: z.string().min(1).max(80),
+    parentId: z.string().min(1).max(80).optional(),
+    tier: z.enum(['PRIMARY', 'SECONDARY', 'UTILITY', 'CONTEXTUAL']),
+    contentClassification: z.enum([
+      'CORE_TASK',
+      'ENTITY_COLLECTION',
+      'ENTITY_DETAIL',
+      'REFERENCE',
+      'WORKSPACE_SETTINGS',
+      'TRANSACTIONAL',
+      'SUPPORT',
+      'ARCHIVE',
+      'UNAVAILABLE',
+    ]),
+    depth: z.number().int().min(0).max(12),
+    required: z.boolean(),
+    ownerArea: z.string().min(1).max(120),
+    roleVisibilityNote: z.string().max(240).optional(),
+    progressiveDisclosurePriority: z.number().int().min(1).max(5),
+    crossLinks: z.array(z.string().min(1).max(80)),
+    factStatus: UxFactStatusSchema,
+    brownfieldDisposition: z
+      .enum(['PRESERVE', 'IMPROVE', 'REPLACE', 'REQUIRES_APPROVAL', 'UNKNOWN'])
+      .optional(),
+  })
+  .strict();
+export type UxIaDestination = z.infer<typeof UxIaDestinationSchema>;
+
+export const UxIaIssueSchema = z
+  .object({
+    code: z.string().min(1).max(80),
+    severity: z.enum(['ERROR', 'WARNING', 'INFO']),
+    message: z.string().min(5).max(400),
+    affectedIds: z.array(z.string().min(1)),
+    remediation: z.string().min(5).max(320),
+  })
+  .strict();
+export type UxIaIssue = z.infer<typeof UxIaIssueSchema>;
+
+export const UxInformationArchitectureSchema = z
+  .object({
+    selectedModel: UxIaModelSchema,
+    modelRationale: z.string().min(10).max(500),
+    alternativeModels: z.array(
+      z
+        .object({
+          model: UxIaModelSchema,
+          tradeoff: z.string().min(5).max(260),
+        })
+        .strict(),
+    ),
+    productAreas: z.array(
+      z
+        .object({
+          id: z.string().min(1).max(80),
+          label: z.string().min(1).max(120),
+          purpose: z.string().min(5).max(240),
+          chunkSize: z.number().int().nonnegative(),
+          destinationIds: z.array(z.string().min(1)),
+        })
+        .strict(),
+    ),
+    contentInventory: z.array(
+      z
+        .object({
+          id: z.string().min(1).max(80),
+          label: z.string().min(1).max(160),
+          kind: z.string().min(1).max(80),
+          ownerArea: z.string().min(1).max(120),
+          priority: z.enum(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']),
+          factStatus: UxFactStatusSchema,
+        })
+        .strict(),
+    ),
+    destinations: z.array(UxIaDestinationSchema),
+    maxObservedDepth: z.number().int().min(0).max(12),
+    depthAssessment: z.string().min(5).max(320),
+    issues: z.array(UxIaIssueSchema),
+    roleVisibilityDisclaimer: z.string().min(10).max(320),
+    evidence: z.array(UxEvidenceRefSchema),
+  })
+  .strict();
+export type UxInformationArchitecture = z.infer<typeof UxInformationArchitectureSchema>;
+
