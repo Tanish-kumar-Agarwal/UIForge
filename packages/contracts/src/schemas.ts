@@ -10693,3 +10693,62 @@ export const FunctionalUxCoverageSchema = z
   })
   .strict();
 export type FunctionalUxCoverage = z.infer<typeof FunctionalUxCoverageSchema>;
+
+export const FunctionalUxScoreReportSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/functional-ux-score.json')
+      .default('https://schemas.uiforge.dev/v1/functional-ux-score.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    reportId: z.string().regex(/^FUXR-[A-F0-9]{12}$/),
+    reportHash: z.string().regex(/^[a-f0-9]{64}$/),
+    engineVersion: z.string().min(1),
+    uxArchitectureId: z.string().regex(/^UXA-[A-F0-9]{12}$/),
+    interactionReportId: z.string().regex(/^IXR-[A-F0-9]{12}$/),
+    accessibilityReportId: z.string().regex(/^A11YR-[A-F0-9]{12}$/),
+    verificationReportId: z.string().regex(/^UXVR-[A-F0-9]{12}$/),
+    scoringProfileId: z.string().min(2).max(80),
+    scoringIsInternalRubricDisclaimer: z.string().min(10).max(320),
+    // Strictly separated readiness facets (never merged into one opaque score!)
+    architecturalCompletenessScore: z.number().finite().min(0).max(100),
+    runtimeFunctionalQualityScore: z.number().finite().min(0).max(100).optional(),
+    confirmedSubsetScore: z.number().finite().min(0).max(100).optional(),
+    automatedA11yQualityStatus: z.enum(['PASS', 'FAIL', 'INCOMPLETE', 'UNVERIFIED']),
+    manualReviewStatus: z.enum(['PASSED', 'FAILED', 'PENDING', 'BLOCKED', 'NOT_REQUIRED']),
+    coverageConfidence: z.enum(['HIGH', 'MEDIUM', 'LOW', 'CONCEPTUAL_ONLY']),
+    releaseStatus: z.enum([
+      'READY',
+      'READY_WITH_LIMITATIONS',
+      'MANUAL_REVIEW_PENDING',
+      'INCOMPLETE',
+      'BLOCKED',
+    ]),
+    combinedCompletionGate: z
+      .object({
+        implementationComplete: z.boolean(),
+        functionalInteractionCorrect: z.boolean(),
+        automatedA11yVerified: z.boolean(),
+        manualA11yVerified: z.boolean(),
+        criticalJourneyEvidenceComplete: z.boolean(),
+        passed: z.boolean(),
+        blockingReasons: z.array(z.string().min(5).max(320)),
+      })
+      .strict(),
+    dimensions: z.array(FunctionalUxDimensionScoreSchema).length(9),
+    coverage: FunctionalUxCoverageSchema,
+    nonCompensableBlockers: z.array(FunctionalUxBlockerSchema),
+    duplicateEvidenceDropped: z.number().int().nonnegative(),
+    latencySummary: z
+      .object({
+        samplesMeasured: z.number().int().nonnegative(),
+        medianTimeToAckMs: z.number().finite().nonnegative().optional(),
+        medianStateChangeMs: z.number().finite().nonnegative().optional(),
+        medianTaskCompletionMs: z.number().finite().nonnegative().optional(),
+        labOnlyDisclaimer: z.string().min(10).max(260),
+      })
+      .strict(),
+    limitations: z.array(z.string().min(10).max(360)).min(1),
+    integrityNote: z.string().min(10).max(320),
+  })
+  .strict();
+export type FunctionalUxScoreReport = z.infer<typeof FunctionalUxScoreReportSchema>;
