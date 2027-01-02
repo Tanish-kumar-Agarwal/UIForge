@@ -43,6 +43,7 @@ Activate after implementing or modifying UI views, changing tokens/themes, or re
 - Visual findings cite exact rendered state, viewport, theme, and direction.
 - Observed defects are strictly separated from subjective preferences.
 - `wcagConformanceClaimed` remains `false`; high scores never suppress non-compensable blockers.
+- Implementation verification screenshots must bind `sourceRevisionHash` to the exact applied disk revision and route; reject foreign or stale screenshots.
 
 ## 9. Expected Outputs
 - State-by-state visual quality report, prioritized defect vs recommendation breakdown, revision-bound evidence references, and remaining human-judgment items.
