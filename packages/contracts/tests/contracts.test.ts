@@ -112,6 +112,16 @@ import {
   LlmStreamEventSchema,
   LlmResponseSchema,
   McpToolEnvelopeSchema,
+  FrameworkImplementationCapabilitiesSchema,
+  SafeImplRelativePathSchema,
+  FileChangePlanSchema,
+  ComponentImplementationBindingSchema,
+  ImplementationPlanSchema,
+  ImplementationPatchSetSchema,
+  ImplementationChangeManifestSchema,
+  ImplementationExecutionResultSchema,
+  ImplementationVerificationReportSchema,
+  ImplementationReadinessReportSchema,
   UIForgeError,
   ErrorCode,
   ErrorCategory,
@@ -3153,5 +3163,362 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
     const json = err.toJSON();
     expect(json.code).toBe('ERR-SECURITY-PATH_TRAVERSAL');
     expect(json.remediationHint).toBe('Pass a relative path located within rootPath');
+  });
+
+  it('validates Phase 13 Contracts 63-71 positive round-trip and negative constraints', () => {
+    const hashA = 'a'.repeat(64);
+    const hashB = 'b'.repeat(64);
+
+    // 63: FrameworkImplementationCapabilities
+    const caps = FrameworkImplementationCapabilitiesSchema.parse({
+      frameworkId: 'react-esbuild',
+      displayName: 'React 19 + esbuild',
+      versionConstraint: '^19.2.0',
+      overallStatus: 'BROWSER_VERIFIED',
+      detected: true,
+      documented: true,
+      planningSupported: true,
+      sourceGenerationSupported: true,
+      buildVerified: true,
+      browserVerified: true,
+      runtimeVerificationPending: false,
+      supportedStyling: ['css-custom-properties'],
+      supportedRouting: ['history-api-spa'],
+      requiredTooling: ['esbuild'],
+      limitations: ['Client-side SPA only in test fixture.'],
+      evidenceRefs: ['packages/component-registry/package.json'],
+    });
+    expect(caps.browserVerified).toBe(true);
+    expect(() =>
+      FrameworkImplementationCapabilitiesSchema.parse({ ...caps, buildVerified: false }),
+    ).toThrow();
+    expect(() =>
+      FrameworkImplementationCapabilitiesSchema.parse({
+        ...caps,
+        overallStatus: 'UNSUPPORTED',
+      }),
+    ).toThrow();
+
+    // 64: SafeImplRelativePath & FileChangePlan
+    expect(SafeImplRelativePathSchema.parse('src/components/Button.tsx')).toBe(
+      'src/components/Button.tsx',
+    );
+    expect(() => SafeImplRelativePathSchema.parse('../escape.ts')).toThrow();
+    expect(() => SafeImplRelativePathSchema.parse('C:/Windows/file.ts')).toThrow();
+    expect(() => SafeImplRelativePathSchema.parse('src/CON.ts')).toThrow();
+    expect(() => SafeImplRelativePathSchema.parse('src/file.ts:stream')).toThrow();
+
+    const fcp = FileChangePlanSchema.parse({
+      planId: 'FCP-123456',
+      expectedBaseRevision: 'rev-1',
+      authorizedWriteScope: ['src/App.tsx'],
+      operations: [
+        {
+          operationId: 'FOP-111111',
+          relativePath: 'src/App.tsx',
+          operation: 'MODIFY',
+          expectedBaseHash: hashA,
+          proposedNewHash: hashB,
+          changePurpose: 'Apply refined semantic token references.',
+          relatedRequirementIds: ['REQ-01'],
+          relatedComponentIds: ['CMP-01'],
+          relatedRouteIds: ['RTE-000001'],
+          expectedSideEffects: ['Scoped stylesheet update'],
+          risk: 'LOW',
+          dependsOnOperationIds: [],
+          validationMethod: 'esbuild + typecheck',
+          rollbackImplication: 'WAL backup restore',
+        },
+      ],
+      summary: {
+        createCount: 0,
+        modifyCount: 1,
+        renameCount: 0,
+        deleteCount: 0,
+        noChangeCount: 0,
+        protectedTouches: 0,
+      },
+      integrityHash: hashA,
+    });
+    expect(fcp.summary.modifyCount).toBe(1);
+    // Reject missing expectedBaseHash on MODIFY
+    expect(() =>
+      FileChangePlanSchema.parse({
+        ...fcp,
+        operations: [{ ...fcp.operations[0]!, expectedBaseHash: undefined }],
+      }),
+    ).toThrow();
+    // Reject duplicate conflicting paths
+    expect(() =>
+      FileChangePlanSchema.parse({
+        ...fcp,
+        operations: [fcp.operations[0]!, { ...fcp.operations[0]!, operationId: 'FOP-222222' }],
+        summary: { ...fcp.summary, modifyCount: 2 },
+      }),
+    ).toThrow();
+    // Reject unapproved DELETE
+    expect(() =>
+      FileChangePlanSchema.parse({
+        ...fcp,
+        operations: [
+          { ...fcp.operations[0]!, operation: 'DELETE', requiresExplicitApproval: false },
+        ],
+        summary: { ...fcp.summary, modifyCount: 0, deleteCount: 1 },
+      }),
+    ).toThrow();
+
+    // 65: ComponentImplementationBinding
+    const binding = ComponentImplementationBindingSchema.parse({
+      bindingId: 'CIB-123456',
+      componentId: 'CMP-BTN',
+      role: 'action-button',
+      action: 'REUSE_UNCHANGED',
+      sourceKind: 'PROJECT_EXISTING',
+      sourcePath: 'src/Button.tsx',
+      licenseSpdx: 'MIT',
+      attributionRequired: false,
+      trustStatus: 'VERIFIED',
+      apiCompatible: true,
+      requiredProps: ['label'],
+      variants: ['primary'],
+      interactionStates: ['default', 'focus-visible'],
+      tokenDependencies: ['--accent'],
+      targetRouteIds: ['RTE-000001'],
+      existingCallers: ['src/App.tsx'],
+      breakingApiChange: false,
+      rationale: 'Reuses existing button unchanged.',
+      alternativesConsidered: ['Duplicate button rejected'],
+      accessibilityNotes: ['Preserve aria-label support'],
+      responsiveNotes: ['Minimum 44px height'],
+      testRequirements: ['Verify click interaction'],
+      regressionRisk: 'LOW',
+      requiresApproval: false,
+    });
+    expect(binding.action).toBe('REUSE_UNCHANGED');
+
+    // 66: ImplementationPlan (reject unknown fields via .strict())
+    const implPlan = ImplementationPlanSchema.parse({
+      planId: 'IPL-123456',
+      planRevision: 1,
+      planHash: hashA,
+      engineVersion: '1.0.0',
+      projectIdentity: 'demo',
+      projectMode: 'GREENFIELD',
+      status: 'PLAN_READY',
+      expectedBaseRevision: 'rev-1',
+      upstreamProvenance: {
+        productSpecificationHash: hashA,
+        productSpecificationRevision: 1,
+        projectAnalysisStatus: 'NONE',
+        phase05EvidenceRefs: [],
+        agentNeutral: true,
+      },
+      existingArchitecture: {
+        baselineKind: 'VERIFIED_NEW_PROJECT',
+        framework: 'none',
+        language: 'TypeScript',
+        routingMechanism: 'history-api-spa',
+        packageManager: 'pnpm',
+        stylingArchitecture: 'css-custom-properties',
+        designSystemArtifacts: [],
+        componentOrganization: 'src/components',
+        existingUiLibraries: [],
+        stateManagement: 'react-local-state',
+        dataFetching: 'synthetic-demo-local',
+        businessLogicBoundaries: [],
+        authDependencies: [],
+        testingInfrastructure: ['vitest'],
+        buildProcess: 'esbuild',
+        environmentConstraints: [],
+        projectInstructions: ['GEMINI.md'],
+        accessibilityConventions: ['WCAG 2.2 AA'],
+        existingRoutes: [],
+        existingComponents: [],
+        facts: [],
+      },
+      targetArchitecture: {
+        frameworkId: 'react-esbuild',
+        capabilities: caps,
+        archetype: 'EDITORIAL_WEBSITE',
+        visualDirectionId: 'editorial',
+        densityMode: 'SPACIOUS',
+        textDirection: 'ltr',
+        themeMode: 'light',
+        motionMode: 'STANDARD',
+        contentVolume: 'MODERATE',
+        routingStrategy: 'History API SPA routing',
+        stylingStrategy: 'Semantic CSS custom properties',
+        stateStrategy: 'Local state',
+        preservationRequired: false,
+        migrationProposed: false,
+        rationale: 'Minimal runnable editorial architecture.',
+      },
+      requiredRoutes: [],
+      componentsToCreate: [],
+      componentsToReuse: [binding],
+      componentsToModify: [],
+      dependencies: [],
+      designSystemMapping: [],
+      interactionRequirements: [],
+      responsiveRequirements: [],
+      testingRequirements: [],
+      fileChangePlan: fcp,
+      decisionNotes: [],
+      blockingIssues: [],
+      warnings: [],
+      pendingApprovals: [],
+      integrityNote: 'SHA-256 planHash is tamper-evidence only.',
+    });
+    expect(implPlan.projectMode).toBe('GREENFIELD');
+    expect(() => ImplementationPlanSchema.parse({ ...implPlan, unexpectedField: true })).toThrow();
+
+    // 67: PatchSet (reject previewOnly=true + applied=true)
+    const ps = ImplementationPatchSetSchema.parse({
+      patchSetId: 'PST-123456',
+      planId: 'IPL-123456',
+      planHash: hashA,
+      baseRevision: 'rev-1',
+      patchHash: hashB,
+      previewOnly: true,
+      applied: false,
+      entries: [],
+      totalLinesAdded: 0,
+      totalLinesRemoved: 0,
+      integrityNote: 'Preview-only patch set note.',
+    });
+    expect(ps.previewOnly).toBe(true);
+    expect(() => ImplementationPatchSetSchema.parse({ ...ps, applied: true })).toThrow();
+
+    // 68 & 69: ChangeManifest & ExecutionResult
+    const manifest = ImplementationChangeManifestSchema.parse({
+      manifestId: 'CMN-123456',
+      planId: 'IPL-123456',
+      planHash: hashA,
+      baseRevision: 'rev-1',
+      appliedRevisionHash: hashB,
+      observedAtIso: '2027-01-01T00:00:00.000Z',
+      plannedCount: 0,
+      appliedCount: 0,
+      actualObservedCount: 0,
+      changes: [],
+      reconciliation: {
+        matchedPlannedPaths: [],
+        unplannedNewFiles: [],
+        unexpectedModifications: [],
+        missingPlannedChanges: [],
+        unexpectedDeletions: [],
+        protectedFileChanges: [],
+        cleanReconciliation: true,
+      },
+      manifestHash: hashA,
+    });
+    const exec = ImplementationExecutionResultSchema.parse({
+      executionId: 'IEX-123456',
+      planId: 'IPL-123456',
+      planHash: hashA,
+      mode: 'GREENFIELD',
+      executionMechanism: 'PREVIEW_ENGINE',
+      lifecycleStatus: 'PREVIEW_ONLY',
+      previewOnly: true,
+      filesWritten: 0,
+      rolledBack: false,
+      rollbackErrors: [],
+      patchSet: ps,
+      manifest,
+      generatedArtifactHashes: {},
+      blockingErrors: [],
+      warnings: [],
+      limitations: ['Preview only'],
+      pendingApprovals: [],
+      executionNote: 'Preview execution recorded cleanly.',
+    });
+    expect(exec.lifecycleStatus).toBe('PREVIEW_ONLY');
+
+    // 70: VerificationReport (wcagConformanceClaimed locked to false)
+    const ver = ImplementationVerificationReportSchema.parse({
+      reportId: 'IVR-123456',
+      planId: 'IPL-123456',
+      planHash: hashA,
+      sourceRevisionHash: hashB,
+      sourceManifestHashes: {},
+      targetFramework: 'react-esbuild',
+      buildConfigHash: hashA,
+      lockfileStatus: 'UNCHANGED_VERIFIED',
+      buildStatus: 'PASS',
+      typecheckStatus: 'PASS',
+      browserStatus: 'PASS',
+      backendMode: 'SYNTHETIC_DEMO',
+      routeChecks: [],
+      screenshots: [],
+      designSystemConsistency: {
+        checked: true,
+        errorCount: 0,
+        warningCount: 0,
+        hardcodedTokenOverrides: 0,
+      },
+      businessLogicPreserved: 'NOT_APPLICABLE',
+      manualReviewStatus: 'MANUAL_REVIEW_PENDING',
+      phase12NativeStatus: 'RUNTIME_VERIFICATION_PENDING',
+      wcagConformanceClaimed: false,
+      blockers: [],
+      limitations: [],
+      reportHash: hashA,
+    });
+    expect(ver.wcagConformanceClaimed).toBe(false);
+    expect(() =>
+      ImplementationVerificationReportSchema.parse({ ...ver, wcagConformanceClaimed: true }),
+    ).toThrow();
+
+    // 71: ReadinessReport (manualVerification cannot be PASS; blockers prevent VERIFIED_WITH_LIMITATIONS)
+    const dims = [
+      'planningCompleteness',
+      'sourceArtifactCompleteness',
+      'applicationBuildCorrectness',
+      'runtimeInteractionCorrectness',
+      'designSystemConsistency',
+      'automatedAccessibilityResults',
+      'manualVerification',
+      'brownfieldPreservation',
+      'changeManifestIntegrity',
+      'releaseReadiness',
+    ].map((dimension) => ({
+      dimension,
+      status: dimension === 'manualVerification' ? 'MANUAL_REVIEW_PENDING' : 'PASS',
+      evidenceRefs: ['ev-1'],
+      summary: 'Evidence recorded.',
+      nonCompensable: dimension !== 'manualVerification',
+    }));
+    const rd = ImplementationReadinessReportSchema.parse({
+      readinessId: 'IRD-123456',
+      planId: 'IPL-123456',
+      planHash: hashA,
+      infrastructureVerdict: 'ACCEPTED_WITHIN_SCOPE',
+      applicationVerdict: 'VERIFIED_WITH_LIMITATIONS',
+      productionReleaseVerdict: 'PENDING_MANUAL_AND_BACKEND',
+      dimensions: dims,
+      nonCompensableBlockers: [],
+      carriedForwardPending: {
+        phase11ManualAccessibilityReview: 'MANUAL_REVIEW_PENDING',
+        phase12NativeAgentWorkflows: 'RUNTIME_VERIFICATION_PENDING',
+        liveLlmProviderVerification: 'PENDING_AUTHORIZED_CREDENTIALS',
+      },
+      limitations: [],
+      reportHash: hashA,
+    });
+    expect(rd.dimensions.length).toBe(10);
+    expect(() =>
+      ImplementationReadinessReportSchema.parse({
+        ...rd,
+        dimensions: dims.map((d) =>
+          d.dimension === 'manualVerification' ? { ...d, status: 'PASS' } : d,
+        ),
+      }),
+    ).toThrow();
+    expect(() =>
+      ImplementationReadinessReportSchema.parse({
+        ...rd,
+        nonCompensableBlockers: ['Broken build'],
+      }),
+    ).toThrow();
   });
 });
