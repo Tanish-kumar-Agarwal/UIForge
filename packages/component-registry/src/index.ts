@@ -256,6 +256,12 @@ export {
   runComponentVerificationPipeline,
   type RunComponentVerificationOptions,
 } from './verification/pipeline.js';
+export {
+  runUxBrowserVerification,
+  type RunUxBrowserScenarioOptions,
+  type UxNegativeRegressionKind,
+  type UxScenarioKind,
+} from './verification/ux-browser-runner.js';
 // Controlled host adapters (zero new runtime dependencies)
 export {
   readBoundedLocalComponentDir,
