@@ -10204,3 +10204,20 @@ export const WcagApplicabilityEntrySchema = z
   })
   .strict();
 export type WcagApplicabilityEntry = z.infer<typeof WcagApplicabilityEntrySchema>;
+
+export const ContrastPairAuditSchema = z
+  .object({
+    pairId: z.string().min(2).max(80),
+    theme: z.enum(['light', 'dark']),
+    role: z.enum(['NORMAL_TEXT', 'LARGE_TEXT', 'NON_TEXT_UI', 'FOCUS_INDICATOR']),
+    foreground: z.string().min(1).max(120),
+    background: z.string().min(1).max(120),
+    backgroundResolved: z.boolean(),
+    requiredRatio: z.number().finite().positive(),
+    measuredRatio: z.number().finite().nonnegative().optional(),
+    exceptionNote: z.string().max(220).optional(),
+    status: z.enum(['PASS', 'FAIL', 'UNVERIFIED', 'NOT_APPLICABLE_WITH_JUSTIFICATION']),
+    epistemicClass: WcagEpistemicClassSchema,
+  })
+  .strict();
+export type ContrastPairAudit = z.infer<typeof ContrastPairAuditSchema>;
