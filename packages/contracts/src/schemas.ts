@@ -10560,3 +10560,65 @@ export const UxVerificationFindingSchema = z
   })
   .strict();
 export type UxVerificationFinding = z.infer<typeof UxVerificationFindingSchema>;
+
+export const UxVerificationReportSchema = z
+  .object({
+    $schema: z
+      .literal('https://schemas.uiforge.dev/v1/ux-verification.json')
+      .default('https://schemas.uiforge.dev/v1/ux-verification.json'),
+    contractVersion: z.literal('1.0.0').default('1.0.0'),
+    reportId: z.string().regex(/^UXVR-[A-F0-9]{12}$/),
+    reportHash: z.string().regex(/^[a-f0-9]{64}$/),
+    engineVersion: z.string().min(1),
+    verificationPolicyVersion: z.string().min(1),
+    sourceRevisionHash: z.string().regex(/^[a-f0-9]{64}$/),
+    uxArchitectureId: z.string().regex(/^UXA-[A-F0-9]{12}$/),
+    interactionReportId: z.string().regex(/^IXR-[A-F0-9]{12}$/),
+    accessibilityReportId: z.string().regex(/^A11YR-[A-F0-9]{12}$/),
+    targetCoverage: z.record(
+      UxVerificationTargetIdSchema,
+      z
+        .object({
+          status: z.enum([
+            'PASS',
+            'PARTIAL',
+            'FAIL',
+            'BLOCKED',
+            'MANUAL_REVIEW_PENDING',
+            'NOT_APPLICABLE_WITH_JUSTIFICATION',
+            'UNVERIFIED',
+          ]),
+          summary: z.string().min(5).max(320),
+        })
+        .strict(),
+    ),
+    layersExecuted: z.array(UxVerificationLayerSchema),
+    axeVerificationSummary: z
+      .object({
+        scansExecuted: z.number().int().nonnegative(),
+        scansSkippedOrInvalid: z.number().int().nonnegative(),
+        totalViolations: z.number().int().nonnegative(),
+        totalIncomplete: z.number().int().nonnegative(),
+        axeVersionsObserved: z.array(z.string().min(1)),
+        unauthorizedExclusions: z.number().int().nonnegative(),
+      })
+      .strict(),
+    playwrightRuns: z.array(UxPlaywrightScenarioRunSchema).max(100),
+    manualReviewPacket: z.array(UxManualReviewItemSchema).max(100),
+    manualReviewSummary: z
+      .object({
+        totalRequired: z.number().int().nonnegative(),
+        pending: z.number().int().nonnegative(),
+        passed: z.number().int().nonnegative(),
+        failed: z.number().int().nonnegative(),
+        blocked: z.number().int().nonnegative(),
+        needsRetest: z.number().int().nonnegative(),
+      })
+      .strict(),
+    findings: z.array(UxVerificationFindingSchema).max(500),
+    status: z.enum(['PASS', 'PASS_WITH_MANUAL_PENDING', 'FAIL', 'BLOCKED', 'INCOMPLETE_EVIDENCE']),
+    limitations: z.array(z.string().min(10).max(360)).min(1),
+    integrityNote: z.string().min(10).max(320),
+  })
+  .strict();
+export type UxVerificationReport = z.infer<typeof UxVerificationReportSchema>;
