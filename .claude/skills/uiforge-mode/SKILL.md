@@ -41,6 +41,10 @@ Open the skill at `../<name>/SKILL.md` before you write the code it covers. Open
 | Ingest, extract AST metadata, enforce licenses/attribution, version, cache, index, or detect updates on implementations (Phase 10.6)  | **uiforge-registry-management**   |
 | Verify components across Build, Type, Responsive, Accessibility, Visual, and Dependency gates or baseline diffs (Phase 10.7)          | **uiforge-component-verification** |
 | Design, evaluate, or audit UX architecture (IA, nav, journeys, forms, states, search/filter/sort/pagination, Contract 51, Phase 11.1) | **uiforge-ux-architecture**        |
+| Specify, classify, or audit interaction behaviors, failures, recovery, and runtime defect checks (Contract 52, Phase 11.2)            | **uiforge-interaction-intelligence** |
+| Enforce WCAG 2.2 AA targets, exact contrast, focus/modal/motion/touch rules, and applicability (Contract 53, Phase 11.3)              | **uiforge-accessibility**          |
+| Run real Chromium + axe-core UX scenarios, sandbox/staleness guards, or manual review packets (Contract 54, Phase 11.4)               | **uiforge-ux-verification**        |
+| Compute 9-dimension functional UX scores, anti-inflation rules, blockers, or release gates (Contract 55, Phase 11.5)                  | **uiforge-functional-ux**          |
 | Throw, catch, or return an error                                                                                                      | **uiforge-errors**               |
 | Add or change an MCP tool, or its transport                                                                                           | **uiforge-mcp-tools**            |
 | Read, scan, or write files in a user's project                                                                                        | **uiforge-project-safety**       |
