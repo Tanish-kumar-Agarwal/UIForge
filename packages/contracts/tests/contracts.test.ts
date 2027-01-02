@@ -72,6 +72,12 @@ import {
   BaselineApprovalRecordSchema,
   ComponentVerificationReportSchema,
   SandboxExecutionEvidenceSchema,
+  UxArchitectureSchema,
+  UxDarkPatternCheckSchema,
+  UxFormArchitectureSchema,
+  UxFormFieldStateSchema,
+  UxInteractionStateSchema,
+  UxPolicyApplicabilitySchema,
   VerificationGateIdSchema,
   VerificationGateStatusSchema,
   AttributionLedgerEntrySchema,
@@ -2756,6 +2762,44 @@ describe('@uiforge/contracts - 28 Canonical Contracts Verification', () => {
     ).toThrow();
     expect(() =>
       BaselineApprovalRecordSchema.parse({ ...approvalRec, extraField: true }),
+    ).toThrow();
+    expect(UxFormFieldStateSchema.options).toHaveLength(11);
+    expect(UxInteractionStateSchema.options).toHaveLength(14);
+    expect(UxPolicyApplicabilitySchema.options).toEqual([
+      'APPLICABLE',
+      'POTENTIALLY_APPLICABLE',
+      'NOT_APPLICABLE',
+      'UNVERIFIED',
+    ]);
+    expect(
+      UxDarkPatternCheckSchema.parse({
+        patternId: 'DP-05',
+        label: 'Artificial urgency',
+        status: 'INSUFFICIENT_EVIDENCE',
+        detail: 'Absence of flagged keywords does not prove absence.',
+        guidanceClass: 'INTERNAL_POLICY',
+      }).status,
+    ).toBe('INSUFFICIENT_EVIDENCE');
+    expect(() =>
+      UxDarkPatternCheckSchema.parse({
+        patternId: 'DP-05',
+        label: 'Artificial urgency',
+        status: 'CERTIFIED_CLEAN',
+        detail: 'Invalid status.',
+        guidanceClass: 'INTERNAL_POLICY',
+      }),
+    ).toThrow();
+    expect(UxFormArchitectureSchema.shape.pattern.parse('TRANSFER_PAYMENT')).toBe(
+      'TRANSFER_PAYMENT',
+    );
+    expect(UxFormArchitectureSchema.shape.pattern.parse('APPROVAL_WORKFLOW')).toBe(
+      'APPROVAL_WORKFLOW',
+    );
+    expect(() => UxFormArchitectureSchema.shape.pattern.parse('CRYPTO_MAGIC')).toThrow();
+    expect(() =>
+      UxArchitectureSchema.parse({
+        architectureId: 'BAD-ID',
+      }),
     ).toThrow();
     expect(() =>
       ScreenshotArtifactRecordSchema.parse({
