@@ -6,15 +6,21 @@ import {
   type RequirementIntelligenceResult,
   type SpecificationValidationReport,
   type Task,
+  type UxArchitecture,
   UIForgeError,
   ErrorCode,
   ErrorCategory,
 } from '@uiforge/contracts';
 import {
   RequirementIntelligenceEngine,
+  UxArchitectureEngine,
+  selectDirectionAndRecordDecision,
   type ClarificationAnswer,
   type RequirementInput,
   type RequirementInterpreterAdapter,
+  type UxBackendCapabilities,
+  type UxDeviceAndOperatingHints,
+  type UxArchitectureInput,
 } from '@uiforge/design-engine';
 import { ProjectAnalyzer } from '@uiforge/project-analyzer';
 import { TaskStateMachine } from './state-machine.js';
@@ -59,6 +65,26 @@ export interface SpecificationWorkflowResult extends RequirementIntelligenceWork
   validation: SpecificationValidationReport;
   snapshot: ProductSpecificationSnapshot;
   productSpecificationMarkdown: string;
+}
+
+export interface UxArchitectureWorkflowOptions extends SpecificationWorkflowOptions {
+  includeDesignDecision?: boolean;
+  backendCapabilities?: UxBackendCapabilities;
+  operatingHints?: UxDeviceAndOperatingHints;
+  explicitFlags?: UxArchitectureInput['explicitFlags'];
+  tokenArchitecture?: UxArchitectureInput['tokenArchitecture'];
+  typographySystem?: UxArchitectureInput['typographySystem'];
+  colorSystem?: UxArchitectureInput['colorSystem'];
+  layoutSystem?: UxArchitectureInput['layoutSystem'];
+  motionSystem?: UxArchitectureInput['motionSystem'];
+  componentDescriptors?: UxArchitectureInput['componentDescriptors'];
+  compositions?: UxArchitectureInput['compositions'];
+  verificationReports?: UxArchitectureInput['verificationReports'];
+}
+
+export interface UxArchitectureWorkflowResult extends SpecificationWorkflowResult {
+  uxArchitecture: UxArchitecture;
+  uxArchitectureMarkdown: string;
 }
 
 export class UIForgeCoordinator {
@@ -223,6 +249,103 @@ export class UIForgeCoordinator {
         code: ErrorCode.ERR_ORCHESTRATION_TASK_FAILED,
         category: ErrorCategory.ORCHESTRATION,
         message: `Specification workflow failed: ${(error as Error).message}`,
+        cause: error,
+      });
+    }
+  }
+
+  /**
+   * Coordinates end-to-end Phase 06 (optional read-only) -> Phase 07 -> Phase 08 (optional) ->
+   * Phase 11.1 UX Architecture workflow while keeping Level 2/3 engines strictly decoupled.
+   */
+  public async executeUxArchitectureWorkflow(
+    options: UxArchitectureWorkflowOptions,
+  ): Promise<UxArchitectureWorkflowResult> {
+    const sm = new TaskStateMachine('DESIGN', options.sessionId);
+
+    try {
+      sm.transitionTo('INITIALIZING', 10);
+
+      let projectAnalysis;
+      if (options.rootPath) {
+        const analyzer = new ProjectAnalyzer({
+          rootPath: options.rootPath,
+          targetApplication: options.targetApplication,
+          signal: options.signal,
+        });
+        sm.transitionTo('EXECUTING', 25);
+        projectAnalysis = await analyzer.analyze();
+      } else {
+        sm.transitionTo('EXECUTING', 25);
+      }
+
+      const engine = new RequirementIntelligenceEngine();
+      const requirements = await engine.analyze({
+        input: options.input,
+        projectName: options.projectName,
+        projectAnalysis,
+        previousResult: options.previousResult,
+        clarificationAnswers: options.clarificationAnswers,
+        adapter: options.adapter,
+        signal: options.signal,
+      });
+
+      const specification = engine.generateSpecification(requirements);
+      const designBrief = engine.toDesignBrief(requirements);
+      const built = engine.buildProductSpecification(requirements, {
+        originalUserIntent: options.originalUserIntent,
+        previousSnapshot: options.previousSnapshot,
+      });
+
+      const phase08 =
+        options.includeDesignDecision !== false
+          ? await selectDirectionAndRecordDecision(built.specification, { projectAnalysis })
+          : undefined;
+
+      const uxEngine = new UxArchitectureEngine();
+      const uxArchitecture = uxEngine.generate({
+        specification: built.specification,
+        specificationHash: built.snapshot.contentHash,
+        projectAnalysis,
+        designContext: phase08?.context,
+        designDecisionRecord: phase08?.decision,
+        tokenArchitecture: options.tokenArchitecture,
+        typographySystem: options.typographySystem,
+        colorSystem: options.colorSystem,
+        layoutSystem: options.layoutSystem,
+        motionSystem: options.motionSystem,
+        componentDescriptors: options.componentDescriptors,
+        compositions: options.compositions,
+        verificationReports: options.verificationReports,
+        backendCapabilities: options.backendCapabilities,
+        operatingHints: options.operatingHints,
+        explicitFlags: options.explicitFlags,
+      });
+      const uxArchitectureMarkdown = uxEngine.renderReport(uxArchitecture);
+
+      sm.transitionTo('COMPLETED', 100);
+
+      return {
+        task: sm.getSnapshot(),
+        requirements,
+        specification,
+        designBrief,
+        productSpecification: built.specification,
+        validation: built.validation,
+        snapshot: built.snapshot,
+        productSpecificationMarkdown: built.markdown,
+        uxArchitecture,
+        uxArchitectureMarkdown,
+      };
+    } catch (error) {
+      sm.transitionTo('FAILED');
+      if (error instanceof UIForgeError) {
+        throw error;
+      }
+      throw new UIForgeError({
+        code: ErrorCode.ERR_ORCHESTRATION_TASK_FAILED,
+        category: ErrorCategory.ORCHESTRATION,
+        message: `UX architecture workflow failed: ${(error as Error).message}`,
         cause: error,
       });
     }
