@@ -10034,3 +10034,37 @@ export const InteractionInventoryItemSchema = z
   })
   .strict();
 export type InteractionInventoryItem = z.infer<typeof InteractionInventoryItemSchema>;
+
+export const InteractionActionObservationSchema = z
+  .object({
+    interactionId: z.string().regex(/^IX-[A-Z0-9-]{3,60}$/),
+    scenarioId: z.string().min(1).max(80),
+    modality: InteractionModalitySchema,
+    activated: z.boolean(),
+    enabledAtActivation: z.boolean(),
+    handlerExecuted: z.boolean(),
+    intendedOperationStarted: z.boolean(),
+    expectedStateChanged: z.boolean(),
+    targetRecordIdExpected: z.string().max(80).optional(),
+    targetRecordIdObserved: z.string().max(80).optional(),
+    unrelatedStatePreserved: z.boolean(),
+    consoleOnlyEffect: z.boolean(),
+    fakeHrefHash: z.boolean(),
+    reportedSuccessOnFailure: z.boolean(),
+    fabricatedProgressDetected: z.boolean(),
+    duplicateSubmissionOccurred: z.boolean(),
+    overlayObstructed: z.boolean(),
+    keyboardOperable: z.boolean(),
+    focusRetainedOrRestored: z.boolean(),
+    pendingTerminatedOnFailure: z.boolean(),
+    recoverySucceeded: z.boolean(),
+    userVisibleFeedbackVerified: z.boolean(),
+    nonColorCuePresent: z.boolean(),
+    observedOutcome: z.string().min(2).max(280),
+    httpStatus: z.number().int().min(100).max(599).optional(),
+    requestToken: z.number().int().nonnegative().optional(),
+    activeToken: z.number().int().nonnegative().optional(),
+    cancelledBeforeResolve: z.boolean().optional(),
+  })
+  .strict();
+export type InteractionActionObservation = z.infer<typeof InteractionActionObservationSchema>;
